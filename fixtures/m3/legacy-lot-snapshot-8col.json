@@ -1,0 +1,486 @@
+{
+ "batch_sha256": "55671a6dfa235cc6cb56f96740f9859d6f224d30456e45c70330c9c4c50ac1d0",
+ "bundle": {
+  "config": {
+   "connector": "find_tender",
+   "model_id": "procurement_batch@1.0.0",
+   "path": "/tmp/pigsy-legacy-run/cfg.json",
+   "version": "m3.1-validate-a-1"
+  },
+  "cutoff": "2026-12-21T00:00:00Z",
+  "data_class": "simulated",
+  "events": [
+   [
+    1,
+    1,
+    "2026-12-01T04:40:35Z",
+    {
+     "at": "2026-12-12T09:00:00Z",
+     "by": "模拟采购负责人甲",
+     "data_class": "simulated",
+     "event_id": "legacy-c",
+     "evidence_ref": "sim-rfq-legacy",
+     "note": "模拟验收事件",
+     "organization": "East Dunbartonshire Council",
+     "quantity": 200.0,
+     "role": "procurement_lead",
+     "spec": "x",
+     "type": "buyer_confirmation"
+    }
+   ]
+  ],
+  "evidence": [
+   [
+    "find_tender",
+    "ocds-sim-legacy-1",
+    "legacy-1a",
+    "2026-11-30T10:00:00Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "R1",
+    "b43eb11684119d7ad1d2a78eca6d02c2201a9927b917e959f082d9b417534997"
+   ],
+   [
+    "find_tender",
+    "ocds-sim-legacy-1",
+    "legacy-1b",
+    "2026-12-05T00:00:00Z",
+    "2026-12-05T00:00:00Z",
+    "m3.1-validate-a-1",
+    "LOT-B",
+    "7c64150cd5aa8746903a0cb5b3d80d65bf394e5b64d438eb5ab0883b75cb58f0"
+   ],
+   [
+    "find_tender",
+    "ocds-sim-legacy-2",
+    "legacy-2",
+    "2026-11-30T10:00:00Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "ocds-sim-legacy-2",
+    "d4422dfe9130819dbdf01f5cb851cef1adb760f7f6b44ec387de5ceaae20a4cb"
+   ]
+  ],
+  "evidence_list": null,
+  "evidence_list_not_visible": [],
+  "evidence_path": null,
+  "inputs": {
+   "candidates": [
+    {
+     "candidate_id": "legacy-lot-b",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 200,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "LOT-B",
+     "ocid": "ocds-sim-legacy-1",
+     "procurement": {
+      "basis": "tentative",
+      "freight_high": 6.0,
+      "freight_low": 3.0,
+      "freight_per_unit": 4.0,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 12,
+      "packaging_per_unit": 1.5,
+      "purchase_quantity": 200,
+      "sampling_cost": 350.0,
+      "sell_price_high": 50.0,
+      "sell_price_low": 40.0,
+      "sell_price_per_unit": 45.0,
+      "source": "模拟：运营成本假设，非供应商实报",
+      "supplier_moq": 100,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 28.0
+     },
+     "round_id": "LOT-B",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "strong",
+      "note": "模拟假设：国内有道路标线车辆成熟产线",
+      "source": "模拟：内部产线台账假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 3,
+      "source": "模拟：运营工时估计"
+     }
+    },
+    {
+     "candidate_id": "legacy-lot-b-other-round",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 200,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "LOT-B",
+     "ocid": "ocds-sim-legacy-1",
+     "procurement": {
+      "basis": "tentative",
+      "freight_high": 6.0,
+      "freight_low": 3.0,
+      "freight_per_unit": 4.0,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 12,
+      "packaging_per_unit": 1.5,
+      "purchase_quantity": 200,
+      "sampling_cost": 350.0,
+      "sell_price_high": 50.0,
+      "sell_price_low": 40.0,
+      "sell_price_per_unit": 45.0,
+      "source": "模拟：运营成本假设，非供应商实报",
+      "supplier_moq": 100,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 28.0
+     },
+     "round_id": "R1",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "strong",
+      "note": "模拟假设：国内有道路标线车辆成熟产线",
+      "source": "模拟：内部产线台账假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 3,
+      "source": "模拟：运营工时估计"
+     }
+    },
+    {
+     "candidate_id": "legacy-wrong-lot",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 200,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "LOT-ZZZ",
+     "ocid": "ocds-sim-legacy-1",
+     "procurement": {
+      "basis": "tentative",
+      "freight_high": 6.0,
+      "freight_low": 3.0,
+      "freight_per_unit": 4.0,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 12,
+      "packaging_per_unit": 1.5,
+      "purchase_quantity": 200,
+      "sampling_cost": 350.0,
+      "sell_price_high": 50.0,
+      "sell_price_low": 40.0,
+      "sell_price_per_unit": 45.0,
+      "source": "模拟：运营成本假设，非供应商实报",
+      "supplier_moq": 100,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 28.0
+     },
+     "round_id": "R1",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "strong",
+      "note": "模拟假设：国内有道路标线车辆成熟产线",
+      "source": "模拟：内部产线台账假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 3,
+      "source": "模拟：运营工时估计"
+     }
+    },
+    {
+     "candidate_id": "legacy-c2",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 200,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "*",
+     "ocid": "ocds-sim-legacy-2",
+     "procurement": {
+      "basis": "tentative",
+      "freight_high": 6.0,
+      "freight_low": 3.0,
+      "freight_per_unit": 4.0,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 12,
+      "packaging_per_unit": 1.5,
+      "purchase_quantity": 200,
+      "sampling_cost": 350.0,
+      "sell_price_high": 50.0,
+      "sell_price_low": 40.0,
+      "sell_price_per_unit": 45.0,
+      "source": "模拟：运营成本假设，非供应商实报",
+      "supplier_moq": 100,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 28.0
+     },
+     "round_id": "ocds-sim-legacy-2",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "strong",
+      "note": "模拟假设：国内有道路标线车辆成熟产线",
+      "source": "模拟：内部产线台账假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 3,
+      "source": "模拟：运营工时估计"
+     }
+    }
+   ],
+   "data_class": "simulated",
+   "path": "/tmp/pigsy-legacy-run/inputs.json",
+   "sha256": "fc2e0274d10bc3c4580d0e5774930eb05ae5fc81fa2e51b107c2771ab0a3fc84"
+  },
+  "merge": [],
+  "merge_path": null,
+  "pooled_at": null,
+  "tasks": [
+   {
+    "candidate_id": "legacy-lot-b",
+    "closed_at": null,
+    "closing_event_id": null,
+    "config_path": "/tmp/pigsy-legacy-run/cfg.json",
+    "config_version": "m3.1-validate-a-1",
+    "data_class": "simulated",
+    "demand_quantity": 200.0,
+    "due_at": "2026-12-20T12:00:00Z",
+    "evaluated_at": "2026-12-11T12:00:00Z",
+    "inputs_path": "/tmp/pigsy-legacy-run/inputs.json",
+    "inputs_sha256": "fc2e0274d10bc3c4580d0e5774930eb05ae5fc81fa2e51b107c2771ab0a3fc84",
+    "kind": "inquiry",
+    "model_id": "procurement_batch@1.0.0",
+    "opened_at": "2026-12-11T12:00:00Z",
+    "origin": "{\"coarse_pass_min\": 0.5, \"coarse_weighted\": 0.9775, \"creator\": null, \"gate\": {\"evidence_refs\": [{\"field_path\": \"tender.tenderPeriod.endDate\", \"notice_url\": \"https://www.find-tender.service.gov.uk/Notice/legacy-1b\", \"observed_at\": \"2026-12-05T00:00:00Z\", \"raw_value\": \"2027-01-13T12:00:00Z\", \"release_date\": \"2026-12-05T00:00:00Z\", \"release_id\": \"legacy-1b\", \"role\": \"effective\"}], \"reason\": \"评估时点早于明确截止时间 2027-01-13T12:00:00Z，可继续检查其他条件\", \"reason_code\": \"before_deadline\", \"status\": \"pass\"}, \"inputs_note\": \"M2.2 验收用模拟采购运营输入：买家量、MOQ、售价与全部成本项均为运营人员假设，非真实报价；真实公告预算（tender.value.amount）仅作背景，未计入收入。真实 OCID 用于硬规则门禁与付款方证据。\", \"lot_id\": \"LOT-B\", \"model_missing\": [], \"model_status\": \"modelled\", \"next_step\": null, \"ocid\": \"ocds-sim-legacy-1\", \"round_id\": \"LOT-B\", \"scenario_mid\": {\"freight_per_unit\": 4.0, \"net\": 1062.0, \"peak_cash\": 7938.0, \"revenue\": 9000.0, \"roi\": 0.13378684807256236, \"sell_price_per_unit\": 45.0, \"total_cost\": 7938.0}, \"stage\": null, \"title\": \"模拟：旧格式快照 legacy-1b\"}",
+    "outcome": "pending",
+    "owner": "张三",
+    "payer_keys": "[\"east dunbartonshire council\", \"gb-fts-98\"]",
+    "question": "旧格式快照",
+    "quote_deadline_at": "2026-12-15T09:00:00Z",
+    "quote_deadline_hours": 72,
+    "rule_id": "tender_deadline",
+    "rule_version": "1.0.0",
+    "scope_key": "[\"tender\", \"find_tender\", \"ocds-sim-legacy-1\", \"LOT-B\", \"LOT-B\"]",
+    "source": "find_tender",
+    "status": "open",
+    "task_id": 1
+   }
+  ],
+  "tasks_opened_after_cutoff": 0,
+  "tasks_other_data_class": 0
+ },
+ "config_version": null,
+ "format": "pigsy-scout-metrics-snapshot/1",
+ "observation_hours": 336,
+ "pooled_from": "2026-11-30T00:00:00Z",
+ "pooled_to": "2026-12-06T00:00:00Z",
+ "quote_hours": 72,
+ "report": {
+  "batch": {
+   "config_path": "/tmp/pigsy-legacy-run/cfg.json",
+   "config_version": "m3.1-validate-a-1",
+   "config_version_filter": null,
+   "cutoff": "2026-12-21T00:00:00Z",
+   "data_class": "simulated",
+   "evidence_list_path": null,
+   "evidence_list_sha256": null,
+   "inputs_path": "/tmp/pigsy-legacy-run/inputs.json",
+   "inputs_sha256": "fc2e0274d10bc3c4580d0e5774930eb05ae5fc81fa2e51b107c2771ab0a3fc84",
+   "merge_path": null,
+   "merge_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+   "model_id": "procurement_batch@1.0.0",
+   "observation_hours": 336,
+   "pooled_at": null,
+   "pooled_from": "2026-11-30T00:00:00Z",
+   "pooled_to": "2026-12-06T00:00:00Z",
+   "quote_hours": 72,
+   "sha256": "55671a6dfa235cc6cb56f96740f9859d6f224d30456e45c70330c9c4c50ac1d0",
+   "source_connector": "find_tender",
+   "source_filter": null
+  },
+  "by_config_version": [
+   {
+    "config_version": "m3.1-validate-a-1",
+    "confirmed": 1,
+    "contacted": 1,
+    "leads": 2,
+    "matured": 2,
+    "quote_denominator": 1,
+    "success": 0
+   }
+  ],
+  "by_source": [
+   {
+    "confirmed": 1,
+    "contacted": 1,
+    "leads": 2,
+    "matured": 2,
+    "quote_denominator": 1,
+    "source": "find_tender",
+    "success": 0
+   }
+  ],
+  "confirmation": {
+   "denominator": 2,
+   "numerator": 1,
+   "rate": 0.5
+  },
+  "contacted_confirmation": {
+   "denominator": 1,
+   "numerator": 1,
+   "rate": 1.0
+  },
+  "counts": {
+   "config_version": 0,
+   "confirmed": 1,
+   "contacted": 1,
+   "contacted_confirmed": 1,
+   "events_visible": 1,
+   "excluded_candidates": 1,
+   "excluded_tasks_opened_after_cutoff": 0,
+   "excluded_tasks_other_data_class": 0,
+   "excluded_tasks_unbound": 0,
+   "immatured": 0,
+   "leads": 2,
+   "matured": 2,
+   "outside_window": 0,
+   "quote_confirmed": 1,
+   "quote_denominator": 1,
+   "quote_immature": 0,
+   "source": 0,
+   "tasks": 1
+  },
+  "events_sha256": "74e74f9546ddac250bd47b5b4be6413ba3ead714322a401c853011f3034885da",
+  "evidence_binding": {
+   "basis": "simulated batch: all visible rows treated as simulated material",
+   "data_class": "simulated",
+   "listed_not_visible": 0,
+   "sha256": "f9e897416c7bdadb916dd525d85a1aecd1bbf14c948a5aa69d47895c2bdbd47f",
+   "visible_evidence_rows": 3
+  },
+  "excluded": {
+   "candidates": [
+    {
+     "candidate_id": "legacy-wrong-lot",
+     "ocid": "ocds-sim-legacy-1",
+     "reason": "candidates[3] 的 lot_id 'LOT-ZZZ' 不在入池证据的 tender.id 里，而该需求已有核对过的标段：不计入"
+    }
+   ],
+   "tasks_unbound": []
+  },
+  "leads": [
+   {
+    "aliases": [],
+    "business_at": "2026-12-05T00:00:00Z",
+    "candidate_ids": [
+     "legacy-lot-b",
+     "legacy-lot-b-other-round"
+    ],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [
+     "legacy-c"
+    ],
+    "confirmed": true,
+    "contact_event_ids": [
+     "legacy-c"
+    ],
+    "contacted": true,
+    "evidence_count": 1,
+    "evidence_sha256": "e7af9435d583170c7616794d9889e6f2a5641bb0e822c8081b08b3bbcdff3208",
+    "first_pooled_at": "2026-12-05T00:00:00Z",
+    "lead_key": "[\"ocds-sim-legacy-1\", \"LOT-B\"]",
+    "lot_id": "LOT-B",
+    "lot_verified": true,
+    "matured": true,
+    "ocid": "ocds-sim-legacy-1",
+    "ocids": [
+     "ocds-sim-legacy-1"
+    ],
+    "quote": {
+     "bucket": "no_quote",
+     "chains": [
+      {
+       "bucket": "no_quote",
+       "confirmation_event_id": "legacy-c",
+       "confirmed_at": "2026-12-12T09:00:00Z",
+       "no_quote_reason": "none",
+       "quote_deadline_at": "2026-12-15T09:00:00Z",
+       "reason": "确认后没有供应商报价",
+       "status": "bucketed",
+       "task_id": 1,
+       "task_quote_hours": 72
+      }
+     ],
+     "quote_deadline_at": "2026-12-15T09:00:00Z",
+     "status": "bucketed"
+    },
+    "reason": "观察期内确认 legacy-c（2026-12-12T09:00:00Z）；任务 #1：确认后没有供应商报价",
+    "round_id": "R1",
+    "source": "find_tender",
+    "task_ids": [
+     1
+    ],
+    "window_end": "2026-12-19T00:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-30T10:00:00Z",
+    "candidate_ids": [
+     "legacy-c2"
+    ],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "d1600ea88e56db18dd69240ef45b48c99cef5c31c92c1d2f76f3786fab126532",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-sim-legacy-2\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": true,
+    "ocid": "ocds-sim-legacy-2",
+    "ocids": [
+     "ocds-sim-legacy-2"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "无人跟进：入池后没有验证任务",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   }
+  ],
+  "pool": {
+   "demands": 2,
+   "sha256": "f9e897416c7bdadb916dd525d85a1aecd1bbf14c948a5aa69d47895c2bdbd47f",
+   "sources": [
+    "find_tender"
+   ],
+   "visible_evidence_rows": 3
+  },
+  "pooled_range": {
+   "first": "2026-11-30T03:00:00Z",
+   "last": "2026-12-05T00:00:00Z"
+  },
+  "quote": {
+   "buckets": {
+    "late_advance": 0,
+    "no_quote": 1,
+    "only_quote": 0,
+    "success": 0
+   },
+   "denominator": 1,
+   "immature": 0,
+   "numerator": 0,
+   "rate": 0.0
+  }
+ },
+ "source": null
+}

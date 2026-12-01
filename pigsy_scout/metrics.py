@@ -5,8 +5,10 @@ evaluate 只凭清单与批次参数算指标。冻结的快照保存清单，�
 
 计数单位是去重后的“一个潜在买家的一项需求”（下称线索）：
 - A（公告来源）：线索来自入池证据。同一 OCID 跨来源自动归并；不同来源用不同键指向同一需求时，用 --merge
-  的显式映射归并。候选给出标段：候选的 lot_id 与证据里的 tender.id 对得上才算一条标段线索，首次入池取该
-  标段最早出现的证据；对不上（或为 *）的候选并入该需求的整包线索 (键, *)，不凭空增加分母。
+  的显式映射归并。候选给出标段：候选的 lot_id 与证据原文 tender.lots[].id 对得上、且 round_id 与该证据的
+  tender.id（采购/轮次号）一致，才算一条标段线索，首次入池取该标段最早出现的证据；对不上（或为 *）的候选
+  并入该需求的整包线索 (键, *)，不凭空增加分母。旧快照的证据行没有标段列（修订前按 tender.id 认标段），
+  原样按旧口径复算，保证已冻结的快照结果不变。
 - B（运营输入文件）：线索是文件里的候选，键与 M3.1 范围键相同；文件没有入库时刻，入池时点由 --pooled-at 指定。
 
 批次 = 首次入池时间落在 [pooled_from, pooled_to] 的线索 + 来源/配置版本筛选 + 数据性质 + 观察期 + 报告截止；
@@ -151,6 +153,28 @@ def write_evidence_list(path: str, bundle: dict) -> None:
     })
 
 
+def _lot_ids(raw_json: str) -> list:
+    """公告原文 tender.lots[].id（真实标段），去重排序。tender.id 是采购/轮次号，不当标段。"""
+
+    try:
+        lots = json.loads(raw_json).get("tender", {}).get("lots")
+    except (ValueError, AttributeError):
+        lots = None
+    if not isinstance(lots, list):
+        return []
+    return sorted({lot["id"].strip() for lot in lots if isinstance(lot, dict)
+                   and isinstance(lot.get("id"), str) and lot["id"].strip()})
+
+
+LEGACY_EVIDENCE_COLUMNS = 8  # 修订前的证据行只有 8 列（无标段列）：按当时的口径复算，不改结果
+
+
+def _legacy(rows: list) -> bool:
+    """该需求的证据是否全部来自修订前的旧快照（旧行没有标段列）。"""
+
+    return all(len(r) <= LEGACY_EVIDENCE_COLUMNS for r in rows)
+
+
 def collect(
     conn: sqlite3.Connection, *, config, inputs_path, data_class, cutoff, pooled_at, merge_path=None,
     evidence_path=None,
@@ -199,7 +223,7 @@ def collect(
                 found.add(identity)
             if _parse(row["observed_at"]) <= cutoff_dt and _parse(row["release_date"]) <= cutoff_dt:
                 evidence.append([*identity, row["release_date"], row["observed_at"], row["config_version"],
-                                 row["tender_id"], digest])
+                                 row["tender_id"], digest, _lot_ids(row["raw_json"])])
             elif wanted is not None:
                 not_visible.append(identity)
         missing = sorted(set(wanted) - found) if wanted is not None else []
@@ -274,7 +298,12 @@ def _pool_leads(bundle: dict) -> tuple[dict, list, dict]:
             })
             continue
         rows = members[group_key]
-        lot_rows = [r for r in rows if cand["lot_id"] != "*" and r[6] == cand["lot_id"]]
+        if cand["lot_id"] == "*":
+            lot_rows = []
+        elif _legacy(rows):  # 旧快照：修订前的口径，不校验轮次，结果与所存报告逐字节一致
+            lot_rows = [r for r in rows if r[6] == cand["lot_id"]]
+        else:  # 新证据：标段取自原文 tender.lots[].id，并与轮次号 tender.id 一起绑定
+            lot_rows = [r for r in rows if r[6] == cand["round_id"] and cand["lot_id"] in r[8]]
         if lot_rows:  # 标段在证据里出现过：首次入池取该标段最早出现的证据，不沿用整包时间
             verified.add(group_key)
         located.append((index, cand, group_key, rows, lot_rows))
@@ -282,17 +311,21 @@ def _pool_leads(bundle: dict) -> tuple[dict, list, dict]:
     for index, cand, group_key, rows, lot_rows in located:
         if lot_rows:
             lot_id, base_rows, lot_verified = cand["lot_id"], lot_rows, True
+            key = (json.dumps([group_key, lot_id]) if _legacy(rows)
+                   else json.dumps([group_key, cand["round_id"], lot_id]))
         elif group_key in verified:
             # 该需求已有经证据核对的标段：拼错的 lot 不是新需求，也不另加一条未知线索
             excluded.append({
                 "candidate_id": cand["candidate_id"], "ocid": cand["ocid"],
-                "reason": f"candidates[{index}] 的 lot_id {cand['lot_id']!r} 不在入池证据的 tender.id 里，"
-                          "而该需求已有核对过的标段：不计入",
+                "reason": (f"candidates[{index}] 的 lot_id {cand['lot_id']!r} 不在入池证据的 tender.id 里，"
+                           "而该需求已有核对过的标段：不计入") if _legacy(rows) else
+                          (f"candidates[{index}] 的轮次/标段 ({cand['round_id']!r}, {cand['lot_id']!r}) 不在入池"
+                           "证据的 tender.id / tender.lots[].id 里，而该需求已有核对过的标段：不计入"),
             })
             continue
         else:  # 未知范围保留在整包线索里；候选写错 lot 不会凭空多出一条
             lot_id, base_rows, lot_verified = "*", rows, False
-        key = json.dumps([group_key, lot_id])
+            key = json.dumps([group_key, lot_id])
         lead = leads.setdefault(key, dict(
             base(base_rows, group_key), lead_key=key, ocid=group_key, lot_id=lot_id, lot_verified=lot_verified,
             candidate_ids=[], tasks=[],
@@ -353,7 +386,8 @@ def _task_lead_keys(task: dict, merge: list) -> list | None:
         return [task["scope_key"]]
     if scope[0] == "tender" and len(scope) == 5:
         group = _alias_index(merge).get(f"{scope[1]}:{scope[2]}", scope[2])
-        return [json.dumps([group, scope[4]]), json.dumps([group, "*"])]
+        # 新证据的标段线索键含轮次号：不同轮次的同名标段不串线；两段键只属于修订前快照里的标段线索
+        return [json.dumps([group, scope[3], scope[4]]), json.dumps([group, scope[4]]), json.dumps([group, "*"])]
     return None
 
 

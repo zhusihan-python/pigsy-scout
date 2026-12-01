@@ -154,8 +154,10 @@ class MetricsCase(unittest.TestCase):
         self.assertNotIn("Traceback", err)
         return out if text else json.loads(out)
 
-    def lead(self, result, i: int, lot="*") -> dict:
-        key = json.dumps([self.ocid(i), lot])
+    def lead(self, result, i: int, lot="*", rnd=None) -> dict:
+        # 整包线索键两段；新证据的标段线索键三段 (OCID, 轮次, 标段)
+        key = (json.dumps([self.ocid(i), self.ocid(i) if rnd is None else rnd, lot])
+               if lot != "*" else json.dumps([self.ocid(i), lot]))
         return next(r for r in result["leads"] if r["lead_key"] == key)
 
 
@@ -536,8 +538,8 @@ class Boundaries(MetricsCase):
         # OCID 1 先以整包入池（11-30），12-05 才出现标段 LOT-B 的公告：标段线索的首次入池是 12-05
         second = self.sample_package(1)
         release = second["releases"][0]
-        release.update(id="sim-m32-1-lot", date="2026-12-05T00:00:00Z")
-        release["tender"]["id"] = "LOT-B"
+        release.update(id="sim-m32-1-lot", date="2026-12-05T00:00:00Z")  # 同一轮次晚到的公告才声明标段
+        release["tender"]["lots"] = [{"id": "LOT-B"}]
         path = self.tmp / "lot.json"
         path.write_text(json.dumps(second, ensure_ascii=False), encoding="utf-8")
         self.assertEqual(self.pool("2026-12-05T00:00:00Z", package=path)[0], 0)
@@ -553,13 +555,103 @@ class Boundaries(MetricsCase):
             result = self.metrics("--inputs", inputs, frm="2026-11-30T00:00:00Z", to="2026-12-06T00:00:00Z")
             # 线索：OCID 1 的标段 LOT-B + OCID 2 的整包线索；拼错的 LOT-ZZZ 候选被排除
             self.assertEqual((result["counts"]["leads"], result["counts"]["excluded_candidates"]), (2, 1), inputs)
-            lot = self.lead(result, 1, "LOT-B")
+            lot = self.lead(result, 1, "LOT-B")  # 标段 LOT-B 所在公告的轮次即 OCID 1
             self.assertEqual((lot["first_pooled_at"], lot["lot_verified"]), ("2026-12-05T00:00:00Z", True))
             self.assertEqual(self.lead(result, 2)["candidate_ids"], ["sim-m32-c2"])
             self.assertNotIn(json.dumps([self.ocid(1), "*"]), [r["lead_key"] for r in result["leads"]])
         # 只看 11-30 当天的批次：标段线索（12-05 入池）不在范围内
         result = self.metrics("--inputs", forward)
         self.assertEqual((result["counts"]["leads"], result["counts"]["outside_window"]), (1, 1))
+
+    def test_real_lots_bind_by_ocid_round_and_lot(self):
+        """仿 ops-001 两条真实公告：Abri 1 个标段 + Dundee 2 个标段 → 3 条独立需求；同名标段不跨轮次串线。"""
+
+        def release(ocid, rid, date, round_id, lot_ids, title):
+            r = json.loads(json.dumps(self.sample_package(1)["releases"][0]))
+            r.update(ocid=ocid, id=rid, date=date)
+            r["tender"].update(id=round_id, title=title)
+            if lot_ids:
+                r["tender"]["lots"] = [{"id": lot} for lot in lot_ids]
+            return r
+
+        one, two = self.ocid(1), self.ocid(2)
+        package = self.tmp / "lots.json"
+        package.write_text(json.dumps(dict(
+            self.sample_package(2), releases=[
+                release(one, "abri", "2026-11-30T14:49:06Z", "P/ABRI 0976/2024", ["1"], "Postal Services"),
+                release(two, "dundee", "2026-11-30T11:57:16Z", "CATERING2027", ["1", "2"], "Visitor and Events"),
+            ]), ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(self.pool(POOLED, package=package)[0], 0)
+        # 同一 OCID 的后续轮次（12-02 才入池），标段同名 "1"：是另一项需求
+        later = self.tmp / "lots-round2.json"
+        later.write_text(json.dumps(dict(
+            self.sample_package(1),
+            releases=[release(two, "dundee-r2", "2026-12-02T10:00:00Z", "CATERING2028", ["1"], "Visitor and Events (2)")],
+        ), ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(self.pool("2026-12-02T10:00:00Z", package=later)[0], 0)
+        template = json.loads((ROOT / "fixtures/m2/simulated-procurement-base.json").read_text(encoding="utf-8"))
+        base = next(c for c in template["candidates"] if c["candidate_id"] == "sim-road-marking-a")
+
+        def cand(cid, ocid, rnd, lot):
+            return dict(json.loads(json.dumps(base)), candidate_id=cid, ocid=ocid, round_id=rnd, lot_id=lot)
+
+        inputs = self.tmp / "lots-inputs.json"
+        inputs.write_text(json.dumps(dict(template, candidates=[
+            cand("abri-lot1", one, "P/ABRI 0976/2024", "1"),
+            cand("dundee-lot1", two, "CATERING2027", "1"),
+            cand("dundee-lot2", two, "CATERING2027", "2"),
+            cand("dundee-r2-lot1", two, "CATERING2028", "1"),
+            cand("dundee-wrong-lot3", two, "CATERING2027", "3"),     # 公告没有标段 3
+            cand("dundee-wrong-round", two, "CATERING-OTHER", "1"),  # 轮次对不上
+            cand("abri-as-round-id", one, "P/ABRI 0976/2024", "P/ABRI 0976/2024"),  # 拿轮次号当标段
+        ]), ensure_ascii=False), encoding="utf-8")
+        window = {"frm": "2026-11-30T00:00:00Z", "to": "2026-12-03T00:00:00Z"}
+        result = self.metrics("--inputs", str(inputs), **window)
+        self.assertEqual((result["counts"]["leads"], result["counts"]["excluded_candidates"]), (4, 3))
+        expect = {
+            json.dumps([one, "P/ABRI 0976/2024", "1"]): ("abri-lot1", POOLED, 1),
+            json.dumps([two, "CATERING2027", "1"]): ("dundee-lot1", POOLED, 1),  # 只数该轮次声明了该标段的公告
+            json.dumps([two, "CATERING2027", "2"]): ("dundee-lot2", POOLED, 1),
+            json.dumps([two, "CATERING2028", "1"]): ("dundee-r2-lot1", "2026-12-02T10:00:00Z", 1),
+        }
+        by_key = {r["lead_key"]: r for r in result["leads"]}
+        self.assertEqual(set(by_key), set(expect))
+        for key, (cid, first_pooled, n) in expect.items():
+            self.assertEqual((by_key[key]["candidate_ids"], by_key[key]["lot_verified"], by_key[key]["first_pooled_at"],
+                              by_key[key]["evidence_count"]), ([cid], True, first_pooled, n), key)
+        self.assertEqual({e["candidate_id"] for e in result["excluded"]["candidates"]},
+                         {"dundee-wrong-lot3", "dundee-wrong-round", "abri-as-round-id"})
+        self.assertNotIn(json.dumps([two, "CATERING2027", "P/ABRI 0976/2024"]), set(by_key))
+        # 任务按 (OCID, 轮次, 标段) 绑定：第二轮次同名标段的任务不挂到第一轮次的线索上
+        tasks = {cid: self.open(cid, str(inputs)) for cid in ("dundee-lot1", "dundee-r2-lot1")}
+        result = self.metrics("--inputs", str(inputs), **window)
+        by_key = {r["lead_key"]: r for r in result["leads"]}
+        self.assertEqual(by_key[json.dumps([two, "CATERING2027", "1"])]["task_ids"], [tasks["dundee-lot1"]])
+        self.assertEqual(by_key[json.dumps([two, "CATERING2028", "1"])]["task_ids"], [tasks["dundee-r2-lot1"]])
+        self.assertEqual((result["counts"]["excluded_tasks_unbound"], result["excluded"]["tasks_unbound"]), (0, []))
+
+    def test_legacy_eight_column_snapshot_recomputes_unchanged(self):
+        """修复前 main 生成的旧格式快照（证据 8 列、按 tender.id 认标段、不校验轮次）：新代码复算逐字节一致。"""
+
+        legacy = ROOT / "fixtures/m3/legacy-lot-snapshot-8col.json"
+        snap = json.loads(legacy.read_text(encoding="utf-8"))
+        self.assertTrue(all(len(r) == 8 for r in snap["bundle"]["evidence"]))  # 旧行没有标段列
+        code, out, err = cli_output(
+            "metrics", "--config", A_CONFIG, "--from-snapshot", str(legacy), "--json",
+            "--at", "2026-12-21T00:00:00Z", "--observation-hours", "336", "--quote-deadline-hours", "72",
+            "--pooled-from", "2026-11-30T00:00:00Z", "--pooled-to", "2026-12-06T00:00:00Z", "--data-class", "simulated",
+        )
+        self.assertEqual(code, 0, msg=err)
+        self.assertEqual(json.loads(out), snap["report"])
+        report = snap["report"]
+        lot = next(r for r in report["leads"] if r["lead_key"] == json.dumps(["ocds-sim-legacy-1", "LOT-B"]))
+        # 有效 lot 与“不同 round”的候选并入同一旧口径线索，两段式键与任务绑定不变
+        self.assertEqual((lot["candidate_ids"], lot["lot_verified"], lot["task_ids"]),
+                         (["legacy-lot-b", "legacy-lot-b-other-round"], True, [1]))
+        self.assertEqual(report["excluded"], {"candidates": [{
+            "candidate_id": "legacy-wrong-lot", "ocid": "ocds-sim-legacy-1",
+            "reason": "candidates[3] 的 lot_id 'LOT-ZZZ' 不在入池证据的 tender.id 里，而该需求已有核对过的标段：不计入",
+        }], "tasks_unbound": []})
 
     def test_batch_window_filters_old_and_new_pooling(self):
         third = self.tmp / "third.json"
