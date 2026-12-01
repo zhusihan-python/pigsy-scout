@@ -1,0 +1,13 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来。organization 取自真实公告快照的 buyer.name（A）/ 输入文件的博主 handle（B），用于核对付款方身份",
+  "event_id": "a3-confirm",
+  "type": "buyer_confirmation",
+  "at": "2026-12-12T07:00:00Z",
+  "by": "模拟采购负责人丙",
+  "role": "procurement_lead",
+  "organization": "CARIDFF AND VALE UNIVERSITY HEALTH BOARD",
+  "spec": "标准品 CP-63184，300 件",
+  "quantity": 300,
+  "evidence_ref": "sim-rfq-mail-c1"
+}

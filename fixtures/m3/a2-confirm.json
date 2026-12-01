@@ -1,0 +1,13 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来。organization 取自真实公告快照的 buyer.name（A）/ 输入文件的博主 handle（B），用于核对付款方身份",
+  "event_id": "a2-confirm",
+  "type": "buyer_confirmation",
+  "at": "2026-12-12T08:00:00Z",
+  "by": "模拟买家乙",
+  "role": "buyer",
+  "organization": "Clyde Gateway Developments Limited",
+  "spec": "定制开发合作，150 台控制模块",
+  "quantity": 150,
+  "evidence_ref": "sim-rfq-mail-b1"
+}

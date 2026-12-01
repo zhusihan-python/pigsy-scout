@@ -1,0 +1,11 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来",
+  "event_id": "b1-expire",
+  "type": "expire",
+  "at": "2026-12-25T12:00:00Z",
+  "by": "李四",
+  "role": "operator",
+  "evidence_ref": "sim-no-reply-log-b",
+  "reason": "博主未确认规格与采购意愿"
+}

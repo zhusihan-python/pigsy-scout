@@ -1,0 +1,12 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来",
+  "event_id": "b1-demo",
+  "type": "demo",
+  "at": "2026-12-13T09:00:00Z",
+  "by": "李四",
+  "role": "operator",
+  "file": "fixtures/m3/demo-sim-creator-a.md",
+  "title": "模拟：定制款产品展示方案 v1",
+  "evidence_ref": "sim-demo-build-1"
+}

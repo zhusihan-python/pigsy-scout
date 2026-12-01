@@ -1,0 +1,60 @@
+{
+  "uri": "urn:pigsy-scout:simulated:m2.1:amendment-112512",
+  "version": "1.1",
+  "publishedDate": "2026-12-01T10:00:00Z",
+  "publisher": {
+    "name": "Pigsy Scout Simulated Acceptance Fixture"
+  },
+  "license": "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+  "simulatedFixture": {
+    "simulated": true,
+    "purpose": "M2.md 验收用模拟更正公告：为真实快照 112512-2026（ocds-h6vhtk-07c58a）补全准确截止时间（含具体时刻与时区），用于验证补证重算、保留两次决定与关闭原核实任务。非官方真实发布。",
+    "derivedFrom": "fixtures/fts-2026-11-30.json",
+    "basedOnReleaseId": "112512-2026",
+    "changes": {
+      "id": "simulated-112512-2026-a1",
+      "date": "2026-12-01T10:00:00Z",
+      "tag": ["tenderUpdate"],
+      "tender.tenderPeriod.endDate": "2026-12-11T17:00:00Z"
+    }
+  },
+  "releases": [
+    {
+      "ocid": "ocds-h6vhtk-07c58a",
+      "id": "simulated-112512-2026-a1",
+      "date": "2026-12-01T10:00:00Z",
+      "tag": [
+        "tenderUpdate"
+      ],
+      "buyer": {
+        "id": "GB-FTS-188642",
+        "name": "London Borough of Haringey"
+      },
+      "tender": {
+        "id": "ocds-h6vhtk-07c58a",
+        "title": "High Road West, Phase 1A Employers Agent and Quantity Surveyor",
+        "status": "active",
+        "mainProcurementCategory": "services",
+        "classification": {
+          "scheme": "CPV",
+          "id": "71000000",
+          "description": "Architectural, construction, engineering and inspection services"
+        },
+        "tenderPeriod": {
+          "endDate": "2026-12-11T17:00:00Z"
+        },
+        "value": {
+          "amount": 210000,
+          "currency": "GBP"
+        },
+        "amendments": [
+          {
+            "id": "sim-amend-1",
+            "date": "2026-12-01T10:00:00Z",
+            "description": "SIMULATED: Clarify exact submission deadline time 17:00 UTC on 2026-12-11"
+          }
+        ]
+      }
+    }
+  ]
+}

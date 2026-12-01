@@ -1,0 +1,36 @@
+{
+  "version": "m3.1-validate-a-1",
+  "source": {
+    "connector": "find_tender",
+    "replay_file": "fixtures/fts-2026-11-30.json"
+  },
+  "database": "data/fts-real.sqlite",
+  "screening": {
+    "rules": [
+      {
+        "id": "tender_deadline",
+        "version": "1.0.0",
+        "enabled": true
+      }
+    ]
+  },
+  "ranking": {
+    "model_id": "procurement_batch@1.0.0",
+    "inputs": "fixtures/m2/simulated-procurement-base.json",
+    "weights": {
+      "demand_intensity": 0.35,
+      "payer_identifiability": 0.25,
+      "supply_fit": 0.25,
+      "verify_cost": 0.15
+    },
+    "supply_fit_scores": {
+      "strong": 1.0,
+      "adequate": 0.7,
+      "weak": 0.3
+    },
+    "coarse_pass_min": 0.5
+  },
+  "validation": {
+    "quote_deadline_hours": 72
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "data_class": "simulated",
+  "note": "模拟评论：想要这个款（粉丝兴趣不计买家确认）",
+  "event_id": "b1-fan-reply",
+  "type": "reply",
+  "at": "2026-12-14T15:00:00Z",
+  "by": "模拟粉丝 @sim_fan_01",
+  "role": "audience",
+  "evidence_ref": "sim-comment-1"
+}

@@ -1,0 +1,8 @@
+{
+  "version": "m1.1-replay-synthetic-1",
+  "source": {
+    "connector": "find_tender",
+    "replay_file": "fixtures/replay/batch-1.json"
+  },
+  "database": "data/fts-synthetic.sqlite"
+}

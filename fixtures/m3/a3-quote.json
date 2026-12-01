@@ -1,0 +1,17 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来",
+  "event_id": "a3-quote",
+  "type": "quote",
+  "at": "2026-12-14T07:00:00Z",
+  "by": "模拟供应商丙",
+  "role": "supplier",
+  "supplier": "模拟供应商丙",
+  "spec": "标准品 CP-63184，300 件",
+  "quantity_low": 300,
+  "quantity_high": 500,
+  "unit_price": 12.5,
+  "currency": "USD",
+  "delivery_terms": "EXW 宁波，30 天",
+  "evidence_ref": "sim-quote-mail-c1"
+}

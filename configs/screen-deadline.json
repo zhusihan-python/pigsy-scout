@@ -1,0 +1,17 @@
+{
+  "version": "m2.1-deadline-1",
+  "source": {
+    "connector": "find_tender",
+    "replay_file": "fixtures/fts-2026-11-30.json"
+  },
+  "database": "data/fts-real.sqlite",
+  "screening": {
+    "rules": [
+      {
+        "id": "tender_deadline",
+        "version": "1.0.0",
+        "enabled": true
+      }
+    ]
+  }
+}

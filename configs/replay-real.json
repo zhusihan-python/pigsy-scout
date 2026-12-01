@@ -1,0 +1,8 @@
+{
+  "version": "m1.1-replay-1",
+  "source": {
+    "connector": "find_tender",
+    "replay_file": "fixtures/fts-2026-11-30.json"
+  },
+  "database": "data/fts-real.sqlite"
+}

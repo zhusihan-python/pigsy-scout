@@ -1,0 +1,16 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来",
+  "event_id": "a2-quote-short",
+  "type": "quote",
+  "at": "2026-12-13T08:00:00Z",
+  "by": "模拟供应商乙",
+  "role": "supplier",
+  "supplier": "模拟供应商乙",
+  "spec": "定制开发合作，150 台控制模块",
+  "quantity": 100,
+  "unit_price": 38.0,
+  "currency": "USD",
+  "delivery_terms": "CIF 拉各斯，60 天",
+  "evidence_ref": "sim-quote-mail-b1"
+}

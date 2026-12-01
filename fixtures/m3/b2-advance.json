@@ -1,0 +1,13 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来。organization 取输入文件的博主 handle，用于核对博主身份",
+  "event_id": "b2-advance",
+  "type": "advance",
+  "at": "2026-12-13T20:00:00Z",
+  "by": "模拟博主 B",
+  "role": "buyer",
+  "organization": "@sim_creator_b",
+  "quote_event_id": "b2-quote",
+  "action": "trial_order",
+  "evidence_ref": "sim-dm-b3"
+}

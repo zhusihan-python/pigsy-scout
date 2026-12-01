@@ -1,0 +1,13 @@
+{
+  "version": "m1.2-online-narrow-1",
+  "source": {
+    "connector": "find_tender",
+    "api": {
+      "stages": "tender",
+      "page_size": 4,
+      "initial_from": "2026-11-27T08:00:00",
+      "max_window_minutes": 290
+    }
+  },
+  "database": "data/fts-online-narrow.sqlite"
+}

@@ -1,0 +1,210 @@
+{
+  "data_class": "simulated",
+  "note": "M2.2 验收用模拟采购运营输入：买家量、MOQ、售价与全部成本项均为运营人员假设，非真实报价；真实公告预算（tender.value.amount）仅作背景，未计入收入。真实 OCID 用于硬规则门禁与付款方证据。",
+  "currency": "USD",
+  "candidates": [
+    {
+      "candidate_id": "sim-road-marking-a",
+      "ocid": "ocds-h6vhtk-07c5d0",
+      "round_id": "EDC/2026/4493",
+      "lot_id": "*",
+      "demand": {
+        "buyer_quantity": 200,
+        "explicit_request": true,
+        "basis": "tentative",
+        "source": "模拟：买家询价邮件样本（非真实往来）"
+      },
+      "supply_fit": {
+        "category": "strong",
+        "note": "模拟假设：国内有道路标线车辆成熟产线",
+        "basis": "tentative",
+        "source": "模拟：内部产线台账假设"
+      },
+      "verify_cost": {
+        "estimated_hours": 3,
+        "basis": "tentative",
+        "source": "模拟：运营工时估计"
+      },
+      "procurement": {
+        "supplier_moq": 100,
+        "purchase_quantity": 200,
+        "sell_price_per_unit": 45.0,
+        "sell_price_low": 40.0,
+        "sell_price_high": 50.0,
+        "unit_purchase_cost": 28.0,
+        "packaging_per_unit": 1.5,
+        "freight_per_unit": 4.0,
+        "freight_low": 3.0,
+        "freight_high": 6.0,
+        "tax_rate": 0.09,
+        "sampling_cost": 350.0,
+        "ops_labor_hours": 12,
+        "labor_hourly_rate": 6.5,
+        "basis": "tentative",
+        "source": "模拟：运营成本假设，非供应商实报"
+      }
+    },
+    {
+      "candidate_id": "sim-development-partner-b",
+      "ocid": "ocds-h6vhtk-07c605",
+      "round_id": "ocds-h6vhtk-07c605",
+      "lot_id": "*",
+      "demand": {
+        "buyer_quantity": 150,
+        "explicit_request": true,
+        "basis": "tentative",
+        "source": "模拟：买家询价邮件样本（非真实往来）"
+      },
+      "supply_fit": {
+        "category": "adequate",
+        "note": "模拟假设：需定制开发，产线可改造",
+        "basis": "tentative",
+        "source": "模拟：内部评估假设"
+      },
+      "verify_cost": {
+        "estimated_hours": 6,
+        "basis": "tentative",
+        "source": "模拟：运营工时估计"
+      },
+      "procurement": {
+        "supplier_moq": 150,
+        "purchase_quantity": 150,
+        "sell_price_per_unit": 60.0,
+        "sell_price_low": 55.0,
+        "sell_price_high": 66.0,
+        "unit_purchase_cost": 38.0,
+        "packaging_per_unit": 2.0,
+        "freight_per_unit": 8.0,
+        "freight_low": 6.0,
+        "freight_high": 11.0,
+        "tax_rate": 0.09,
+        "sampling_cost": 500.0,
+        "ops_labor_hours": 10,
+        "labor_hourly_rate": 6.5,
+        "basis": "tentative",
+        "source": "模拟：运营成本假设，非供应商实报"
+      }
+    },
+    {
+      "candidate_id": "sim-missing-freight-c",
+      "ocid": "ocds-h6vhtk-07c559",
+      "round_id": "CAV-CP-63184",
+      "lot_id": "*",
+      "demand": {
+        "buyer_quantity": 300,
+        "explicit_request": true,
+        "basis": "tentative",
+        "source": "模拟：买家询价邮件样本（非真实往来）"
+      },
+      "supply_fit": {
+        "category": "strong",
+        "note": "模拟假设：标准品可直接供货",
+        "basis": "tentative",
+        "source": "模拟：内部产线台账假设"
+      },
+      "verify_cost": {
+        "estimated_hours": 2,
+        "basis": "tentative",
+        "source": "模拟：运营工时估计"
+      },
+      "procurement": {
+        "supplier_moq": 50,
+        "purchase_quantity": 300,
+        "sell_price_per_unit": 20.0,
+        "sell_price_low": 18.0,
+        "sell_price_high": 23.0,
+        "unit_purchase_cost": 12.0,
+        "packaging_per_unit": 0.8,
+        "freight_per_unit": null,
+        "tax_rate": 0.09,
+        "sampling_cost": 200.0,
+        "ops_labor_hours": 8,
+        "labor_hourly_rate": 6.5,
+        "basis": "tentative",
+        "source": "模拟：运费未询价，缺关键成本"
+      }
+    },
+    {
+      "candidate_id": "sim-expired-high-margin-d",
+      "ocid": "ocds-h6vhtk-07c5ad",
+      "round_id": "SBU-COFAWC-64307-KS-26",
+      "lot_id": "*",
+      "demand": {
+        "buyer_quantity": 500,
+        "explicit_request": true,
+        "basis": "tentative",
+        "source": "模拟：买家询价邮件样本（非真实往来）"
+      },
+      "supply_fit": {
+        "category": "strong",
+        "note": "模拟假设：高毛利但流程已过期",
+        "basis": "tentative",
+        "source": "模拟：内部产线台账假设"
+      },
+      "verify_cost": {
+        "estimated_hours": 1,
+        "basis": "tentative",
+        "source": "模拟：运营工时估计"
+      },
+      "procurement": {
+        "supplier_moq": 100,
+        "purchase_quantity": 500,
+        "sell_price_per_unit": 80.0,
+        "sell_price_low": 75.0,
+        "sell_price_high": 88.0,
+        "unit_purchase_cost": 40.0,
+        "packaging_per_unit": 2.0,
+        "freight_per_unit": 5.0,
+        "freight_low": 4.0,
+        "freight_high": 7.0,
+        "tax_rate": 0.09,
+        "sampling_cost": 300.0,
+        "ops_labor_hours": 6,
+        "labor_hourly_rate": 6.5,
+        "basis": "tentative",
+        "source": "模拟：运营成本假设，非供应商实报"
+      }
+    },
+    {
+      "candidate_id": "sim-verify-scope-e",
+      "ocid": "ocds-h6vhtk-07c58a",
+      "round_id": "ocds-h6vhtk-07c58a",
+      "lot_id": "*",
+      "demand": {
+        "buyer_quantity": 120,
+        "explicit_request": true,
+        "basis": "tentative",
+        "source": "模拟：买家询价邮件样本（非真实往来）"
+      },
+      "supply_fit": {
+        "category": "adequate",
+        "note": "模拟假设：截止时间只有日精度，待核实",
+        "basis": "tentative",
+        "source": "模拟：内部评估假设"
+      },
+      "verify_cost": {
+        "estimated_hours": 4,
+        "basis": "tentative",
+        "source": "模拟：运营工时估计"
+      },
+      "procurement": {
+        "supplier_moq": 120,
+        "purchase_quantity": 120,
+        "sell_price_per_unit": 55.0,
+        "sell_price_low": 50.0,
+        "sell_price_high": 60.0,
+        "unit_purchase_cost": 35.0,
+        "packaging_per_unit": 1.5,
+        "freight_per_unit": 6.0,
+        "freight_low": 5.0,
+        "freight_high": 8.0,
+        "tax_rate": 0.09,
+        "sampling_cost": 400.0,
+        "ops_labor_hours": 9,
+        "labor_hourly_rate": 6.5,
+        "basis": "tentative",
+        "source": "模拟：运营成本假设，非供应商实报"
+      }
+    }
+  ]
+}

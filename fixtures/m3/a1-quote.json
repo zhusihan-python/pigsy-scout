@@ -1,0 +1,16 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来",
+  "event_id": "a1-quote",
+  "type": "quote",
+  "at": "2026-12-13T10:00:00Z",
+  "by": "模拟供应商甲",
+  "role": "supplier",
+  "supplier": "模拟供应商甲",
+  "spec": "道路标线车辆 200 台，右舵，含 2 天现场培训",
+  "quantity": 200,
+  "unit_price": 28.0,
+  "currency": "USD",
+  "delivery_terms": "FOB 上海，收到 30% 定金后 45 天交货",
+  "evidence_ref": "sim-quote-mail-a1"
+}

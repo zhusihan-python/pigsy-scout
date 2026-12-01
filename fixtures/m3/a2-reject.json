@@ -1,0 +1,12 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来",
+  "event_id": "a2-reject",
+  "type": "reject",
+  "at": "2026-12-16T09:00:00Z",
+  "by": "模拟买家乙",
+  "role": "buyer",
+  "organization": "Clyde Gateway Developments Limited",
+  "reason": "模拟回复：交期 60 天超出本轮要求",
+  "evidence_ref": "sim-reply-mail-b2"
+}

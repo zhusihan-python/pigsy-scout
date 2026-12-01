@@ -1,0 +1,304 @@
+{
+  "uri": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=10&stages=tender&updatedTo=2026-11-30T02:59:02",
+  "version": "1.1",
+  "publishedDate": "2026-11-27T15:37:52Z",
+  "publisher": {
+    "name": "Cabinet Office",
+    "scheme": "GB-GOR",
+    "uid": "D2",
+    "uri": "https://www.gov.uk/government/organisations/cabinet-office"
+  },
+  "license": "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+  "publicationPolicy": "https://www.gov.uk/government/publications/open-contracting",
+  "releases": [
+    {
+      "ocid": "ocds-h6vhtk-07c605",
+      "id": "112723-2026",
+      "date": "2026-11-27T15:37:52Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-188663",
+        "name": "Clyde Gateway Developments Limited"
+      },
+      "tender": {
+        "id": "ocds-h6vhtk-07c605",
+        "title": "Strategic Development and Investment Partner Opportunity, Shawfield, Glasgow",
+        "status": "active",
+        "mainProcurementCategory": "services",
+        "classification": {
+          "scheme": "CPV",
+          "id": "70112000",
+          "description": "Development of non-residential real estate"
+        },
+        "tenderPeriod": {
+          "endDate": "2027-01-08T12:00:00Z"
+        },
+        "value": {
+          "amount": 50000000,
+          "currency": "GBP"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-036be9",
+      "id": "112721-2026",
+      "date": "2026-11-27T15:36:04Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-5527",
+        "name": "River Clyde Homes"
+      },
+      "tender": {
+        "id": "RCH698",
+        "title": "Water Quality Testing & Monitoring Services",
+        "status": "active",
+        "mainProcurementCategory": "services",
+        "classification": {
+          "scheme": "CPV",
+          "id": "50514100",
+          "description": "Repair and maintenance services of tanks"
+        },
+        "tenderPeriod": {
+          "endDate": "2027-01-08T12:00:00Z"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-07c5de",
+      "id": "112652-2026",
+      "date": "2026-11-27T14:21:29Z",
+      "tag": [
+        "planning",
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-4844",
+        "name": "Bristol City Council"
+      },
+      "tender": {
+        "id": "DN837310",
+        "title": "Provision, Servicing and Maintenance of Portable Toilet Facilities at Bristol City Council Meanwhile Sites",
+        "status": "active",
+        "mainProcurementCategory": "goods",
+        "classification": {
+          "scheme": "CPV",
+          "id": "44211100",
+          "description": "Modular and portable buildings"
+        },
+        "tenderPeriod": {
+          "endDate": "2026-12-14T12:00:00Z"
+        },
+        "value": {
+          "amount": 140000,
+          "currency": "GBP"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-07c5d0",
+      "id": "112624-2026",
+      "date": "2026-11-27T13:50:06Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-98",
+        "name": "East Dunbartonshire Council"
+      },
+      "tender": {
+        "id": "EDC/2026/4493",
+        "title": "14T Road Marking & Lining Vehicle",
+        "status": "active",
+        "mainProcurementCategory": "goods",
+        "classification": {
+          "scheme": "CPV",
+          "id": "34114000",
+          "description": "Specialist vehicles"
+        },
+        "tenderPeriod": {
+          "endDate": "2027-01-13T12:00:00Z"
+        },
+        "value": {
+          "amount": 180000,
+          "currency": "GBP"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-07c5b7",
+      "id": "112584-2026",
+      "date": "2026-11-27T12:58:27Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-92288",
+        "name": "Scottish Government"
+      },
+      "tender": {
+        "id": "CASE/693111",
+        "title": "Personal Protective Equipment Framework",
+        "status": "active",
+        "mainProcurementCategory": "goods",
+        "classification": {
+          "scheme": "CPV",
+          "id": "35113400",
+          "description": "Protective and safety clothing"
+        },
+        "tenderPeriod": {
+          "endDate": "2027-01-13T12:00:00Z"
+        },
+        "value": {
+          "amount": 700000.0,
+          "currency": "GBP"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-07c5b6",
+      "id": "112583-2026",
+      "date": "2026-11-27T12:58:07Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-2556",
+        "name": "East Ayrshire Council"
+      },
+      "tender": {
+        "id": "ocds-h6vhtk-07c5b6",
+        "title": "PS-26-185 - AIP Phase 2 - Construction of Centre of Excellence (PRJ0013527)",
+        "status": "active",
+        "mainProcurementCategory": "works",
+        "classification": {
+          "scheme": "CPV",
+          "id": "45213200",
+          "description": "Construction work for warehouses and industrial buildings"
+        },
+        "tenderPeriod": {
+          "endDate": "2027-01-14T12:00:00Z"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-07c5ad",
+      "id": "112566-2026",
+      "date": "2026-11-27T12:41:37Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-185236",
+        "name": "Swansea Bay University Health Board"
+      },
+      "tender": {
+        "id": "SBU-COFAWC-64307-KS-26",
+        "title": "Outsourcing of Nous and General MRI Services",
+        "status": "active",
+        "mainProcurementCategory": "services",
+        "classification": {
+          "scheme": "CPV",
+          "id": "85150000",
+          "description": "Medical imaging services"
+        },
+        "tenderPeriod": {
+          "endDate": "2026-11-28T16:00:00Z"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-07c58a",
+      "id": "112512-2026",
+      "date": "2026-11-27T11:28:31Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-188642",
+        "name": "London Borough of Haringey"
+      },
+      "tender": {
+        "id": "ocds-h6vhtk-07c58a",
+        "title": "High Road West, Phase 1A Employers Agent and Quantity Surveyor",
+        "status": "active",
+        "mainProcurementCategory": "services",
+        "classification": {
+          "scheme": "CPV",
+          "id": "71000000",
+          "description": "Architectural, construction, engineering and inspection services"
+        },
+        "tenderPeriod": {
+          "endDate": "2026-12-11"
+        },
+        "value": {
+          "amount": 210000,
+          "currency": "GBP"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-07c559",
+      "id": "112445-2026",
+      "date": "2026-11-27T10:10:45Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-188640",
+        "name": "CARIDFF AND VALE UNIVERSITY HEALTH BOARD"
+      },
+      "tender": {
+        "id": "CAV-CP-63184",
+        "title": "Pre Vocational and Vocational Training for People with Mental Health Needs",
+        "status": "active",
+        "mainProcurementCategory": "services",
+        "classification": {
+          "scheme": "CPV",
+          "id": "85312500",
+          "description": "Rehabilitation services"
+        },
+        "tenderPeriod": {
+          "endDate": "2027-01-04T12:00:00Z"
+        },
+        "value": {
+          "amount": 607500,
+          "currency": "GBP"
+        }
+      }
+    },
+    {
+      "ocid": "ocds-h6vhtk-07c535",
+      "id": "112379-2026",
+      "date": "2026-11-27T08:23:26Z",
+      "tag": [
+        "tender"
+      ],
+      "buyer": {
+        "id": "GB-FTS-141319",
+        "name": "Durham County Council"
+      },
+      "tender": {
+        "id": "OPEN-PR-2511202614265816",
+        "title": "Design Assistance to prepare specifications for a number  of structures projects",
+        "status": "active",
+        "mainProcurementCategory": "services",
+        "classification": {
+          "scheme": "CPV",
+          "id": "73000000",
+          "description": "Research and development services and related consultancy services"
+        },
+        "tenderPeriod": {
+          "endDate": "2026-12-16T12:00:00Z"
+        },
+        "value": {
+          "amount": 50000,
+          "currency": "GBP"
+        }
+      }
+    }
+  ]
+}

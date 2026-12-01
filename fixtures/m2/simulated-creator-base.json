@@ -1,0 +1,462 @@
+{
+  "data_class": "simulated",
+  "currency": "USD",
+  "note": "模拟数据：博主、受众信号、授权记录与全部成本均为运营构造的验收夹具，不对应任何真实博主或供应商；收入口径为向博主销售的首批，不含粉丝零售价。",
+  "candidates": [
+    {
+      "candidate_id": "sim-creator-a",
+      "creator": {
+        "creator_id": "sim-cr-001",
+        "handle": "@sim_creator_a",
+        "platform": "sim-platform"
+      },
+      "authorization": {
+        "evidence_ref": "sim-auth-sim-creator-a",
+        "signal_collection_usage": "allowed",
+        "commercial_use": "allowed",
+        "basis": "reported",
+        "source": "模拟：运营与博主的授权记录（无真实授权）"
+      },
+      "commitment": {
+        "spec_confirmed": false,
+        "purchase_intent_confirmed": false,
+        "evidence_ref": "sim-commit-sim-creator-a",
+        "basis": "tentative",
+        "source": "模拟：博主沟通记录"
+      },
+      "demand": {
+        "audience_signals": [
+          {
+            "type": "purchase_request",
+            "count": 12,
+            "evidence_ref": "sim-sig-a-12",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          },
+          {
+            "type": "diy",
+            "count": 5,
+            "evidence_ref": "sim-diy-a-5",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          }
+        ],
+        "basis": "tentative",
+        "source": "模拟：运营整理的评论区/DIY 信号清单"
+      },
+      "supply_fit": {
+        "category": "strong",
+        "basis": "tentative",
+        "source": "模拟：运营类别判断"
+      },
+      "verify_cost": {
+        "estimated_hours": 10,
+        "basis": "tentative",
+        "source": "模拟：运营估工时"
+      },
+      "product": {
+        "creator_quantity": 300,
+        "supplier_moq": 100,
+        "creator_price_per_unit": 25,
+        "creator_price_low": 20,
+        "creator_price_high": 30,
+        "unit_production_cost": 9,
+        "fulfillment_per_unit": 4,
+        "fulfillment_low": 3,
+        "fulfillment_high": 6,
+        "tax_rate": 0,
+        "design_cost": 400,
+        "sampling_cost": 150,
+        "ops_labor_hours": 20,
+        "labor_hourly_rate": 15,
+        "other_fixed_cost": 0,
+        "currency": "USD",
+        "basis": "tentative",
+        "source": "模拟：供应商口头估价（非实报）"
+      },
+      "payment": {
+        "collection_days": 30,
+        "terms": "交付后 30 天一次性全额回款，无预付款",
+        "basis": "tentative",
+        "source": "模拟：拟定付款条件"
+      }
+    },
+    {
+      "candidate_id": "sim-creator-b",
+      "creator": {
+        "creator_id": "sim-cr-002",
+        "handle": "@sim_creator_b",
+        "platform": "sim-platform"
+      },
+      "authorization": {
+        "evidence_ref": "sim-auth-sim-creator-b",
+        "signal_collection_usage": "allowed",
+        "commercial_use": "allowed",
+        "basis": "reported",
+        "source": "模拟：运营与博主的授权记录（无真实授权）"
+      },
+      "commitment": {
+        "spec_confirmed": true,
+        "purchase_intent_confirmed": true,
+        "evidence_ref": "sim-commit-sim-creator-b",
+        "basis": "reported",
+        "source": "模拟：博主书面确认记录（reported，仍为构造数据）"
+      },
+      "demand": {
+        "audience_signals": [
+          {
+            "type": "purchase_request",
+            "count": 30,
+            "evidence_ref": "sim-sig-b-30",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          }
+        ],
+        "basis": "tentative",
+        "source": "模拟：运营整理的评论区/DIY 信号清单"
+      },
+      "supply_fit": {
+        "category": "adequate",
+        "basis": "tentative",
+        "source": "模拟：运营类别判断"
+      },
+      "verify_cost": {
+        "estimated_hours": 6,
+        "basis": "tentative",
+        "source": "模拟：运营估工时"
+      },
+      "product": {
+        "creator_quantity": 500,
+        "supplier_moq": 200,
+        "creator_price_per_unit": 18,
+        "creator_price_low": 15,
+        "creator_price_high": 21,
+        "unit_production_cost": 7,
+        "fulfillment_per_unit": 3,
+        "fulfillment_low": 2,
+        "fulfillment_high": 5,
+        "tax_rate": 0,
+        "design_cost": 600,
+        "sampling_cost": 200,
+        "ops_labor_hours": 30,
+        "labor_hourly_rate": 15,
+        "other_fixed_cost": 100,
+        "currency": "USD",
+        "basis": "tentative",
+        "source": "模拟：供应商口头估价（非实报）"
+      },
+      "payment": {
+        "collection_days": 30,
+        "terms": "交付后 30 天一次性全额回款，无预付款",
+        "basis": "tentative",
+        "source": "模拟：拟定付款条件"
+      }
+    },
+    {
+      "candidate_id": "sim-creator-forbidden-c",
+      "creator": {
+        "creator_id": "sim-cr-003",
+        "handle": "@sim_creator_c",
+        "platform": "sim-platform"
+      },
+      "authorization": {
+        "evidence_ref": "sim-auth-sim-creator-forbidden-c",
+        "signal_collection_usage": "allowed",
+        "commercial_use": "forbidden",
+        "basis": "reported",
+        "source": "模拟：运营与博主的授权记录（无真实授权）"
+      },
+      "commitment": {
+        "spec_confirmed": false,
+        "purchase_intent_confirmed": false,
+        "evidence_ref": "sim-commit-sim-creator-a",
+        "basis": "tentative",
+        "source": "模拟：博主沟通记录"
+      },
+      "demand": {
+        "audience_signals": [
+          {
+            "type": "purchase_request",
+            "count": 12,
+            "evidence_ref": "sim-sig-a-12",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          },
+          {
+            "type": "diy",
+            "count": 5,
+            "evidence_ref": "sim-diy-a-5",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          }
+        ],
+        "basis": "tentative",
+        "source": "模拟：运营整理的评论区/DIY 信号清单"
+      },
+      "supply_fit": {
+        "category": "strong",
+        "basis": "tentative",
+        "source": "模拟：运营类别判断"
+      },
+      "verify_cost": {
+        "estimated_hours": 10,
+        "basis": "tentative",
+        "source": "模拟：运营估工时"
+      },
+      "product": {
+        "creator_quantity": 300,
+        "supplier_moq": 100,
+        "creator_price_per_unit": 25,
+        "creator_price_low": 20,
+        "creator_price_high": 30,
+        "unit_production_cost": 9,
+        "fulfillment_per_unit": 4,
+        "fulfillment_low": 3,
+        "fulfillment_high": 6,
+        "tax_rate": 0,
+        "design_cost": 400,
+        "sampling_cost": 150,
+        "ops_labor_hours": 20,
+        "labor_hourly_rate": 15,
+        "other_fixed_cost": 0,
+        "currency": "USD",
+        "basis": "tentative",
+        "source": "模拟：供应商口头估价（非实报）"
+      },
+      "payment": {
+        "collection_days": 30,
+        "terms": "交付后 30 天一次性全额回款，无预付款",
+        "basis": "tentative",
+        "source": "模拟：拟定付款条件"
+      }
+    },
+    {
+      "candidate_id": "sim-creator-unknown-d",
+      "creator": {
+        "creator_id": "sim-cr-004",
+        "handle": "@sim_creator_d",
+        "platform": "sim-platform"
+      },
+      "authorization": {
+        "evidence_ref": "sim-auth-sim-creator-unknown-d",
+        "signal_collection_usage": "unknown",
+        "commercial_use": "allowed",
+        "basis": "reported",
+        "source": "模拟：运营与博主的授权记录（无真实授权）"
+      },
+      "commitment": {
+        "spec_confirmed": false,
+        "purchase_intent_confirmed": false,
+        "evidence_ref": "sim-commit-sim-creator-a",
+        "basis": "tentative",
+        "source": "模拟：博主沟通记录"
+      },
+      "demand": {
+        "audience_signals": [
+          {
+            "type": "purchase_request",
+            "count": 12,
+            "evidence_ref": "sim-sig-a-12",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          },
+          {
+            "type": "diy",
+            "count": 5,
+            "evidence_ref": "sim-diy-a-5",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          }
+        ],
+        "basis": "tentative",
+        "source": "模拟：运营整理的评论区/DIY 信号清单"
+      },
+      "supply_fit": {
+        "category": "strong",
+        "basis": "tentative",
+        "source": "模拟：运营类别判断"
+      },
+      "verify_cost": {
+        "estimated_hours": 10,
+        "basis": "tentative",
+        "source": "模拟：运营估工时"
+      },
+      "product": {
+        "creator_quantity": 300,
+        "supplier_moq": 100,
+        "creator_price_per_unit": 25,
+        "creator_price_low": 20,
+        "creator_price_high": 30,
+        "unit_production_cost": 9,
+        "fulfillment_per_unit": 4,
+        "fulfillment_low": 3,
+        "fulfillment_high": 6,
+        "tax_rate": 0,
+        "design_cost": 400,
+        "sampling_cost": 150,
+        "ops_labor_hours": 20,
+        "labor_hourly_rate": 15,
+        "other_fixed_cost": 0,
+        "currency": "USD",
+        "basis": "tentative",
+        "source": "模拟：供应商口头估价（非实报）"
+      },
+      "payment": {
+        "collection_days": 30,
+        "terms": "交付后 30 天一次性全额回款，无预付款",
+        "basis": "tentative",
+        "source": "模拟：拟定付款条件"
+      }
+    },
+    {
+      "candidate_id": "sim-creator-missing-cost-e",
+      "creator": {
+        "creator_id": "sim-cr-005",
+        "handle": "@sim_creator_e",
+        "platform": "sim-platform"
+      },
+      "authorization": {
+        "evidence_ref": "sim-auth-sim-creator-missing-cost-e",
+        "signal_collection_usage": "allowed",
+        "commercial_use": "allowed",
+        "basis": "reported",
+        "source": "模拟：运营与博主的授权记录（无真实授权）"
+      },
+      "commitment": {
+        "spec_confirmed": false,
+        "purchase_intent_confirmed": false,
+        "evidence_ref": "sim-commit-sim-creator-a",
+        "basis": "tentative",
+        "source": "模拟：博主沟通记录"
+      },
+      "demand": {
+        "audience_signals": [
+          {
+            "type": "purchase_request",
+            "count": 12,
+            "evidence_ref": "sim-sig-a-12",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          },
+          {
+            "type": "diy",
+            "count": 5,
+            "evidence_ref": "sim-diy-a-5",
+            "observed_at": "2026-11-25",
+            "basis": "tentative",
+            "source": "模拟：评论截图清单"
+          }
+        ],
+        "basis": "tentative",
+        "source": "模拟：运营整理的评论区/DIY 信号清单"
+      },
+      "supply_fit": {
+        "category": "strong",
+        "basis": "tentative",
+        "source": "模拟：运营类别判断"
+      },
+      "verify_cost": {
+        "estimated_hours": 10,
+        "basis": "tentative",
+        "source": "模拟：运营估工时"
+      },
+      "product": {
+        "creator_quantity": 300,
+        "supplier_moq": 100,
+        "creator_price_per_unit": 25,
+        "creator_price_low": 20,
+        "creator_price_high": 30,
+        "unit_production_cost": 9,
+        "fulfillment_per_unit": 4,
+        "fulfillment_low": 3,
+        "fulfillment_high": 6,
+        "tax_rate": 0,
+        "design_cost": null,
+        "sampling_cost": 150,
+        "ops_labor_hours": 20,
+        "labor_hourly_rate": 15,
+        "other_fixed_cost": 0,
+        "currency": "USD",
+        "basis": "tentative",
+        "source": "模拟：供应商口头估价（非实报）"
+      },
+      "payment": {
+        "collection_days": 30,
+        "terms": "交付后 30 天一次性全额回款，无预付款",
+        "basis": "tentative",
+        "source": "模拟：拟定付款条件"
+      }
+    },
+    {
+      "candidate_id": "sim-creator-no-signal-f",
+      "creator": {
+        "creator_id": "sim-cr-006",
+        "handle": "@sim_creator_f",
+        "platform": "sim-platform"
+      },
+      "authorization": {
+        "evidence_ref": "sim-auth-sim-creator-no-signal-f",
+        "signal_collection_usage": "allowed",
+        "commercial_use": "allowed",
+        "basis": "reported",
+        "source": "模拟：运营与博主的授权记录（无真实授权）"
+      },
+      "commitment": {
+        "spec_confirmed": false,
+        "purchase_intent_confirmed": false,
+        "evidence_ref": "sim-commit-sim-creator-no-signal-f",
+        "basis": "tentative",
+        "source": "模拟：博主沟通记录"
+      },
+      "demand": {
+        "audience_signals": [],
+        "basis": "tentative",
+        "source": "模拟：运营整理的评论区/DIY 信号清单"
+      },
+      "supply_fit": {
+        "category": "strong",
+        "basis": "tentative",
+        "source": "模拟：运营类别判断"
+      },
+      "verify_cost": {
+        "estimated_hours": 10,
+        "basis": "tentative",
+        "source": "模拟：运营估工时"
+      },
+      "product": {
+        "creator_quantity": 300,
+        "supplier_moq": 100,
+        "creator_price_per_unit": 25,
+        "creator_price_low": 20,
+        "creator_price_high": 30,
+        "unit_production_cost": 9,
+        "fulfillment_per_unit": 4,
+        "fulfillment_low": 3,
+        "fulfillment_high": 6,
+        "tax_rate": 0,
+        "design_cost": 400,
+        "sampling_cost": 150,
+        "ops_labor_hours": 20,
+        "labor_hourly_rate": 15,
+        "other_fixed_cost": 0,
+        "currency": "USD",
+        "basis": "tentative",
+        "source": "模拟：供应商口头估价（非实报）"
+      },
+      "payment": {
+        "collection_days": 30,
+        "terms": "交付后 30 天一次性全额回款，无预付款",
+        "basis": "tentative",
+        "source": "模拟：拟定付款条件"
+      }
+    }
+  ]
+}

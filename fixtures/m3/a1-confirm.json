@@ -1,0 +1,13 @@
+{
+  "data_class": "simulated",
+  "note": "模拟验收事件：由运营构造，非真实往来。organization 取自真实公告快照的 buyer.name（A）/ 输入文件的博主 handle（B），用于核对付款方身份",
+  "event_id": "a1-confirm",
+  "type": "buyer_confirmation",
+  "at": "2026-12-12T09:00:00Z",
+  "by": "模拟采购负责人甲",
+  "role": "procurement_lead",
+  "organization": "East Dunbartonshire Council",
+  "spec": "道路标线车辆 200 台，右舵，含 2 天现场培训",
+  "quantity": 200,
+  "evidence_ref": "sim-rfq-mail-a1"
+}
