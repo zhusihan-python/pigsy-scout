@@ -30,6 +30,22 @@
 
 视觉沿用[探测流程总览](design/scout-overview-v3.png)、[流程编辑](design/scout-editor-v3.png)、[数据源](design/scout-data-sources-v2.png)和[小野猪标志](design/pigsy-scout-boar.png)。三个顶级入口共用同一导航；设计稿中的数字只作示例。
 
+## 待办 · 路径 B 按条件发现博主
+
+2026-12-03 登记，待开发，对应 A1、A2、A3。当前路径 B 读取授权运营文件，默认提供模拟样本。[数据源选择](pigsy_scout/webviews.py) · [路径 B 连接器约束](pigsy_scout/workbench.py)
+
+入口为「新增或编辑 Scout → 路径 B → 数据源」。运营选择平台、数据来源及筛选条件，预览命中的账号、命中理由和缺失字段，再保存配置。候选博主按平台账号 ID 去重。受众求购或 DIY 证据仍沿用现有需求评估流程；仅命中博主画像时计入发现的账号。
+
+| 筛选条件 | 字段口径 |
+|---|---|
+| 博主类别、地区、国籍、性别 | 类别采用有出处的内容标签。博主所在地、受众主要地区、博主国籍分别记录。国籍和博主性别只使用本人披露且获准用于筛选的字段；受众性别分布单独列示。 |
+| 粉丝数、粉丝增长速度 | 支持粉丝数区间及指定窗口的净增人数、增长率。优先保留来源口径；自行计算须使用同一平台、同一账号、允许留存的可比快照。增长率为净增人数除以期初粉丝数。缺任一端或期初为零时，增长率显示未知。 |
+| 活跃粉丝数 | 例如近 30 天至少互动一次的去重粉丝人数。记录来源、时间窗、活跃动作和是否限已关注账号。若只有互动率、观看次数或互动账号总数，则以原指标提供可选筛选，将活跃粉丝数标为不可用。 |
+
+**实施顺序。** 先用一份获准使用的导出文件验证筛选流程。平台候选为 YouTube、TikTok、Instagram。三个平台均有面向品牌的博主发现入口。逐个平台核对可用账号范围、支持字段、程序化查询或导出权限及允许用途，选第一个具备所需授权的平台做生产联验。[YouTube Creator Partnerships](https://support.google.com/google-ads/answer/16901401?hl=en) · [TikTok One](https://ads.tiktok.com/resources/help/article/how-to-find-creators-who-work-with-tiktok-one?lang=en) · [Instagram Creator Marketplace](https://about.fb.com/news/2024/02/creator-marketplace-for-brands-and-creators-to-collaborate-on-instagram/)
+
+**验收。** 从新建页配置「DIY、博主所在地美国、粉丝 1 万至 10 万、近 30 天增长率至少 5%」，保存并重新打开，预览和正式运行在相同输入下得到相同账号。用命中、边界值、未命中、缺字段和无授权样本核对结果。缺少必选条件值的账号单列待核实，来源不提供的条件在配置时说明。编辑阈值可追溯命中差异；重复运行不增加独立账号或买家确认数。回放和真实来源分别记验收结果。
+
 ## 实施顺序与验收
 
 ### W1 · 在浏览器中查看现有批次
