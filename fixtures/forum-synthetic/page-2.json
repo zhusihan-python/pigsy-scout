@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "tags": ["board-game-design", "customization"],
+      "owner": {"user_id": 104, "user_type": "registered", "display_name": "Synthetic Artist", "link": "https://example.invalid/users/104/synthetic-artist"},
+      "creation_date": 1700000050,
+      "question_id": 7004,
+      "link": "https://example.invalid/questions/7004/synthetic-four",
+      "title": "Where to get custom wooden tokens made?",
+      "body": "<p>Looking for custom wooden tokens for a Kickstarter. Any manufacturer with a low minimum?</p>",
+      "content_license": "CC BY-SA 4.0"
+    },
+    {
+      "tags": ["board-game-design", "components"],
+      "owner": {"reputation": 12, "user_id": 101, "user_type": "registered", "display_name": "Synthetic Maker", "link": "https://example.invalid/users/101/synthetic-maker"},
+      "creation_date": 1700000000,
+      "question_id": 7001,
+      "link": "https://example.invalid/questions/7001/synthetic-one",
+      "title": "Looking for a custom card manufacturer for a small print run",
+      "body": "<p>I need a manufacturer for about 500 cards. Where can I get custom cards printed?</p>",
+      "content_license": "CC BY-SA 4.0"
+    }
+  ],
+  "has_more": false,
+  "quota_remaining": 9997,
+  "quota_max": 10000,
+  "backoff": 3
+}

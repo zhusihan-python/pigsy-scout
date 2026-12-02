@@ -1,0 +1,766 @@
+{
+ "batch_sha256": "204dee23a33dd433c32bd515893e73713ab21dbf91564ef4ef341920c8193087",
+ "bundle": {
+  "config": {
+   "connector": "find_tender",
+   "model_id": "procurement_batch@1.0.0",
+   "path": "configs/validate-procurement.json",
+   "version": "m3.1-validate-a-1"
+  },
+  "cutoff": "2026-12-01T00:00:00Z",
+  "data_class": "simulated",
+  "events": [],
+  "evidence": [
+   [
+    "find_tender",
+    "ocds-h6vhtk-036be9",
+    "112721-2026",
+    "2026-11-27T15:36:04Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "RCH698",
+    "a5c28f4dce1afb81e185dbbfbca495b7592472414609b6424c53b8ca75818f61",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c535",
+    "112379-2026",
+    "2026-11-27T08:23:26Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "OPEN-PR-2511202614265816",
+    "b856bbad7cdb9a0d6487be7a5dcb6e14911802aeff7aa9ec79754a3aa030e88b",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c559",
+    "112445-2026",
+    "2026-11-27T10:10:45Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "CAV-CP-63184",
+    "9192af55c128db654b7287e977e4eb3e0450c62af15c3f59f9920febb62ad1b5",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c58a",
+    "112512-2026",
+    "2026-11-27T11:28:31Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "ocds-h6vhtk-07c58a",
+    "bf6594240be52f03b0b9a5768cd0e7dd37d976d724ad8a65f2ddebcfdc1324f5",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c5ad",
+    "112566-2026",
+    "2026-11-27T12:41:37Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "SBU-COFAWC-64307-KS-26",
+    "4c6b51b898bbea9b74b47ae7303e650e3e901f2f0194787107ad4e5b345e4dc2",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c5b6",
+    "112583-2026",
+    "2026-11-27T12:58:07Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "ocds-h6vhtk-07c5b6",
+    "43a33dd7806de878d4bcf57cb0bf0ea1c73701f75d032d2336b23d5bb041fc9c",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c5b7",
+    "112584-2026",
+    "2026-11-27T12:58:27Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "CASE/693111",
+    "526a46ab890d86be6b5fe5ee53bc094d511d39bd3ef53e4cae005a5a27108374",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c5d0",
+    "112624-2026",
+    "2026-11-27T13:50:06Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "EDC/2026/4493",
+    "69a89ad3b4af13e8a1398271b8b605a7f780f78d7eb4ef6db6c329d3a97b5126",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c5de",
+    "112652-2026",
+    "2026-11-27T14:21:29Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "DN837310",
+    "183a28e1041de08ffcb95107d51a74bfbde9e01bd16d994c03224770bfa5e3ec",
+    []
+   ],
+   [
+    "find_tender",
+    "ocds-h6vhtk-07c605",
+    "112723-2026",
+    "2026-11-27T15:37:52Z",
+    "2026-11-30T03:00:00Z",
+    "m3.1-validate-a-1",
+    "ocds-h6vhtk-07c605",
+    "542d8bc51c79d7dc77290b01292a5c086769ea5e1fb3ccbd04dc36ec91a42ed0",
+    []
+   ]
+  ],
+  "evidence_list": null,
+  "evidence_list_not_visible": [],
+  "evidence_path": null,
+  "inputs": {
+   "candidates": [
+    {
+     "candidate_id": "sim-road-marking-a",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 200,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "*",
+     "ocid": "ocds-h6vhtk-07c5d0",
+     "procurement": {
+      "basis": "tentative",
+      "freight_high": 6.0,
+      "freight_low": 3.0,
+      "freight_per_unit": 4.0,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 12,
+      "packaging_per_unit": 1.5,
+      "purchase_quantity": 200,
+      "sampling_cost": 350.0,
+      "sell_price_high": 50.0,
+      "sell_price_low": 40.0,
+      "sell_price_per_unit": 45.0,
+      "source": "模拟：运营成本假设，非供应商实报",
+      "supplier_moq": 100,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 28.0
+     },
+     "round_id": "EDC/2026/4493",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "strong",
+      "note": "模拟假设：国内有道路标线车辆成熟产线",
+      "source": "模拟：内部产线台账假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 3,
+      "source": "模拟：运营工时估计"
+     }
+    },
+    {
+     "candidate_id": "sim-development-partner-b",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 150,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "*",
+     "ocid": "ocds-h6vhtk-07c605",
+     "procurement": {
+      "basis": "tentative",
+      "freight_high": 11.0,
+      "freight_low": 6.0,
+      "freight_per_unit": 8.0,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 10,
+      "packaging_per_unit": 2.0,
+      "purchase_quantity": 150,
+      "sampling_cost": 500.0,
+      "sell_price_high": 66.0,
+      "sell_price_low": 55.0,
+      "sell_price_per_unit": 60.0,
+      "source": "模拟：运营成本假设，非供应商实报",
+      "supplier_moq": 150,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 38.0
+     },
+     "round_id": "ocds-h6vhtk-07c605",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "adequate",
+      "note": "模拟假设：需定制开发，产线可改造",
+      "source": "模拟：内部评估假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 6,
+      "source": "模拟：运营工时估计"
+     }
+    },
+    {
+     "candidate_id": "sim-missing-freight-c",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 300,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "*",
+     "ocid": "ocds-h6vhtk-07c559",
+     "procurement": {
+      "basis": "tentative",
+      "freight_per_unit": null,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 8,
+      "packaging_per_unit": 0.8,
+      "purchase_quantity": 300,
+      "sampling_cost": 200.0,
+      "sell_price_high": 23.0,
+      "sell_price_low": 18.0,
+      "sell_price_per_unit": 20.0,
+      "source": "模拟：运费未询价，缺关键成本",
+      "supplier_moq": 50,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 12.0
+     },
+     "round_id": "CAV-CP-63184",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "strong",
+      "note": "模拟假设：标准品可直接供货",
+      "source": "模拟：内部产线台账假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 2,
+      "source": "模拟：运营工时估计"
+     }
+    },
+    {
+     "candidate_id": "sim-expired-high-margin-d",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 500,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "*",
+     "ocid": "ocds-h6vhtk-07c5ad",
+     "procurement": {
+      "basis": "tentative",
+      "freight_high": 7.0,
+      "freight_low": 4.0,
+      "freight_per_unit": 5.0,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 6,
+      "packaging_per_unit": 2.0,
+      "purchase_quantity": 500,
+      "sampling_cost": 300.0,
+      "sell_price_high": 88.0,
+      "sell_price_low": 75.0,
+      "sell_price_per_unit": 80.0,
+      "source": "模拟：运营成本假设，非供应商实报",
+      "supplier_moq": 100,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 40.0
+     },
+     "round_id": "SBU-COFAWC-64307-KS-26",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "strong",
+      "note": "模拟假设：高毛利但流程已过期",
+      "source": "模拟：内部产线台账假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 1,
+      "source": "模拟：运营工时估计"
+     }
+    },
+    {
+     "candidate_id": "sim-verify-scope-e",
+     "demand": {
+      "basis": "tentative",
+      "buyer_quantity": 120,
+      "explicit_request": true,
+      "source": "模拟：买家询价邮件样本（非真实往来）"
+     },
+     "lot_id": "*",
+     "ocid": "ocds-h6vhtk-07c58a",
+     "procurement": {
+      "basis": "tentative",
+      "freight_high": 8.0,
+      "freight_low": 5.0,
+      "freight_per_unit": 6.0,
+      "labor_hourly_rate": 6.5,
+      "ops_labor_hours": 9,
+      "packaging_per_unit": 1.5,
+      "purchase_quantity": 120,
+      "sampling_cost": 400.0,
+      "sell_price_high": 60.0,
+      "sell_price_low": 50.0,
+      "sell_price_per_unit": 55.0,
+      "source": "模拟：运营成本假设，非供应商实报",
+      "supplier_moq": 120,
+      "tax_rate": 0.09,
+      "unit_purchase_cost": 35.0
+     },
+     "round_id": "ocds-h6vhtk-07c58a",
+     "supply_fit": {
+      "basis": "tentative",
+      "category": "adequate",
+      "note": "模拟假设：截止时间只有日精度，待核实",
+      "source": "模拟：内部评估假设"
+     },
+     "verify_cost": {
+      "basis": "tentative",
+      "estimated_hours": 4,
+      "source": "模拟：运营工时估计"
+     }
+    }
+   ],
+   "data_class": "simulated",
+   "path": "fixtures/m2/simulated-procurement-base.json",
+   "sha256": "2ef3234b1162d6f7c339edf7cf16b15d6e0234619385ea44805fbc971378fe49"
+  },
+  "merge": [],
+  "merge_path": null,
+  "pooled_at": null,
+  "tasks": [],
+  "tasks_opened_after_cutoff": 0,
+  "tasks_other_data_class": 0
+ },
+ "config_version": null,
+ "format": "pigsy-scout-metrics-snapshot/1",
+ "observation_hours": 336,
+ "pooled_from": "2026-11-30T00:00:00Z",
+ "pooled_to": "2026-11-30T23:59:59Z",
+ "quote_hours": 72,
+ "report": {
+  "batch": {
+   "config_path": "configs/validate-procurement.json",
+   "config_version": "m3.1-validate-a-1",
+   "config_version_filter": null,
+   "cutoff": "2026-12-01T00:00:00Z",
+   "data_class": "simulated",
+   "evidence_list_path": null,
+   "evidence_list_sha256": null,
+   "inputs_path": "fixtures/m2/simulated-procurement-base.json",
+   "inputs_sha256": "2ef3234b1162d6f7c339edf7cf16b15d6e0234619385ea44805fbc971378fe49",
+   "merge_path": null,
+   "merge_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+   "model_id": "procurement_batch@1.0.0",
+   "observation_hours": 336,
+   "pooled_at": null,
+   "pooled_from": "2026-11-30T00:00:00Z",
+   "pooled_to": "2026-11-30T23:59:59Z",
+   "quote_hours": 72,
+   "sha256": "204dee23a33dd433c32bd515893e73713ab21dbf91564ef4ef341920c8193087",
+   "source_connector": "find_tender",
+   "source_filter": null
+  },
+  "by_config_version": [
+   {
+    "config_version": "m3.1-validate-a-1",
+    "confirmed": 0,
+    "contacted": 0,
+    "leads": 10,
+    "matured": 0,
+    "quote_denominator": 0,
+    "success": 0
+   }
+  ],
+  "by_source": [
+   {
+    "confirmed": 0,
+    "contacted": 0,
+    "leads": 10,
+    "matured": 0,
+    "quote_denominator": 0,
+    "source": "find_tender",
+    "success": 0
+   }
+  ],
+  "confirmation": {
+   "denominator": 0,
+   "numerator": 0,
+   "rate": null
+  },
+  "contacted_confirmation": {
+   "denominator": 0,
+   "numerator": 0,
+   "rate": null
+  },
+  "counts": {
+   "config_version": 0,
+   "confirmed": 0,
+   "contacted": 0,
+   "contacted_confirmed": 0,
+   "events_visible": 0,
+   "excluded_candidates": 0,
+   "excluded_tasks_opened_after_cutoff": 0,
+   "excluded_tasks_other_data_class": 0,
+   "excluded_tasks_unbound": 0,
+   "immatured": 10,
+   "leads": 10,
+   "matured": 0,
+   "outside_window": 0,
+   "quote_confirmed": 0,
+   "quote_denominator": 0,
+   "quote_immature": 0,
+   "source": 0,
+   "tasks": 0
+  },
+  "events_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "evidence_binding": {
+   "basis": "simulated batch: all visible rows treated as simulated material",
+   "data_class": "simulated",
+   "listed_not_visible": 0,
+   "sha256": "26fd164686bc8a1d0bfda01308fc34958e7c7258f26551ecee6a6ceac34ac6e5",
+   "visible_evidence_rows": 10
+  },
+  "excluded": {
+   "candidates": [],
+   "tasks_unbound": []
+  },
+  "leads": [
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T15:36:04Z",
+    "candidate_ids": [],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "31f948822f68fe767c26bfa0e11ee729559ccd7ccd944736eb026717b0df6d19",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-036be9\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-036be9",
+    "ocids": [
+     "ocds-h6vhtk-036be9"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T08:23:26Z",
+    "candidate_ids": [],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "d2d8329b79fa3fb9d971ab5f5032bb86a0fbaab3ed6915b414a113f86a269d2d",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c535\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c535",
+    "ocids": [
+     "ocds-h6vhtk-07c535"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T10:10:45Z",
+    "candidate_ids": [
+     "sim-missing-freight-c"
+    ],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "237ac862750230f94017d05f206bff71edc62d94732ce98ffa6cdc02b8a31030",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c559\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c559",
+    "ocids": [
+     "ocds-h6vhtk-07c559"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T11:28:31Z",
+    "candidate_ids": [
+     "sim-verify-scope-e"
+    ],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "e47ead08ed94949af0f001b2a443d96229b881e91cc0c0a98cbdf8f5d702d201",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c58a\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c58a",
+    "ocids": [
+     "ocds-h6vhtk-07c58a"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T12:41:37Z",
+    "candidate_ids": [
+     "sim-expired-high-margin-d"
+    ],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "085c47c13c7ffb958cdfeee459b18a345638351d48c4e8b33c6778bdcf4f3681",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c5ad\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c5ad",
+    "ocids": [
+     "ocds-h6vhtk-07c5ad"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T12:58:07Z",
+    "candidate_ids": [],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "82db9d43daf45edf11c24f439ac0a98bd5c32d4802e0978a84bb2956aab33d1d",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c5b6\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c5b6",
+    "ocids": [
+     "ocds-h6vhtk-07c5b6"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T12:58:27Z",
+    "candidate_ids": [],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "7d577da535a32a4fbff40f419af33b19d1d6a85bb9834f9660ede1a219da9a7c",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c5b7\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c5b7",
+    "ocids": [
+     "ocds-h6vhtk-07c5b7"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T13:50:06Z",
+    "candidate_ids": [
+     "sim-road-marking-a"
+    ],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "07c1160a32f5f80a4c5c622f1cbbe00bf1d7b249fe7db2672924cea495f2bc20",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c5d0\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c5d0",
+    "ocids": [
+     "ocds-h6vhtk-07c5d0"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T14:21:29Z",
+    "candidate_ids": [],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "2b3d22ce2e6f0380ee40b2a924ed3031d30cf521a38846d48c6074eb6c68a007",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c5de\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c5de",
+    "ocids": [
+     "ocds-h6vhtk-07c5de"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   },
+   {
+    "aliases": [],
+    "business_at": "2026-11-27T15:37:52Z",
+    "candidate_ids": [
+     "sim-development-partner-b"
+    ],
+    "config_version": "m3.1-validate-a-1",
+    "confirmation_event_ids": [],
+    "confirmed": false,
+    "contact_event_ids": [],
+    "contacted": false,
+    "evidence_count": 1,
+    "evidence_sha256": "d11626c9e7035c49fd2da473f9f033ca20342b8b8e32b9e3b80d159e3bc88025",
+    "first_pooled_at": "2026-11-30T03:00:00Z",
+    "lead_key": "[\"ocds-h6vhtk-07c605\", \"*\"]",
+    "lot_id": "*",
+    "lot_verified": false,
+    "matured": false,
+    "ocid": "ocds-h6vhtk-07c605",
+    "ocids": [
+     "ocds-h6vhtk-07c605"
+    ],
+    "quote": {
+     "status": "not_confirmed"
+    },
+    "reason": "观察期未满：2026-11-30T03:00:00Z + 336h = 2026-12-14T03:00:00Z 晚于截止",
+    "round_id": "*",
+    "source": "find_tender",
+    "task_ids": [],
+    "window_end": "2026-12-14T03:00:00Z"
+   }
+  ],
+  "pool": {
+   "demands": 10,
+   "sha256": "26fd164686bc8a1d0bfda01308fc34958e7c7258f26551ecee6a6ceac34ac6e5",
+   "sources": [
+    "find_tender"
+   ],
+   "visible_evidence_rows": 10
+  },
+  "pooled_range": {
+   "first": "2026-11-30T03:00:00Z",
+   "last": "2026-11-30T03:00:00Z"
+  },
+  "quote": {
+   "buckets": {
+    "late_advance": 0,
+    "no_quote": 0,
+    "only_quote": 0,
+    "success": 0
+   },
+   "denominator": 0,
+   "immature": 0,
+   "numerator": 0,
+   "rate": null
+  }
+ },
+ "source": null
+}

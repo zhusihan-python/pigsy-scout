@@ -1,0 +1,8 @@
+{
+  "kind": "synthetic",
+  "note": "W2.3 论坛试点的纯合成样本。形状照 Stack Exchange API v2.3 /questions 的公开问题接口拼出，站点、帖子、署名均为虚构，不含任何真实帖子。测试按 URL 中的 page 参数取用。",
+  "api": "stackexchange/2.3",
+  "demo_observed_at": "2023-11-14T23:00:00Z",
+  "demo_note": "样本帖发布于 2023-11-14 22:13–22:16 UTC；回放按这个演示观察时刻取窗，早于窗口下界的帖子同样被拦。",
+  "pages": ["page-1.json", "page-2.json"]
+}

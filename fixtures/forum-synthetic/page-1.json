@@ -1,0 +1,41 @@
+{
+  "items": [
+    {
+      "tags": ["board-game-design", "components"],
+      "owner": {"reputation": 12, "user_id": 101, "user_type": "registered", "display_name": "Synthetic Maker", "link": "https://example.invalid/users/101/synthetic-maker"},
+      "is_answered": false,
+      "view_count": 9,
+      "answer_count": 0,
+      "score": 1,
+      "creation_date": 1700000000,
+      "question_id": 7001,
+      "link": "https://example.invalid/questions/7001/synthetic-one",
+      "title": "Looking for a custom card manufacturer for a small print run",
+      "body": "<p>I need a manufacturer for about 500 cards. Where can I get custom cards printed?</p>",
+      "content_license": "CC BY-SA 4.0"
+    },
+    {
+      "tags": ["rules"],
+      "owner": {"user_type": "none", "display_name": "Synthetic Anonymous"},
+      "creation_date": 1700000100,
+      "question_id": 7002,
+      "link": "https://example.invalid/questions/7002/synthetic-two",
+      "title": "How does turn order work in a synthetic game?",
+      "body": "<p>Just a rules question with no demand signal.</p>",
+      "content_license": "CC BY-SA 4.0"
+    },
+    {
+      "tags": ["board-game-design"],
+      "owner": {"user_id": 103, "user_type": "registered", "display_name": "Synthetic Designer", "link": "https://example.invalid/users/103/synthetic-designer"},
+      "creation_date": 1700000200,
+      "question_id": 7003,
+      "link": "https://example.invalid/questions/7003/synthetic-three",
+      "title": "Print-on-demand vs offset for a prototype",
+      "body": "<p>Is print-on-demand good enough for a prototype before a factory run?</p>",
+      "content_license": "CC BY-SA 4.0"
+    }
+  ],
+  "has_more": true,
+  "quota_remaining": 9998,
+  "quota_max": 10000
+}

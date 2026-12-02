@@ -1,0 +1,74 @@
+{
+  "format": "pigsy-scout-web-demo/1",
+  "source_package": "fixtures/fts-2026-11-30.json",
+  "source_sha256": "aade0611b8e27eaf602dc58ea2e4a3ec8b52ba03cb9f7b2d69c64dcc072a0830",
+  "config": "configs/validate-procurement.json",
+  "config_sha256": "b3fd03d2bb30911ceb33723497dfe7b976dcd91c9a2435164882a6be5285cd75",
+  "observed_at": "2026-11-30T03:00:00Z",
+  "cutoff": "2026-12-01T00:00:00Z",
+  "pooled_from": "2026-11-30T00:00:00Z",
+  "pooled_to": "2026-11-30T23:59:59Z",
+  "batch": {
+    "id": "web-demo",
+    "data_class": "simulated",
+    "leads": 10,
+    "notices": 10
+  },
+  "files": [
+    {
+      "path": "web-demo/snapshot-web-demo.json",
+      "sha256": "a521fc5f2b084935ebaba17ce0a37fad0b96963ce75b042849aa8fd0ae4647ed",
+      "bytes": 21431
+    },
+    {
+      "path": "web-demo/notices/112721-2026.json",
+      "sha256": "a5c28f4dce1afb81e185dbbfbca495b7592472414609b6424c53b8ca75818f61",
+      "bytes": 473
+    },
+    {
+      "path": "web-demo/notices/112379-2026.json",
+      "sha256": "b856bbad7cdb9a0d6487be7a5dcb6e14911802aeff7aa9ec79754a3aa030e88b",
+      "bytes": 607
+    },
+    {
+      "path": "web-demo/notices/112445-2026.json",
+      "sha256": "9192af55c128db654b7287e977e4eb3e0450c62af15c3f59f9920febb62ad1b5",
+      "bytes": 566
+    },
+    {
+      "path": "web-demo/notices/112512-2026.json",
+      "sha256": "bf6594240be52f03b0b9a5768cd0e7dd37d976d724ad8a65f2ddebcfdc1324f5",
+      "bytes": 577
+    },
+    {
+      "path": "web-demo/notices/112566-2026.json",
+      "sha256": "4c6b51b898bbea9b74b47ae7303e650e3e901f2f0194787107ad4e5b345e4dc2",
+      "bytes": 494
+    },
+    {
+      "path": "web-demo/notices/112583-2026.json",
+      "sha256": "43a33dd7806de878d4bcf57cb0bf0ea1c73701f75d032d2336b23d5bb041fc9c",
+      "bytes": 535
+    },
+    {
+      "path": "web-demo/notices/112584-2026.json",
+      "sha256": "526a46ab890d86be6b5fe5ee53bc094d511d39bd3ef53e4cae005a5a27108374",
+      "bytes": 514
+    },
+    {
+      "path": "web-demo/notices/112624-2026.json",
+      "sha256": "69a89ad3b4af13e8a1398271b8b605a7f780f78d7eb4ef6db6c329d3a97b5126",
+      "bytes": 502
+    },
+    {
+      "path": "web-demo/notices/112652-2026.json",
+      "sha256": "183a28e1041de08ffcb95107d51a74bfbde9e01bd16d994c03224770bfa5e3ec",
+      "bytes": 588
+    },
+    {
+      "path": "web-demo/notices/112723-2026.json",
+      "sha256": "542d8bc51c79d7dc77290b01292a5c086769ea5e1fb3ccbd04dc36ec91a42ed0",
+      "bytes": 589
+    }
+  ]
+}

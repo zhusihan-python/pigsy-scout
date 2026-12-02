@@ -13,8 +13,9 @@ import json
 import sqlite3
 import sys
 
-from . import creator, find_tender, harvest, metrics, ocds, ranking, report, rules, store, validation
+from . import creator, find_tender, harvest, metrics, ocds, ranking, report, rules, store, validation, web
 from .config import ConfigError, load
+from .webstore import WebStoreError
 
 # 来源标识 → 公告原页规则；新增来源时在此登记
 NOTICE_URL_RULES = {find_tender.CONNECTOR: find_tender.notice_url}
@@ -212,6 +213,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     metrics_cmd.add_argument("--json", action="store_true", help="输出可复算的机器 JSON（含逐条线索明细）")
     metrics_cmd.set_defaults(handler=command_metrics)
+
+    web_cmd = commands.add_parser("web", help="启动本机回环 Web 工作台（默认完整工作台；--read-only 仅只读查看冻结批次）")
+    web_cmd.add_argument("--port", type=int, default=web.DEFAULT_PORT, help="监听端口（只绑 127.0.0.1）")
+    web_cmd.add_argument("--replay", action="store_true", help="历史冻结批次使用随代码交付的演示样本 fixtures/web-demo，不读 data/ops-*")
+    web_cmd.add_argument("--root", help="含 ops-001/、ops-002/ 的历史批次目录（默认项目 data/；缺失时自动改用演示样本）")
+    web_cmd.add_argument("--workbench-db", dest="workbench_db", help="工作台独立可写 SQLite 路径（默认 data/workbench.sqlite；--replay 下默认隔离库）")
+    web_cmd.add_argument("--read-only", dest="read_only", action="store_true", help="纯只读 W1 历史批次模式（不启工作台写库，禁用全部 POST）")
+    web_cmd.set_defaults(handler=web.command_web)
     return parser
 
 
@@ -232,6 +241,7 @@ def main(argv=None) -> int:
         creator.CreatorError,
         validation.ValidationError,
         metrics.MetricsError,
+        WebStoreError,
         OSError,
         sqlite3.Error,
     ) as exc:
