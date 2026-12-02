@@ -34,11 +34,15 @@ class ForumWorkbenchCase(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
-        shutil.copytree(FIXTURES, self.root / "fixtures" / "forum-synthetic")
+        for name in ("forum-synthetic", "forum-synthetic-electronics", "forum-synthetic-engineering"):
+            shutil.copytree(FIXTURES.parent / name, self.root / "fixtures" / name)
         fw.register()
         self.wb = workbench.WorkbenchStore(self.root / "data" / "workbench.sqlite", self.root)
         sources = fw.ensure_sources(self.wb)
-        self.assertEqual(sorted(s["source_id"] for s in sources), ["boardgames-stackexchange-api", REPLAY])
+        self.assertEqual(sorted(s["source_id"] for s in sources), sorted([
+            "boardgames-stackexchange-api", REPLAY, "electronics-stackexchange-api",
+            "electronics-synthetic-replay", "engineering-stackexchange-api", "engineering-synthetic-replay"]))
+        self.assertFalse((self.root / "data" / "forum-shared").exists())  # 登记来源不发任何请求
         self.live_requests = 0
 
     def scout(self, name, keywords, **extra):
@@ -59,7 +63,7 @@ class ForumWorkbenchCase(unittest.TestCase):
     def test_register_is_idempotent_and_lists_one_forum_connector(self):
         fw.register()
         self.assertEqual(sum(1 for c in workbench.list_connectors() if c["id"] == fw.CONNECTOR), 1)
-        self.assertEqual(len(fw.ensure_sources(self.wb)), 2)
+        self.assertEqual(len(fw.ensure_sources(self.wb)), 6)
 
     def test_scout_rules_are_normalized_into_the_version(self):
         scout = self.scout("规则", "Custom, custom，manufacturer", forum_window_days=7,
@@ -518,6 +522,165 @@ class ForumWorkbenchCase(unittest.TestCase):
         self.assertEqual((summary["window_basis"], summary["excluded_before_window"], summary["batch_members"]),
                          ("observed_at", 5, 0))
 
+    def shared_files(self):
+        directory = self.root / "data" / "forum-shared"
+        return sorted(p.name for p in directory.glob("*.sqlite")) if directory.is_dir() else []
+
+    def test_electronics_and_engineering_replay_sources_preview_and_run(self):
+        expected = {"electronics-synthetic-replay": ("electronics", 4, 3, 3),
+                    "engineering-synthetic-replay": ("engineering", 3, 2, 2)}
+        for source_id, (site, total, matched, item_count) in expected.items():
+            with self.subTest(source_id=source_id):
+                preview = self.wb.preview_source(source_id, purpose="forum_scouting")
+                self.assertTrue(preview["ok"], preview)
+                self.assertEqual((preview["preview"]["data_class"], preview["preview"]["total"],
+                                  preview["preview"]["matched"]), ("replay", total, matched))
+                scout = self.wb.create_scout(
+                    name=f"scout-{site}", path_type="forum",
+                    config={"source": {"source_id": source_id,
+                                       "forum_keywords": self.wb.get_source(source_id)["config"]["keywords"]}})
+                run_row = self.wb.start_run(scout["scout_id"], sync=True)
+                self.assertEqual(run_row["status"], "succeeded", run_row["error_message"])
+                self.assertEqual(run_row["summary"]["data_class"], "replay")
+                self.assertEqual((run_row["summary"]["batch_members"], run_row["summary"]["evaluated_items"]),
+                                 (total, item_count))
+                evidence = self.wb.get_run_evidence(run_row["run_id"])
+                self.assertEqual(len(evidence), item_count)
+                self.assertTrue(all(e["ocid"].startswith(f"{site}:") and e["verified"] for e in evidence))
+        # 两站都只落回放库；没有任何真实站点的库被创建
+        self.assertTrue(all("-live" not in name for name in self.shared_files()), self.shared_files())
+        self.assertIn("electronics-replay-" + fw.replay_fingerprint(
+            self.root / "fixtures" / "forum-synthetic-electronics")[:16] + ".sqlite", self.shared_files())
+        self.assertIn("engineering-replay-" + fw.replay_fingerprint(
+            self.root / "fixtures" / "forum-synthetic-engineering")[:16] + ".sqlite", self.shared_files())
+
+    def test_same_post_ids_on_different_sites_are_kept_apart(self):
+        runs = {}
+        for site in ("electronics", "engineering"):
+            source_id = f"{site}-synthetic-replay"
+            scout = self.wb.create_scout(name=f"同号-{site}", path_type="forum",
+                                         config={"source": {"source_id": source_id,
+                                                            "forum_keywords": self.wb.get_source(source_id)["config"]["keywords"]}})
+            runs[site] = self.wb.start_run(scout["scout_id"], sync=True)
+        elec = self.wb.get_run_evidence(runs["electronics"]["run_id"])
+        eng = self.wb.get_run_evidence(runs["engineering"]["run_id"])
+        elec_7001 = next(e for e in elec if e["ocid"] == "electronics:7001")
+        eng_7001 = next(e for e in eng if e["ocid"] == "engineering:7001")
+        self.assertNotIn("electronics:7001", [e["ocid"] for e in eng])
+        self.assertNotIn("engineering:7001", [e["ocid"] for e in elec])
+        self.assertNotEqual(elec_7001["title"], eng_7001["title"])  # 同号不同帖
+        self.assertNotEqual(elec_7001["release_id"], eng_7001["release_id"])
+        self.assertNotEqual(runs["electronics"]["summary"]["batch_sha256"], runs["engineering"]["summary"]["batch_sha256"])
+        self.assertNotEqual(Path(runs["electronics"]["pool_db_path"]).name, Path(runs["engineering"]["pool_db_path"]).name)
+        # 身份按 (site, post_id)：两站各自的库里都有一条 7001，互不覆盖
+        for site in ("electronics", "engineering"):
+            key, _ = fw.input_key(self.wb, self.wb.get_source(f"{site}-synthetic-replay"))
+            state = forum.ForumState(fw.shared_state_path(self.wb, site, key))
+            try:
+                rows = state.conn.execute("SELECT site, post_id FROM forum_identity ORDER BY post_id").fetchall()
+                self.assertEqual([tuple(r) for r in rows][:1], [(site, 7001)])
+                self.assertTrue(all(r[0] == site for r in rows))
+            finally:
+                state.close()
+
+    def test_live_and_replay_with_the_same_site_name_share_nothing(self):
+        site = "electronics"
+        keywords = self.wb.get_source(f"{site}-synthetic-replay")["config"]["keywords"]
+        replay_scout = self.wb.create_scout(name="回放", path_type="forum",
+                                            config={"source": {"source_id": f"{site}-synthetic-replay",
+                                                               "forum_keywords": keywords}})
+        replay_run = self.wb.start_run(replay_scout["scout_id"], sync=True)
+        live_source = self.wb.get_source(f"{site}-stackexchange-api")
+        self.assertEqual((live_source["config"]["site"], live_source["config"].get("replay_dir")), ("electronics", None))
+        # 真实来源只做授权与预览入口的检查，不触网：注入一份带指纹的输入代替网络
+        fetch = fw.replay_fetch(self.root / "fixtures" / "forum-synthetic-electronics")
+        fetch.replay_fingerprint = "injected-electronics-live"  # 同一份样本内容，但当作另一份输入
+        fetch.demo_observed_at = fw.demo_observed_at(self.wb, self.wb.get_source(f"{site}-synthetic-replay"))
+        live_scout = self.wb.create_scout(name="真实来源-注入", path_type="forum",
+                                          config={"source": {"source_id": live_source["source_id"],
+                                                             "forum_keywords": keywords}})
+        live_run = self.wb.start_run(live_scout["scout_id"], sync=True, fetch_fn=fetch)
+        self.assertEqual((replay_run["summary"]["data_class"], live_run["summary"]["data_class"]), ("replay", "replay"))
+        self.assertNotIn("input=replay-injected-electronics-live", replay_run["summary"]["input_ref"])
+        self.assertIn("input=replay-injected-electronics-live", live_run["summary"]["input_ref"])
+        files = self.shared_files()
+        self.assertFalse(any(name == "electronics-live.sqlite" for name in files), files)
+        self.assertEqual(len([n for n in files if n.startswith("electronics-")]), 2, files)
+        # 同一份样本内容经两份输入各自入批：真实来源按自己的翻页上限只取 1 页
+        self.assertEqual((replay_run["summary"]["batch_members"], live_run["summary"]["batch_members"]), (4, 2))
+
+    def test_live_sources_are_registered_with_real_site_parameters_but_never_requested_here(self):
+        for site, keywords, pages in (("electronics", ["obsolete", "discontinued", "substitute", "shortage", "counterfeit", "refurbished"], 1),
+                                      ("engineering", ["supplier", "prototype", "custom", "manufacturer", "tolerance", "certified"], 1)):
+            source = self.wb.get_source(f"{site}-stackexchange-api")
+            self.assertEqual((source["usage_policy"], source["allowed_purposes"]), ("allowed", ["forum_scouting"]))
+            self.assertEqual(source["endpoint_or_path"], f"https://{site}.stackexchange.com")
+            self.assertEqual((source["config"]["site"], source["config"]["keywords"], source["config"]["max_pages"]),
+                             (site, keywords, pages))
+        self.assertEqual(self.shared_files(), [])
+
+    def web_stub(self):
+        from pigsy_scout import web
+        stub = type("AppStub", (), {"_first_recorded_source_of_connector": web.App._first_recorded_source_of_connector,
+                                    "_first_recorded_source": web.App._first_recorded_source,
+                                    "_apply_forum_default_keywords": web.App._apply_forum_default_keywords,
+                                    "LEGACY_FORUM_REPLAY": web.App.LEGACY_FORUM_REPLAY})
+        stub.workbench = self.wb
+        return stub()
+
+    def test_replay_mode_maps_each_live_forum_source_explicitly(self):
+        stub = self.web_stub()
+        pick = lambda connector, site=None: stub._first_recorded_source_of_connector(connector, site)  # noqa: E731
+        self.assertEqual(pick(fw.CONNECTOR, "electronics"), "electronics-synthetic-replay")
+        self.assertEqual(pick(fw.CONNECTOR, "engineering"), "engineering-synthetic-replay")
+        self.assertEqual(pick(fw.CONNECTOR, "boardgames"), "forum-synthetic-replay")  # 历史映射，显式而非靠排序
+        # 不匹配的自定义站点：不悄悄换成别的论坛
+        self.assertIsNone(pick(fw.CONNECTOR, "custom-site"))
+        self.assertIsNone(pick(fw.CONNECTOR, "arduino"))  # "synthetic" 本身是通用样本的站点参数，会命中
+        # 不带站点的连接器（采购等）保持「同连接器第一个录制来源」
+        # 不带站点的连接器走「同连接器第一个录制来源」。失败时把当时的来源与注册表一并打出，
+        # 以便区分是来源未登记、未被识别为录制，还是连接器规格被改。
+        listed = [(s["source_id"], s["connector"], s["access_mode"], workbench.source_is_recorded(s))
+                  for s in self.wb.list_sources()]
+        registry = {k: v.get("recorded_access_modes") for k, v in workbench.CONNECTORS.items()}
+        self.assertEqual(pick(workbench.find_tender.CONNECTOR), "find-tender-replay",
+                         f"connector={workbench.find_tender.CONNECTOR!r} sources={listed} registry={registry}")
+        self.assertIsNone(pick("no-such-connector", "electronics"))  # 绝不跨连接器改类型
+        # --replay 下论坛新建页的默认来源仍是历史通用样本，即便按名称排序 Electronics 样本排在前面
+        order = [s["source_id"] for s in self.wb.list_sources()]
+        self.assertLess(order.index("electronics-synthetic-replay"), order.index("forum-synthetic-replay"))
+        self.assertEqual(stub._first_recorded_source("forum"), "forum-synthetic-replay")
+        self.assertEqual(stub._first_recorded_source("procurement"), "find-tender-replay")
+
+    def test_switching_source_replaces_untouched_default_keywords_only(self):
+        stub = self.web_stub()
+        electronics = self.wb.get_source("electronics-synthetic-replay")["config"]["keywords"]
+        engineering = self.wb.get_source("engineering-synthetic-replay")["config"]["keywords"]
+        rendered = ", ".join(electronics)
+
+        def saved(source_id, submitted, hidden):
+            parsed = {"config": {"source": {"source_id": source_id, "forum_keywords": [submitted]}}}
+            form = {"forum_keywords": [submitted], "forum_keywords_rendered_default": [hidden]}  # parse_qs 形状
+            stub._apply_forum_default_keywords(parsed, form)
+            return parsed["config"]["source"]["forum_keywords"]
+
+        self.assertEqual(saved("engineering-synthetic-replay", rendered, rendered), engineering)  # QA-1
+        self.assertEqual(saved("engineering-synthetic-replay", "tolerance, prototype", rendered), ["tolerance, prototype"])  # 手改保留
+        self.assertEqual(saved("engineering-synthetic-replay", rendered, ""), [rendered])  # 旧表单无隐藏域：原样
+        self.assertEqual(saved("electronics-synthetic-replay", rendered, rendered), electronics)  # 来源未变
+
+    def test_forum_form_carries_default_keywords_for_source_switch(self):
+        from pigsy_scout import webviews
+        html = webviews.render_scout_editor(self.wb, path_type="forum")
+        self.assertIn('name="forum_keywords_rendered_default"', html)
+        self.assertIn('data-forum-keywords="obsolete, discontinued, substitute, shortage, counterfeit, refurbished"', html)
+        self.assertIn('data-forum-keywords="supplier, prototype, custom, manufacturer, tolerance, certified"', html)
+        self.assertIn('id="f-forum-kw"', html)
+        import re
+        shown = re.search(r'data-default-keywords="([^"]*)"', html).group(1)  # 预填值 = 某个可选来源的默认词
+        self.assertIn(f'data-forum-keywords="{shown}"', html)
+        self.assertEqual(re.search(r'name="forum_keywords_rendered_default" value="([^"]*)"', html).group(1), shown)
+
     def test_unsupported_mode_is_reported(self):
         status, body = fw.handle(self.wb, "POST", "/api/forum/sources", {"mode": "rss", "name": "某论坛"})
         self.assertEqual(status, 400)
@@ -572,7 +735,7 @@ class RoutesOverHttp(ForumWorkbenchCase):
 
     def test_routes_over_http(self):
         status, body = self.call("GET", "/api/forum/sources")
-        self.assertEqual((status, len(body["sources"])), (200, 2))
+        self.assertEqual((status, len(body["sources"])), (200, 6))
         scout = self.scout("路由", "custom")
         status, body = self.call("POST", f"/api/forum/scouts/{scout['scout_id']}/preview")
         self.assertEqual(status, 200)

@@ -1,0 +1,273 @@
+[
+ {
+  "request": {
+   "method": "POST",
+   "host": "catalog.shopify.com",
+   "path": "/api/ucp/mcp",
+   "json": {
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params.name": "search_catalog",
+    "params.arguments.catalog.query": "Acme Synth SYN-X1",
+    "params.arguments.catalog.context.address_country": "US"
+   }
+  },
+  "status": 200,
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "structuredContent": {
+     "ucp": {
+      "version": "2026-08-25",
+      "status": "success"
+     },
+     "products": [
+      {
+       "id": "gid://shopify/p/0synthx1001",
+       "handle": "syn-x1",
+       "title": "Acme Synth SYN-X1 Board",
+       "variants": [
+        {
+         "id": "gid://shopify/ProductVariant/10000001",
+         "title": "SYN-X1 Board (synthetic)",
+         "price": {
+          "amount": 1299,
+          "currency": "USD"
+         },
+         "url": "https://alpha.example.invalid/products/syn?utm_source=shopify",
+         "availability": {
+          "available": true
+         },
+         "seller": {
+          "name": "Synth Shop Alpha",
+          "domain": "alpha.example.invalid",
+          "url": "https://alpha.example.invalid"
+         }
+        },
+        {
+         "id": "gid://shopify/ProductVariant/10000002",
+         "title": "SYN-X1 Board (synthetic)",
+         "price": {
+          "amount": 1450,
+          "currency": "USD"
+         },
+         "url": "https://beta.example.invalid/products/syn?utm_source=shopify",
+         "availability": {
+          "available": false
+         },
+         "seller": {
+          "name": "Synth Shop Beta",
+          "domain": "beta.example.invalid",
+          "url": "https://beta.example.invalid"
+         }
+        }
+       ]
+      },
+      {
+       "id": "gid://shopify/p/0synthx1002",
+       "handle": "syn-x10",
+       "title": "Acme Synth SYN-X10 Board",
+       "variants": [
+        {
+         "id": "gid://shopify/ProductVariant/10000003",
+         "title": "SYN-X10 Board (synthetic)",
+         "price": {
+          "amount": 1999,
+          "currency": "USD"
+         },
+         "url": "https://gamma.example.invalid/products/syn?utm_source=shopify",
+         "availability": {
+          "available": true
+         },
+         "seller": {
+          "name": "Synth Shop Gamma",
+          "domain": "gamma.example.invalid",
+          "url": "https://gamma.example.invalid"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "request": {
+   "method": "POST",
+   "host": "catalog.shopify.com",
+   "path": "/api/ucp/mcp",
+   "json": {
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params.name": "search_catalog",
+    "params.arguments.catalog.query": "Acme Synth 0123456789012",
+    "params.arguments.catalog.context.address_country": "US"
+   }
+  },
+  "status": 200,
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "structuredContent": {
+     "ucp": {
+      "version": "2026-08-25",
+      "status": "success"
+     },
+     "products": []
+    }
+   }
+  }
+ },
+ {
+  "request": {
+   "method": "POST",
+   "host": "catalog.shopify.com",
+   "path": "/api/ucp/mcp",
+   "json": {
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params.name": "search_catalog",
+    "params.arguments.catalog.query": "Acme Synth SYN-DENY",
+    "params.arguments.catalog.context.address_country": "US"
+   }
+  },
+  "status": 422,
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "error": {
+    "code": -32001,
+    "message": "UCP discovery failed",
+    "data": {
+     "code": "invalid_profile_url",
+     "content": "Unable to fetch agent profile (synthetic sample)"
+    }
+   }
+  }
+ },
+ {
+  "request": {
+   "method": "POST",
+   "host": "catalog.shopify.com",
+   "path": "/api/ucp/mcp",
+   "json": {
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params.name": "search_catalog",
+    "params.arguments.catalog.query": "Acme Synth SYN-BROKEN",
+    "params.arguments.catalog.context.address_country": "US"
+   }
+  },
+  "status": 200,
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "structuredContent": {
+     "ucp": {
+      "version": "2026-08-25",
+      "status": "success"
+     }
+    }
+   }
+  }
+ },
+ {
+  "request": {
+   "method": "POST",
+   "host": "catalog.shopify.com",
+   "path": "/api/ucp/mcp",
+   "json": {
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params.name": "search_catalog",
+    "params.arguments.catalog.query": "Other Brand SYN-X1",
+    "params.arguments.catalog.context.address_country": "US"
+   }
+  },
+  "status": 200,
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "structuredContent": {
+     "ucp": {
+      "version": "2026-08-25",
+      "status": "success"
+     },
+     "products": [
+      {
+       "id": "gid://shopify/p/0synthx1001",
+       "handle": "syn-x1",
+       "title": "Acme Synth SYN-X1 Board",
+       "variants": [
+        {
+         "id": "gid://shopify/ProductVariant/10000001",
+         "title": "SYN-X1 Board (synthetic)",
+         "price": {
+          "amount": 1299,
+          "currency": "USD"
+         },
+         "url": "https://alpha.example.invalid/products/syn?utm_source=shopify",
+         "availability": {
+          "available": true
+         },
+         "seller": {
+          "name": "Synth Shop Alpha",
+          "domain": "alpha.example.invalid",
+          "url": "https://alpha.example.invalid"
+         }
+        },
+        {
+         "id": "gid://shopify/ProductVariant/10000002",
+         "title": "SYN-X1 Board (synthetic)",
+         "price": {
+          "amount": 1450,
+          "currency": "USD"
+         },
+         "url": "https://beta.example.invalid/products/syn?utm_source=shopify",
+         "availability": {
+          "available": false
+         },
+         "seller": {
+          "name": "Synth Shop Beta",
+          "domain": "beta.example.invalid",
+          "url": "https://beta.example.invalid"
+         }
+        }
+       ]
+      },
+      {
+       "id": "gid://shopify/p/0synthx1002",
+       "handle": "syn-x10",
+       "title": "Acme Synth SYN-X10 Board",
+       "variants": [
+        {
+         "id": "gid://shopify/ProductVariant/10000003",
+         "title": "SYN-X10 Board (synthetic)",
+         "price": {
+          "amount": 1999,
+          "currency": "USD"
+         },
+         "url": "https://gamma.example.invalid/products/syn?utm_source=shopify",
+         "availability": {
+          "available": true
+         },
+         "seller": {
+          "name": "Synth Shop Gamma",
+          "domain": "gamma.example.invalid",
+          "url": "https://gamma.example.invalid"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "note": "合成：以别的品牌作查询词，标题未出现所查品牌"
+ }
+]

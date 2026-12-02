@@ -1,0 +1,582 @@
+[
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "keywords": "Acme Synth SYN-X1",
+    "brandNames": "Acme Synth"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 5,
+   "items": [
+    {
+     "asin": "B0SYNTH001",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-X1 Starter Board",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-X1",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": [
+        {
+         "identifierType": "UPC",
+         "identifier": "0000000000012"
+        }
+       ]
+      }
+     ],
+     "relationships": []
+    },
+    {
+     "asin": "B0SYNTH002",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-X10 Starter Board",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-X10",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": []
+      }
+     ],
+     "relationships": []
+    },
+    {
+     "asin": "B0SYNTH003",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Other Co SYN-X1 Compatible Board",
+       "brand": "Other Co",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-X1",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": []
+      }
+     ],
+     "relationships": []
+    },
+    {
+     "asin": "B0SYNTH004",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-X1 Professional Kit",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "",
+       "partNumber": "KIT-PRO",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": []
+      }
+     ],
+     "relationships": []
+    },
+    {
+     "asin": "B0SYNTH006",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "SYN-X1 Board (no brand field)",
+       "brand": null,
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-X1",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": []
+      }
+     ],
+     "relationships": []
+    }
+   ]
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "keywords": "Acme Synth SYN-X10",
+    "brandNames": "Acme Synth"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 1,
+   "items": [
+    {
+     "asin": "B0SYNTH002",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-X10 Starter Board",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-X10",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": []
+      }
+     ],
+     "relationships": []
+    }
+   ]
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0SYNTH001/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   }
+  },
+  "status": 200,
+  "body": {
+   "payload": {
+    "marketplaceId": "ATVPDKIKX0DER",
+    "ASIN": "B0SYNTH001",
+    "ItemCondition": "New",
+    "status": "Success",
+    "Identifier": {
+     "MarketplaceId": "ATVPDKIKX0DER",
+     "ASIN": "B0SYNTH001"
+    },
+    "Summary": {
+     "TotalOfferCount": 3
+    },
+    "Offers": [
+     {
+      "SellerId": "ASELLERSYNTH01",
+      "ListingPrice": {
+       "Amount": 12.5,
+       "CurrencyCode": "USD"
+      },
+      "IsFulfilledByAmazon": true,
+      "Shipping": {
+       "Amount": 0.0,
+       "CurrencyCode": "USD"
+      },
+      "ShippingTime": {
+       "max": "P2D"
+      },
+      "SubCondition": "New"
+     },
+     {
+      "SellerId": "BSELLERSYNTH02",
+      "ListingPrice": {
+       "Amount": 11.99,
+       "CurrencyCode": "USD"
+      },
+      "IsFulfilledByAmazon": false,
+      "Shipping": {
+       "Amount": 0.0,
+       "CurrencyCode": "USD"
+      },
+      "ShippingTime": {
+       "max": "P2D"
+      },
+      "SubCondition": "New"
+     },
+     {
+      "SellerId": "CSELLERSYNTH03",
+      "ListingPrice": {
+       "Amount": 9.99,
+       "CurrencyCode": "USD"
+      },
+      "IsFulfilledByAmazon": true,
+      "Shipping": {
+       "Amount": 0.0,
+       "CurrencyCode": "USD"
+      },
+      "ShippingTime": {
+       "max": "P2D"
+      },
+      "SubCondition": "New"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "identifiers": "B0SYNTH001",
+    "identifiersType": "ASIN"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 1,
+   "items": [
+    {
+     "asin": "B0SYNTH001",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-X1 Starter Board",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-X1",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": [
+        {
+         "identifierType": "UPC",
+         "identifier": "0000000000012"
+        }
+       ]
+      }
+     ],
+     "relationships": []
+    }
+   ]
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "identifiers": "B0SYNTH009",
+    "identifiersType": "ASIN"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 1,
+   "items": [
+    {
+     "asin": "B0SYNTH009",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-Z9 Board",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-Z9",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": []
+      }
+     ],
+     "relationships": []
+    }
+   ]
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "identifiers": "0123456789012",
+    "identifiersType": "GTIN"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 1,
+   "items": [
+    {
+     "asin": "B0SYNTH005",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-G1 Sensor",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-G1",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": [
+        {
+         "identifierType": "UPC",
+         "identifier": "0123456789012"
+        }
+       ]
+      }
+     ],
+     "relationships": []
+    }
+   ]
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0SYNTH005/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   }
+  },
+  "status": 403,
+  "body": {
+   "errors": [
+    {
+     "code": "Unauthorized",
+     "message": "Access to requested resource is denied.",
+     "details": "Access to the Pricing API has not been granted (synthetic sample)."
+    }
+   ]
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0SYNTH009/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   }
+  },
+  "status": 200,
+  "body": {
+   "payload": {
+    "marketplaceId": "ATVPDKIKX0DER",
+    "ASIN": "B0SYNTH009",
+    "ItemCondition": "New",
+    "status": "Success",
+    "Identifier": {
+     "MarketplaceId": "ATVPDKIKX0DER",
+     "ASIN": "B0SYNTH009"
+    },
+    "Summary": {
+     "TotalOfferCount": 1
+    },
+    "Offers": [
+     {
+      "IsFulfilledByAmazon": false,
+      "ShippingTime": {
+       "max": "P2D"
+      },
+      "SubCondition": "New"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "note": "合成：429 限频",
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "keywords": "Acme Synth SYN-RL"
+   }
+  },
+  "status": 429,
+  "body": {
+   "errors": [
+    {
+     "code": "QuotaExceeded",
+     "message": "You exceeded your quota (synthetic sample)."
+    }
+   ]
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "keywords": "Acme Synth SYN-NOPE"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 0,
+   "items": []
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "keywords": "Acme Synth SYN-BROKEN"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 1
+  }
+ },
+ {
+  "note": "合成：以别的品牌作查询词，返回品牌不一致的商品",
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "keywords": "Other Brand SYN-X1",
+    "brandNames": "Other Brand"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 2,
+   "items": [
+    {
+     "asin": "B0SYNTH003",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Other Co SYN-X1 Compatible Board",
+       "brand": "Other Co",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-X1",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": []
+      }
+     ],
+     "relationships": []
+    },
+    {
+     "asin": "B0SYNTH001",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-X1 Starter Board",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-X1",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": [
+        {
+         "identifierType": "UPC",
+         "identifier": "0000000000012"
+        }
+       ]
+      }
+     ],
+     "relationships": []
+    }
+   ]
+  }
+ },
+ {
+  "request": {
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items",
+   "query": {
+    "identifiers": "B0SYNTH005",
+    "identifiersType": "ASIN"
+   }
+  },
+  "status": 200,
+  "body": {
+   "numberOfResults": 1,
+   "items": [
+    {
+     "asin": "B0SYNTH005",
+     "summaries": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "itemName": "Acme Synth SYN-G1 Sensor",
+       "brand": "Acme Synth",
+       "manufacturer": "Acme Synth Manufacturing",
+       "modelNumber": "SYN-G1",
+       "partNumber": "",
+       "itemClassification": "BASE_PRODUCT"
+      }
+     ],
+     "identifiers": [
+      {
+       "marketplaceId": "ATVPDKIKX0DER",
+       "identifiers": [
+        {
+         "identifierType": "UPC",
+         "identifier": "0123456789012"
+        }
+       ]
+      }
+     ],
+     "relationships": []
+    }
+   ]
+  }
+ }
+]

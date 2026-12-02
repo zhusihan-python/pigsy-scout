@@ -16,6 +16,11 @@ from urllib.parse import quote, urlencode
 
 from . import workbench
 
+try:
+    from . import product_sources_ui  # noqa: F401 - 导入即向主线注册商品目录查询路由；缺失不影响页面
+except Exception:  # noqa: BLE001 - 可选模块
+    product_sources_ui = None
+
 
 PATH_LABELS = {
     "procurement": "跨境小批量采购（路径 A）",
@@ -1060,9 +1065,12 @@ def render_scout_editor(
         pol_tag = workbench.USAGE_POLICY_LABELS.get(s["usage_policy"], s["usage_policy"])
         label = f"{s['name']}（{_source_mode_label(s)} · {pol_tag}）"
         src_kind = "forum" if _is_forum_source(s) else s["access_mode"]
+        # 论坛来源带上自己的默认关键词：切换来源时页面脚本据此更新输入框（见 app.js）
+        fkw_default = (s.get("config") or {}).get("keywords")
+        fkw_attr = f' data-forum-keywords="{e(", ".join(fkw_default))}"' if _is_forum_source(s) and isinstance(fkw_default, list) else ""
         src_options.append(
             f'<option value="{e(s["source_id"])}" data-source-kind="{e(src_kind)}" '
-            f'data-endpoint="{e(s["endpoint_or_path"])}"{sel}>{e(label)}</option>'
+            f'data-endpoint="{e(s["endpoint_or_path"])}"{fkw_attr}{sel}>{e(label)}</option>'
         )
 
     # 用途下拉
@@ -1085,6 +1093,14 @@ def render_scout_editor(
         forum_kw_text = ", ".join(src_defaults["keywords"])
     else:
         forum_kw_text = ""
+    # 预填的关键词若正好是某个可选论坛来源的默认词，就视为「默认值」：记进隐藏域，
+    # 保存时没改动则换成最终所选来源的默认词（web.py _apply_forum_default_keywords）。
+    forum_kw_default = next(
+        (", ".join(s["config"]["keywords"]) for s in compatible_sources
+         if _is_forum_source(s) and isinstance((s.get("config") or {}).get("keywords"), list)
+         and ", ".join(s["config"]["keywords"]) == forum_kw_text),
+        "",
+    ) if forum_kw_text else ""
     f_window = src_cfg.get("forum_window_days", src_defaults.get("window_days", 30) if selected_is_forum else "")
     f_interval = src_cfg.get("forum_min_interval_seconds", src_defaults.get("min_interval_seconds", 2) if selected_is_forum else "")
     f_max_pages = src_cfg.get("forum_max_pages", src_defaults.get("max_pages", 2) if selected_is_forum else "")
@@ -1133,7 +1149,8 @@ def render_scout_editor(
             '<h3>论坛规则配置（选择论坛数据源时生效，无需手写 JSON）</h3>'
             '<div class="form-grid">'
             '<div class="field field-full"><label for="f-forum-kw">命中关键词（英文逗号分隔，不区分大小写）</label>'
-            f'<input id="f-forum-kw" type="text" name="forum_keywords" value="{e(forum_kw_text)}" placeholder="例如：manufacturer, custom, prototype, supplier"></div>'
+            f'<input id="f-forum-kw" type="text" name="forum_keywords" value="{e(forum_kw_text)}" data-default-keywords="{e(forum_kw_default)}" placeholder="例如：manufacturer, custom, prototype, supplier"></div>'
+            + (f'<input type="hidden" name="forum_keywords_rendered_default" value="{e(forum_kw_default)}">' if forum_kw_default else "") +
             '<div class="field"><label for="f-forum-days">观察窗口（天，1–90）</label>'
             f'<input id="f-forum-days" type="number" min="1" max="90" name="forum_window_days" value="{e(f_window)}"></div>'
             '<div class="field"><label for="f-forum-interval">最小请求间隔（秒，≥1）</label>'
@@ -1713,6 +1730,7 @@ def render_sources(
             f'<tr><th>授权对象</th><td>{e(selected_plat["auth_subject"])}</td></tr>'
             f'<tr><th>申请范围</th><td>{e(selected_plat["scope"])}</td></tr>'
             f'<tr><th>接入说明</th><td>{e(selected_plat["note"])}</td></tr>'
+            f'{_candidate_platform_query_note(selected_plat["id"])}'
             '</tbody></table>'
             f'<div class="platform-panel-foot">{ext_link(selected_plat["doc_url"], "查看平台官方说明 ↗")}</div>'
             "</div>"
@@ -1738,11 +1756,38 @@ def render_sources(
     )
     return render_page(
         "数据源",
-        head + create_block + avail_card + candidates_card,
+        head + create_block + avail_card + candidates_card + _product_sources_panel(wb),
         active_tab="sources",
         notice=notice,
         error=error,
     )
+
+
+# 已接入「按型号查询商品目录」的候选平台 → (查询页参数, 说明)。只读查询不等于 Scout 采集连接器。
+_PRODUCT_QUERY_PLATFORMS = {
+    "shopify": ("platform=shopify&market=US", "已接入 Shopify Global Catalog 只读商品查询（按市场 + 型号 / GTIN 文本搜索，结果一律为相似候选）。"),
+    "amazon-sp-api": ("platform=amazon&market=US", "已接入 Amazon SP-API 只读商品目录与 New 报价查询（按市场 + 型号 / GTIN / ASIN）。"),
+}
+
+
+def _candidate_platform_query_note(platform_id: str) -> str:
+    if product_sources_ui is None or platform_id not in _PRODUCT_QUERY_PLATFORMS:
+        return ""
+    params, text = _PRODUCT_QUERY_PLATFORMS[platform_id]
+    return (f'<tr><th>商品查询</th><td>{e(text)}'
+            f'<a href="/product-sources?{e(params)}#product-sources-form-card">打开商品目录查询</a>'
+            ' <span class="sub">作为 Scout 采集连接器仍未适配：上面的「待接入」指连接器与授权范围，不包含此只读查询。</span></td></tr>')
+
+
+def _product_sources_panel(wb: workbench.WorkbenchStore) -> str:
+    """P1 商品目录查询入口；模块缺失或出错时只少这一块，不影响数据源页。"""
+
+    if product_sources_ui is None:
+        return ""
+    try:
+        return product_sources_ui.render_panel(wb)
+    except Exception:  # noqa: BLE001 - 可选模块
+        return ""
 
 
 def _render_create_source_card(wb: workbench.WorkbenchStore, *, form_values: dict | None = None) -> str:

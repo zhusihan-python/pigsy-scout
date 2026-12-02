@@ -982,13 +982,59 @@ class App:
             return None
         return self._first_recorded_source(path_type)
 
-    def _first_recorded_source_of_connector(self, connector: str) -> str | None:
-        """同一连接器下的第一个录制来源；绝不跨连接器改类型（论坛直播源 → 论坛合成回放，不会变成采购/博主）。"""
+    # 历史上唯一的论坛录制来源：--replay 下桌游在线来源固定映射到它，不靠列表顺序
+    LEGACY_FORUM_REPLAY = "forum-synthetic-replay"
 
-        for s in self.workbench.list_sources():
-            if s["connector"] == connector and wb_mod.source_is_recorded(s):
-                return s["source_id"]
-        return None
+    def _first_recorded_source_of_connector(self, connector: str, site: str | None = None) -> str | None:
+        """同一连接器下的录制来源；绝不跨连接器改类型（论坛在线来源 → 论坛合成回放，不会变成采购/博主）。
+
+        - 给了 site（论坛 API 站点参数）：只返回**同站点**的录制来源；没有同站样本时，只有历史的
+          桌游站点固定映射到通用论坛样本，其余站点一律返回 None——页面会提示未改选，不会悄悄换成
+          另一个论坛。
+        - 没给 site（采购、博主等不带站点的连接器，或论坛的新建页默认）：返回通用录制来源，即站点
+          不对应任何在线来源的那一个；没有通用样本才取列表首个。
+        """
+
+        sources = self.workbench.list_sources()
+        recorded = [s for s in sources
+                    if s["connector"] == connector and wb_mod.source_is_recorded(s)]
+        if not recorded:
+            return None
+        if site:
+            for s in recorded:
+                if (s.get("config") or {}).get("site") == site:
+                    return s["source_id"]
+            if site == "boardgames" and any(s["source_id"] == self.LEGACY_FORUM_REPLAY for s in recorded):
+                return self.LEGACY_FORUM_REPLAY
+            return None
+        live_sites = {(s.get("config") or {}).get("site") for s in sources
+                      if s["connector"] == connector and not wb_mod.source_is_recorded(s)}
+        generic = [s for s in recorded if (s.get("config") or {}).get("site") not in live_sites]
+        pool = generic or recorded
+        legacy = [s for s in pool if s["source_id"] == self.LEGACY_FORUM_REPLAY]
+        return (legacy or pool)[0]["source_id"]
+
+    def _apply_forum_default_keywords(self, parsed: dict, form: dict) -> None:
+        """新建/编辑页切换了论坛来源但没动关键词时，把关键词换成最终所选来源的默认词。
+
+        页面用隐藏域 forum_keywords_rendered_default 记下渲染时预填的默认值；提交的关键词与它
+        逐字相同即视为「未手改」。手工改过的不动。不依赖浏览器脚本。
+        """
+
+        rendered = _first(form, "forum_keywords_rendered_default").strip()  # 表单值是 parse_qs 的列表
+        if not rendered:
+            return
+        submitted = _first(form, "forum_keywords").strip()
+        if submitted != rendered:
+            return
+        source_id = (parsed.get("config", {}).get("source") or {}).get("source_id")
+        try:
+            source = self.workbench.get_source(source_id) if source_id else None
+        except Exception:
+            source = None
+        defaults = (source or {}).get("config", {}).get("keywords")
+        if source is not None and isinstance(defaults, list) and defaults:
+            parsed["config"]["source"]["forum_keywords"] = list(defaults)
 
     def _first_recorded_source(self, path_type: str) -> str | None:
         """该路径类型下的第一个录制（非 api）来源；只在该路径页面会列出的来源里选，避免给出不在选项里的值。
@@ -1004,6 +1050,8 @@ class App:
             if path_type == "forum":
                 if s["connector"] in (find_tender.CONNECTOR, "operator"):
                     continue
+                # 同一连接器内沿用同一规则：优先通用样本，不用某个站点的专用样本作默认
+                return self._first_recorded_source_of_connector(s["connector"])
             elif path_type == "creator":
                 if s["connector"] != "operator":
                     continue
@@ -1157,8 +1205,14 @@ class App:
                     # 按已选连接器的真实录制能力判断，不看 access_mode：论坛合成回放也是 api 方式注册，
                     # 但是录制来源，必须原样保留；页面 hidden path_type 可能是 procurement，不能据此改类型。
                     if not wb_mod.source_is_recorded(chosen):
-                        recorded = self._first_recorded_source_of_connector(chosen["connector"])
-                        if recorded:
+                        recorded = self._first_recorded_source_of_connector(
+                            chosen["connector"], (chosen.get("config") or {}).get("site"))
+                        if recorded is None and (chosen.get("config") or {}).get("site"):
+                            # 所选站点没有同站录制样本：不改选，照原样保存，交由引擎在采集前阻断并说明
+                            replay_note = (f"本服务以 --replay 显式启动，不请求真实外网：「{chosen['name']}」是真实在线来源，"
+                                           f"站点「{(chosen.get('config') or {}).get('site')}」没有同站录制样本，"
+                                           "未改选为其他论坛；运行前会被阻断。")
+                        elif recorded:
                             parsed["config"]["source"]["source_id"] = recorded
                             # 保留原兼容文本「已改选录制回放来源「…」」，同一连接器作为补充说明放在后面
                             replay_note = (f"本服务以 --replay 显式启动，不请求真实外网：已改选录制回放来源「{wb.get_source(recorded)['name']}」，"
@@ -1166,6 +1220,7 @@ class App:
                         else:
                             # 该连接器没有录制来源：交由引擎在采集前阻断并说明原因，不改成别的类型
                             replay_note = f"本服务以 --replay 显式启动，不请求真实外网：「{chosen['name']}」是真实在线来源且该连接器没有录制来源可替代。"
+                self._apply_forum_default_keywords(parsed, form)
                 scout = wb.create_scout(
                     name=parsed["name"], path_type=parsed["path_type"], config=parsed["config"],
                     change_note=parsed.get("change_note") or "初始草稿",
@@ -1178,6 +1233,7 @@ class App:
                 base = views._form_str(form, "base_version_id") or scout["latest_version_id"]
                 base_ver = wb.get_version(base)
                 parsed = views.parse_scout_form(form, existing_config=base_ver["config"])
+                self._apply_forum_default_keywords(parsed, form)
                 scout, _ = wb.save_scout_version(
                     m.group(1), name=parsed["name"], config=parsed["config"], base_version_id=base,
                     change_note=parsed.get("change_note", ""),

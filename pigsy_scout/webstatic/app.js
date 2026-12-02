@@ -84,6 +84,19 @@
             ? "留空则使用所选数据源的文件路径"
             : "当前数据源不是文件型来源；留空即可";
         });
+        // 论坛：关键词还是上一来源的默认值（没手改）时，换成新来源的默认词；手改过的不动。
+        // 保存时服务端会按隐藏域再核对一次，所以没有脚本也能得到所选来源的默认词。
+        var kwInput = editor.querySelector("#f-forum-kw");
+        if (kwInput) {
+          var shown = kwInput.getAttribute("data-default-keywords") || "";
+          if (kwInput.value === shown) {
+            var fresh = opt ? (opt.getAttribute("data-forum-keywords") || "") : "";
+            kwInput.value = fresh;
+            kwInput.setAttribute("data-default-keywords", fresh);
+            var rendered = editor.querySelector('input[name="forum_keywords_rendered_default"]');
+            if (rendered) rendered.value = fresh;
+          }
+        }
       };
       sourceSelect.addEventListener("change", syncEndpoints);
     }

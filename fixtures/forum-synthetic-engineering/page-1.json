@@ -1,0 +1,43 @@
+{
+ "items": [
+  {
+   "tags": [
+    "component-selection"
+   ],
+   "owner": {
+    "user_id": 7001,
+    "user_type": "registered",
+    "display_name": "Synthetic Engineer",
+    "link": "https://example.invalid/users/7001/synthetic-engineer"
+   },
+   "is_answered": false,
+   "creation_date": 1700000030,
+   "question_id": 7001,
+   "link": "https://example.invalid/questions/7001/synthetic-7001",
+   "title": "Choosing a supplier for custom machined brackets with tight tolerance",
+   "body": "<p>Which supplier should I approach for custom brackets at ±0.02 mm tolerance in small batches?</p>",
+   "content_license": "CC BY-SA 4.0"
+  },
+  {
+   "tags": [
+    "component-selection"
+   ],
+   "owner": {
+    "user_id": 7002,
+    "user_type": "registered",
+    "display_name": "Synthetic Engineer",
+    "link": "https://example.invalid/users/7002/synthetic-engineer"
+   },
+   "is_answered": false,
+   "creation_date": 1700000090,
+   "question_id": 7002,
+   "link": "https://example.invalid/questions/7002/synthetic-7002",
+   "title": "Beam deflection of a simply supported beam",
+   "body": "<p>Why does the deflection formula use L cubed?</p>",
+   "content_license": "CC BY-SA 4.0"
+  }
+ ],
+ "has_more": true,
+ "quota_remaining": 9999,
+ "quota_max": 10000
+}

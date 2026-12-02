@@ -488,34 +488,102 @@ def register() -> None:
     )
 
 
-def forum_sources(project_dir: Path | None = None) -> list[dict]:
-    """两条论坛数据源：真实 Board & Card Games，以及随库交付的合成回放样本。"""
-
-    now = workbench.utc_now()
-    live = {
-        "source_id": "boardgames-stackexchange-api",
+# 已适配的公开 Stack Exchange 站点。live 为真实只读接口；replay 为随库交付的纯合成样本，
+# 与真实请求不共用缓存、帖子身份或额度（库文件按「站点 + 输入」分开）。关键词是确定性单词匹配。
+FORUM_SITES = (
+    {
+        "site": "boardgames",
         "name": "Board & Card Games Stack Exchange（公开问题）",
+        "scope": "桌游社区的公开问题：定制、打样、供应商信号",
+        "keywords": ["manufacturer", "custom", "prototype", "supplier", "kickstarter", "factory"],
+        "max_pages": 2, "pagesize": 100, "per_hour": 30,
+    },
+    {
+        "site": "electronics",
+        "name": "Electrical Engineering Stack Exchange（公开问题）",
+        "scope": "电子设计社区的公开问题：停产、替代料、缺货、翻新等零件信号",
+        "keywords": ["obsolete", "discontinued", "substitute", "shortage", "counterfeit", "refurbished"],
+        "max_pages": 1, "pagesize": 50, "per_hour": 30,
+    },
+    {
+        "site": "engineering",
+        "name": "Engineering Stack Exchange（公开问题）",
+        "scope": "工程社区的公开问题：供应商、定制件、打样与公差",
+        "keywords": ["supplier", "prototype", "custom", "manufacturer", "tolerance", "certified"],
+        "max_pages": 1, "pagesize": 50, "per_hour": 30,
+    },
+)
+REPLAY_SAMPLES = {
+    "electronics": ("fixtures/forum-synthetic-electronics", 4, 3),
+    "engineering": ("fixtures/forum-synthetic-engineering", 3, 2),
+}
+
+
+def _source_id(site: str, kind: str) -> str:
+    return f"{site}-stackexchange-api" if kind == "live" else f"{site}-synthetic-replay"
+
+
+def _live_source(site: str) -> dict:
+    spec = next(s for s in FORUM_SITES if s["site"] == site)
+    url = f"https://{site}.stackexchange.com"
+    now = workbench.utc_now()
+    return {
+        "source_id": _source_id(site, "live"),
+        "name": spec["name"],
         "connector": CONNECTOR,
         "access_mode": ACCESS_MODE,
-        "description": "桌游社区公开问答，用官方 API 只读取最近的问题",
+        "description": spec["scope"] + "，用官方 API 只读取最近的问题",
         "data_scope": "近 N 天的公开问题（标题、正文、署名、许可）",
         "auth_subject": "Stack Exchange 公开 API v2.3（免密钥，按 IP 共享额度）与 API 条款的署名要求",
         "allowed_purposes": [FORUM_PURPOSE],
         "usage_policy": "allowed",
         "auth_note": "只读本机内部使用；展示时标明 Stack Exchange 为来源并保留署名与 CC BY-SA 许可；不发送帖子、不注册账号。",
-        "rate_limit_per_hour": 30,
-        "endpoint_or_path": "https://boardgames.stackexchange.com",
+        "rate_limit_per_hour": spec["per_hour"],
+        "endpoint_or_path": url,
         "config": {
-            "mode": forum.SUPPORTED_MODE, "site": "boardgames",
-            "url": "https://boardgames.stackexchange.com", "window_days": 30,
-            "min_interval_seconds": 2, "max_pages": 2, "pagesize": 100,
-            "cache_seconds": forum.MIN_CACHE_SECONDS,
-            "keywords": ["manufacturer", "custom", "prototype", "supplier", "kickstarter", "factory"],
+            "mode": forum.SUPPORTED_MODE, "site": site, "url": url, "window_days": 30,
+            "min_interval_seconds": 2, "max_pages": spec["max_pages"], "pagesize": spec["pagesize"],
+            "cache_seconds": forum.MIN_CACHE_SECONDS, "keywords": list(spec["keywords"]),
         },
         "status": "ready",
         "created_at": now,
         "updated_at": now,
     }
+
+
+def _replay_source(site: str) -> dict:
+    directory, total, matched = REPLAY_SAMPLES[site]
+    now = workbench.utc_now()
+    return {
+        "source_id": _source_id(site, "replay"),
+        "name": f"{site} 论坛（合成回放样本）",
+        "connector": CONNECTOR,
+        "access_mode": ACCESS_MODE,
+        "description": f"随代码交付的纯合成 /questions 响应（{total} 条虚构帖子，{matched} 条命中），离线可重复验证",
+        "data_scope": f"{directory}（与同名真实站点共用站点参数，但缓存、帖子身份、额度各用各的）",
+        "auth_subject": "纯合成样本，无真实帖子，无许可约束",
+        "allowed_purposes": [FORUM_PURPOSE],
+        "usage_policy": "allowed",
+        "auth_note": "本地回放不访问外网；结果标为回放，不得与真实试点混同。",
+        "rate_limit_per_hour": 120,
+        "endpoint_or_path": directory,
+        "config": {
+            "mode": forum.SUPPORTED_MODE, "site": site, "url": f"https://{site}.stackexchange.com",
+            "window_days": 30, "min_interval_seconds": 1, "max_pages": 3,
+            "pagesize": 2, "cache_seconds": forum.MIN_CACHE_SECONDS, "replay_dir": directory,
+            "keywords": list(next(s for s in FORUM_SITES if s["site"] == site)["keywords"]),
+        },
+        "status": "ready",
+        "created_at": now,
+        "updated_at": now,
+    }
+
+
+def forum_sources(project_dir: Path | None = None) -> list[dict]:
+    """论坛数据源：桌游保留原有两条；Electronics 与 Engineering 各一条真实来源和一条合成回放。"""
+
+    now = workbench.utc_now()
+    live = _live_source("boardgames")  # 站点参数与限额沿用已验收的配置
     replay = {
         "source_id": "forum-synthetic-replay",
         "name": "论坛（合成回放样本）",
@@ -539,7 +607,8 @@ def forum_sources(project_dir: Path | None = None) -> list[dict]:
         "created_at": now,
         "updated_at": now,
     }
-    return [live, replay]
+    return [live, replay, _live_source("electronics"), _replay_source("electronics"),
+            _live_source("engineering"), _replay_source("engineering")]
 
 
 def ensure_sources(wb) -> list[dict]:

@@ -1,0 +1,43 @@
+{
+ "items": [
+  {
+   "tags": [
+    "component-selection"
+   ],
+   "owner": {
+    "user_id": 7001,
+    "user_type": "registered",
+    "display_name": "Synthetic Engineer",
+    "link": "https://example.invalid/users/7001/synthetic-engineer"
+   },
+   "is_answered": false,
+   "creation_date": 1700000000,
+   "question_id": 7001,
+   "link": "https://example.invalid/questions/7001/synthetic-7001",
+   "title": "Is the LT1028 obsolete and what is a drop-in substitute?",
+   "body": "<p>The LT1028 seems obsolete. Which substitute part keeps the noise spec?</p>",
+   "content_license": "CC BY-SA 4.0"
+  },
+  {
+   "tags": [
+    "component-selection"
+   ],
+   "owner": {
+    "user_id": 7002,
+    "user_type": "registered",
+    "display_name": "Synthetic Engineer",
+    "link": "https://example.invalid/users/7002/synthetic-engineer"
+   },
+   "is_answered": false,
+   "creation_date": 1700000060,
+   "question_id": 7002,
+   "link": "https://example.invalid/questions/7002/synthetic-7002",
+   "title": "Op-amp slew rate calculation",
+   "body": "<p>How do I calculate slew rate for a triangle wave?</p>",
+   "content_license": "CC BY-SA 4.0"
+  }
+ ],
+ "has_more": true,
+ "quota_remaining": 9999,
+ "quota_max": 10000
+}

@@ -1,0 +1,43 @@
+{
+ "items": [
+  {
+   "tags": [
+    "component-selection"
+   ],
+   "owner": {
+    "user_id": 7003,
+    "user_type": "registered",
+    "display_name": "Synthetic Engineer",
+    "link": "https://example.invalid/users/7003/synthetic-engineer"
+   },
+   "is_answered": false,
+   "creation_date": 1700000120,
+   "question_id": 7003,
+   "link": "https://example.invalid/questions/7003/synthetic-7003",
+   "title": "Where to buy refurbished reels of electrolytic capacitors",
+   "body": "<p>Looking at a shortage of electrolytic caps. Are refurbished reels safe for production?</p>",
+   "content_license": "CC BY-SA 4.0"
+  },
+  {
+   "tags": [
+    "component-selection"
+   ],
+   "owner": {
+    "user_id": 7004,
+    "user_type": "registered",
+    "display_name": "Synthetic Engineer",
+    "link": "https://example.invalid/users/7004/synthetic-engineer"
+   },
+   "is_answered": false,
+   "creation_date": 1700000180,
+   "question_id": 7004,
+   "link": "https://example.invalid/questions/7004/synthetic-7004",
+   "title": "Detecting counterfeit MLCC batches",
+   "body": "<p>How can a small factory screen counterfeit MLCC batches before assembly?</p>",
+   "content_license": "CC BY-SA 4.0"
+  }
+ ],
+ "has_more": false,
+ "quota_remaining": 9998,
+ "quota_max": 10000
+}

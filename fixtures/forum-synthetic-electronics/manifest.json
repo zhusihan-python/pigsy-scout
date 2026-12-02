@@ -1,0 +1,11 @@
+{
+  "kind": "synthetic",
+  "note": "F1 的 electronics 纯合成样本。形状照 Stack Exchange API v2.3 /questions 拼出，帖子 ID 与桌面样本刻意相同（7001–7004），用来验证不同站点同号帖分别保留。不含任何真实帖子。",
+  "api": "stackexchange/2.3",
+  "demo_observed_at": "2023-11-14T23:00:00Z",
+  "demo_note": "样本帖发布于 2023-11-14 22:13–22:16 UTC；回放按这个演示观察时刻取窗。",
+  "pages": [
+    "page-1.json",
+    "page-2.json"
+  ]
+}

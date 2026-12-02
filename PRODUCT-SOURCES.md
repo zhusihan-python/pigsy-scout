@@ -1,0 +1,625 @@
+# 按型号查询商品与论坛扩展
+
+基线为已推送的 Web 提交 `35abb84`。入口以制造商和完整型号、GTIN 或平台商品标识查询，市场作为筛选条件，查询无需输入店铺。用户选择本轮用公开目录与回放验证。四项共用此记录，工作者只修改各自章节。ZCode GLM-5.4 记录设置、改动、回放与真实请求、缺项和最终文件指纹。Codex 复核。
+
+## Codex 复核 · 2026-12-02
+
+已发布的 Web 工作台基线对应 [35abb84](https://github.com/zhusihan-python/pigsy-scout/commit/35abb8420557676d7ae8908004b172051c87f10e)。本次提交包含 P1、P2、P3、F1 的实现、测试和合成样本，验收范围为公开目录实查和离线合成回放。文中 `data/` 路径指向验收机器保留的原始收据和日志。仅克隆仓库时，依赖本机收据的测试会跳过。
+
+| 入口 | 本轮验证结果 |
+|---|---|
+| 商品目录 · P1 | Shopify 美国市场公开实查 `LM358`，用官方示例 agent profile 取得首批 10 个商品。其中 Nexus Electronics LLC 的商品标题为 `LM358`。返回记录缺少可核对的制造商料号，仅列为销售商候选。未取得销量或库存件数。[实查收据](data/qa-sources/probe-shopify-example/live-query-2.json) |
+| 型号数量证据 · P2 | 本机可导入授权报表，销量展示统计周期，库存展示快照时间，两者都保留数据提供方和覆盖范围。合成回放覆盖精确匹配、零值、缺值、重复导入和无效批次整批零写入。 |
+| Amazon 数量 · P3 | 按市场、ASIN 和日期查询授权账户销量，按卖家 SKU 核对 ASIN 后查询 FBA 可售库存。未授权真实请求返回 403。合成回放中 `B0SYNTH001` 的周期销量为 64 件，库存快照为 21 件；生产账户数值待有授权后联验。 |
+| 论坛 · F1 | Electrical Engineering 与 Engineering Stack Exchange 的公开取样分别取得 50、15 篇帖子，本次默认关键词均命中 0 篇。两站回放分别命中 3、2 篇。复核覆盖选择来源、保存 Scout、执行批次和跨站同号帖子去重。 |
+
+**验收结论**　P1、P2、P3、F1 在约定范围内通过。ZCode 在 Python 3.11.15 与 3.14.7 各运行 587 项测试，均通过，失败、错误、跳过及资源告警均为 0。回归前后及演示启动时的 117 个文件清单摘要均为 `41686522848cb7c823d946bbcaf3e9039c792c301648ad178c4edef430754769`。本机 8890 的 11 个页面均返回 HTTP 200，两个论坛回放批次均已完成。[完整回归](data/qa-sources/final/accepted-41686522/regress-summary.txt) · [页面与演示服务收据](data/qa-sources/final/demo-receipt.json)
+
+较早一次测试清理按命令行模式终止进程，可能影响当时并行的其他 unittest 进程，影响范围未确认。本项目随后在隔离的临时目录完整重跑。演示收据还保留了早期浏览器脚本读取 HTTP 状态时的异常；最终各入口的状态、标题和页面内容见逐项记录。
+
+## 任务与验收标准
+
+| 任务 | 入口与范围 | 验收 |
+|---|---|---|
+| P1 · A1/A3 | Web 数据源页进入商品查询。Shopify Global Catalog 与 Amazon Catalog Items/报价使用官方接口，支持未配置、实时和离线样本状态 | 按型号跨商家查找，保留来源、市场、变体、商家及证据。区分精确命中和相似候选，输入近似型号或不匹配品牌不能得到精确数值。无权限、限频、缺字段和确无结果可区分。显式回放零外联。 |
+| P2 · A2/A3 | 同一查询查看数量证据。提供按型号导入获授权销售或库存报表的本机入口，可演示精确数值 | 明确销售数量和统计周期、库存数量和快照时刻、单位、数据覆盖的卖家或供应商和来源。未知与零分开，重复导入幂等。可售状态、销售排名和报价不可折算成件数。禁止冒称覆盖平台全量，卖家身份和制造商身份单独标注。 |
+| P3 · A2/A3 | Amazon 精确 ASIN 的授权账户数量查询。提供 Sales API 的销量及有卖家 SKU 时的 FBA 可售库存查询，从商品查询页进入 | 使用现有平台鉴权与市场，不需填写店铺。按 ASIN、周期展示 unitCount，按 SKU 核对返回的 ASIN、市场、SKU 后展示 fulfillableQuantity 与库存时间。无授权、无记录、真实零、合成数据分别标记。 |
+| F1 · A1/A2 | 扩展适合零件探测的论坛，沿用来源页、预览、Scout 与批次入口 | 加入至少两个公开工程社区。选定来源后能保存运行、取证与去重；不同站点同号帖分别保留。真实小窗口取样与模拟命中分别记载，验证权限与回放隔离。 |
+
+官方协议核对入口包括 [Shopify Global Catalog MCP](https://shopify.dev/docs/agents/catalog/global-catalog)、[Amazon Catalog Items](https://developer-docs.amazon.com/sp-api/docs/catalog-items-api-v2022-04-01-reference) 和 [Stack Exchange questions](https://api.stackexchange.com/docs/questions)。
+
+### P1 已核对的真实请求与范围
+
+2026-12-02 的原始收据和协议快照在 `data/web-ui/p1-probes/`。Shopify Global MCP 的 tools/list 成功返回 schema。调用 search_catalog 缺少本项目的 agent profile 时，服务返回 HTTP 422、invalid_profile_url。Amazon 美国站目录缺少 LWA access token 时返回 HTTP 403、Unauthorized。上述请求均未取得商品或数量。用于查找的目录、报价与按权限获取的数量应保留各自的来源。报价适配器可直接核对 [Amazon 商品报价官方模型](https://github.com/amzn/selling-partner-api-models/blob/main/models/product-pricing-api-model/productPricingV0.json)。授权账户销量和 FBA 库存使用 [Sales v1 模型](https://github.com/amzn/selling-partner-api-models/blob/main/models/sales-api-model/sales.json) 和 [FBA Inventory v1 模型](https://github.com/amzn/selling-partner-api-models/blob/main/models/fba-inventory-api-model/fbaInventory.json)。
+
+## P2 · 商品数量证据 · 对接契约（供主线挂载）
+
+**模块边界**　新增 `pigsy_scout/product_quantities.py`（数据层 + 渲染 + 路由）与 `tests/test_product_quantities.py`。**不修改** `web.py` / `webviews.py` / `workbench.py` / `webfollow*.py`；复用 `webfollow.normalize_data_class` / `utc_now` / `ocds.format_utc`。兼容 Python 3.11。
+
+**挂载方式**（与 W3/W4/W5 同形）
+
+```python
+from pigsy_scout import product_quantities as pq
+store = pq.QuantityStore(wb.db_path, replay_only=wb.replay_only)  # 同一 SQLite；独立表 product_qty_records
+# replay_only 仅由显式 --replay 设置；普通服务缺省 False，可导入经授权报表并按运营视角查询
+router = pq.QuantityRouter(store, render_page_fn=self._extension_page)
+resp = router.dispatch("GET", path, query=query)        # 未命中返回 None
+resp = router.dispatch("POST", path, query=query, form=form)  # 须在主线同源校验之后调用
+```
+
+**P1 同页联动**（推荐，不要求跳页）：P1 查询页在拿到 `brand/model/market` 后直接调用
+
+```python
+records = store.query(q=model, brand=brand, market=market, data_class="simulated")
+fragment = router.render_results_fragment(records, data_class="simulated", term=model, base_path="/product-quantities")
+```
+
+把 `fragment`（一段 `<div class="card">`，无 `<html>`/`<form>`）插在 P1 结果下方即可；`base_path` 决定「详情」链接前缀。
+
+**GET 路由**
+
+| 路由 | 用途 |
+|---|---|
+| `/product-quantities` | 查询页：`?q=<型号或GTIN>&brand=<品牌>&market=<市场>`。无 `q` 只显示表单与导入入口 |
+| `/product-quantities/import` | 粘贴导入页：可复制的表头与样例、文本框；`?data_class=` 选导入到哪一类 |
+| `/product-quantities/records/<record_id>` | 单条证据详情：来源、主体与角色、覆盖范围、原始行、指纹、导入时刻 |
+
+**POST 路由**
+
+| 路由 | 表单字段 | 返回 |
+|---|---|---|
+| `/product-quantities/import` | `csv_text`（必填，首行表头）、`source_label`（可选显示名）、`data_class`（`operational` / `simulated`；普通服务缺省 `operational`，`--replay` 服务缺省且只接受 `simulated`） | 全部成功/全部幂等 → 303 回查询页带 `msg`；任一行非法 / 与已有记录冲突 / `data_class` 非法（`--replay` 服务下非 `simulated` 即非法）→ 400，**逐行列出全部错误**（行级错误 + 可解析行的冲突一起列，横幅给出总数），原文原样回显在 textarea，整批零写入 |
+
+**CSV 字段约定**（首行表头；列顺序无关，列名区分大小写；缺任一必填列整体拒绝）
+
+| 列名 | 必填 | 说明 |
+|---|---|---|
+| `source_ref` | 是 | 报表出处：文件名 / 系统导出名 / 账期。同一 `source_ref` 视为同一份报表 |
+| `brand` | 是 | 品牌名，原样 |
+| `model` | 是 | **完整型号**，原样（只去首尾空白，内部大小写/空格/连字符不折叠）；不做模糊匹配 |
+| `metric` | 是 | `sales` 或 `stock` |
+| `value` | 二选一 | 数量，**十进制字符串原样保存与显示，不经 float**。计数单位（piece/set/pack）必须是整数；可计量单位（kg/liter）允许小数但须普通十进制写法（拒绝科学计数）。**`0` 是真实零**。未知则留空并填 `value_unknown=1`（同时给或都不给均非法） |
+| `value_unknown` | 二选一 | `1` 表示该数量未知 |
+| `unit` | 是 | `piece` / `set` / `pack` / `kg` / `liter`（其它拒绝） |
+| `market` | 是 | 2–3 位字母市场代码，统一大写 |
+| `seller_role` | 是 | `retailer` / `supplier` / `manufacturer`。**按证据如何标示填写**；单一店铺有销量/现货就是 `retailer`，不因是单一账号就叫供应商 |
+| `seller_id` | 是 | 该主体的明确标识，每条必填；不再有 `*` |
+| `scope` | 是 | `single`（该主体自身数据）/ `channel`（渠道聚合） |
+| `scope_note` | `scope=channel` 必填 | 写明聚合范围（哪个渠道/站点/子店铺/区域），不得默认为全平台 |
+| `period_start` / `period_end` | `metric=sales` 必填 | 统计周期，`YYYY-MM-DD`；`stock` 不得携带 |
+| `as_of` | `metric=stock` 必填 | 快照时刻，`YYYY-MM-DD` 或**带时区** ISO 时刻；`sales` 不得携带 |
+| `variant` | 否 | 变体/规格。留空才是该型号本体；填了只作该变体证据，不并入本体 |
+| `gtin` | 否 | GTIN-8/12/13/14 纯数字；可作精确查询键。查询纯数字时**同时**匹配 GTIN 与 `brand+model`（纯数字型号仍可按品牌+型号查），且给了 `brand` 就一定套用品牌过滤 |
+
+**展示口径**
+
+- 只按 `brand+model` 或 `gtin` **精确相等**命中；不模糊、不跨变体；可售状态、销售排名、报价不折算成件数。
+- 数量原样显示：`1234567` 不会变成 `1.23457e+06`，`0.30000000000000004` 不会被 float 改写；列表与详情一致。
+- 同一商品多条记录**并列**展示，**不相加**：每条写明来源、主体与角色、覆盖范围、市场、单位、周期/时点、是否未知、是否零。不显示「平台总量」。
+- 角色与覆盖是两个独立字段，互不推论：`retailer + channel`（某零售商的渠道聚合报表）与 `supplier + single`（某供应商自报）并列时不混算。
+
+**幂等与冲突**
+
+- 幂等键 = 全部字段规范化后的内容指纹（不含 `source_label`、导入时刻）。**原样重试**返回同一记录，不新增。
+- 「同一格」= `(source_ref, seller_role, seller_id, scope, scope_note, market, brand, model, variant, metric, 周期或时点)`。同格已存在但 `value`/`unit` 不同 → 整次 400，提示「与已有记录冲突」，不覆盖。**不同卖方、不同覆盖范围不算冲突**，各自成条。
+- **数据性质**：由 `QuantityStore(replay_only=wb.replay_only)` 注入，**仅显式 `--replay` 的服务**为 `True`。
+  - 普通服务（缺省）：运营与演示两视角可切换，查询页缺省运营；可导入经授权报表；两类分库分键，互不混算、互不幂等，跨性质读单条 404。
+  - `--replay` 服务：读、写、详情一律只允许 `simulated`。GET 查询 / 导入页 / 详情对 `operational`、`real` 返回 400 并说明「回放模式」；其中**导入页的 400 不含任何可提交表单**，只给说明与「前往演示数据导入页」链接；POST 导入返回 400 且连解析都不做；数据层 `validate_batch` / `import_rows` 另有一道同样拒绝，不依赖路由。页面不提供运营入口。
+
+
+### P2 验收结果（GLM，2026-12-02 · 含契约 review 与追加验收 · 待 Codex 复核）
+
+**设置**　项目 `/Volumes/ExternalSD/projects/pigsy-scout`，基线 `35abb84`，分支 `main`，ZCode GLM-5.4、思考强度低，Python 3.14.7 与 3.11.15。只新增下列 3 个文件，**未修改** `web.py` / `webviews.py` / `workbench.py` / `webfollow*.py`（工作树里 `web.py` 的 23 行差异属主线 F1 的站点映射，非本任务）。未提交、未推送、未外发；本模块不发起任何网络请求。
+
+**文件与指纹（SHA-256）**
+
+| 文件 | 说明 | SHA-256 |
+|---|---|---|
+| `pigsy_scout/product_quantities.py` | 数据层 `QuantityStore` + 路由 `QuantityRouter` + 可嵌入片段 | `a31974a89a71ecc9711e47bd286b049baf6fbb8ec176a1bd781709e26a520748` |
+| `tests/test_product_quantities.py` | 45 项独立测试 | `4d3e9b2ddbce187c07192d1778a5e39ab6ad008cba1e16ac605595a7a15f7282` |
+| `PRODUCT-SOURCES.md`（本文 P2 节） | 对接契约 | 见文件 |
+
+**验证证据**
+
+| 检查 | 命令 | 结果 | 属性 |
+|---|---|---|---|
+| P2 测试 3.14 | `python3 -W error::ResourceWarning -m unittest tests.test_product_quantities` | `Ran 45 tests … OK`，exit 0 | 模拟（临时库，零外联） |
+| P2 测试 3.11.15 | 同上，Python 3.11.15 | `Ran 45 tests … OK`，exit 0 | 模拟 |
+| 主线文件未改 | `git diff --stat HEAD -- pigsy_scout/webviews.py pigsy_scout/workbench.py pigsy_scout/webfollow.py` | 空 | — |
+| QA-5 正式入口：11 行非法逐行列出 | `python3 -m pigsy_scout web --replay --workbench-db <隔离库> --port 8791`，对 `/product-quantities/import` POST `data/qa-sources/csv-v2/04-invalid-rows.csv` | HTTP 400；原生 HTML `<li>` 11 条（行 2–12）、横幅「共 11 处问题，整批零写入」、textarea 回显逐字等于原文、`rows=14`；隔离库 `product_qty_records` 0 行 | 模拟（合成 QA 样本，只读） |
+| QA-5 正式入口：回放访问 operational 导入页 | 同上服务 `GET /product-quantities/import?data_class=operational` | HTTP 400；页面无 `<form>`、无 `<textarea>`、无 hidden `data_class`；含「前往演示数据导入页」链接 | 模拟 |
+
+**验收项对照**
+
+| P2 要求 | 覆盖测试 | 结果 |
+|---|---|---|
+| 明确销售数量与统计周期、库存数量与快照时刻、单位、主体与来源 | `test_each_record_shows_source_unit_period_market`、`test_stock_as_of_accepts_date_or_tz_datetime` | 通过 |
+| 未知与零分开 | `test_zero_and_unknown_are_distinct_and_labelled`（未知留空+`value_unknown=1`；`0` 标「真实零」） | 通过 |
+| 重复导入幂等 | `test_retry_is_idempotent_and_does_not_double_count`（含改 `source_label` 仍幂等） | 通过 |
+| 可售状态/排名/报价不可折算成件数 | `metric` 只收 `sales`/`stock`，`rank` 等被拒（`test_row_level_errors_are_explicit_with_line_number`） | 通过 |
+| 不冒称覆盖平台全量；角色与覆盖分开 | `scope=channel` 必填 `scope_note`；`seller_id` 必填无 `*`；页面写明「不声称任何平台全量」（`test_roles_are_taken_from_evidence_not_inferred`、`test_records_listed_side_by_side_never_summed_with_role_and_scope`） | 通过 |
+| 避免混入其他变体 | `test_variant_not_merged_into_base` | 通过 |
+| 避免跨商户重复累计 | 同一商品多记录并列、页面不出现求和（`…side_by_side_never_summed`）；同报表同格不同值整次拒绝（`test_same_cell_twice_in_one_batch…`、`test_conflict_with_existing_is_rejected_without_overwrite`）；不同卖方/不同覆盖范围各成条不互斥（`test_same_cell_different_scope_or_seller_is_not_a_conflict`） | 通过 |
+| 合法数据错误明确 | 行级错误均带行号与列名；**全部收集不在首错停下**：11 行非法列 11 条，可解析行的冲突与行级错误一并列出；整批零写入、原文回显（`Qa5FullErrorListing`、`Qa5OverRealHttp` 经真实 HTTP 服务器） | 通过 |
+| 回放硬限制，伪造 POST 不可选运营（仅显式 `--replay`） | `ReplayHardLimit`（`replay_only=True`）：写 `test_operational_import_rejected_at_store_level`（数据层）、`test_forged_post_with_operational_is_rejected_before_parsing`（含 `real`，连解析都不做）；读 `test_read_side_rejects_non_simulated_param`（查询 / 导入页 / 详情 400，页面无运营入口） | 通过 |
+| 普通服务可导入授权报表、按运营视角查询 | `NormalServiceOperational`（缺省 `replay_only=False`）：`test_operational_import_and_query_work_by_default`、`test_default_view_is_operational_and_switchable`、`test_post_defaults_to_operational_and_import_page_offers_both`、`test_same_content_in_both_classes_is_not_idempotent_across`、`test_record_detail_in_operational_view`。**只用合成样本在隔离临时库验证，未导入任何用户真实私有数据** | 通过 |
+| 卖方角色与覆盖范围分开（契约 review） | 角色 `retailer/supplier/manufacturer` 按证据标示；`scope` `single/channel` 单独声明，`channel` 必填 `scope_note`；`seller_id` 必填无 `*`。覆盖范围纳入冲突键，同卖方 `single` 与 `channel` 不互斥（`test_roles_are_taken_from_evidence_not_inferred`、`test_same_cell_different_scope_or_seller_is_not_a_conflict`） | 通过 |
+| 精确数值原样（追加验收） | `1234567` 列表与详情原样；数量存十进制字符串不经 float；计数单位必须整数、可计量单位无损小数、拒绝科学计数（`test_large_count_displayed_verbatim_in_list_and_detail`、`test_count_units_must_be_integers_measure_units_lossless_decimal`）；29 位整数/小数不被 `Decimal.normalize()` 的 28 位精度静默舍入（`test_29_digit_values_are_never_silently_rounded`） | 通过 |
+| GTIN+品牌核对、纯数字型号可查（追加验收） | 纯数字查询同时匹配 GTIN 与 `brand+model`，给了品牌必套过滤（`test_gtin_query_applies_brand_filter`、`test_numeric_mpn_still_found_by_brand_and_model`） | 通过 |
+| P1 同页联动 | `render_results_fragment(...)` 片段无 `<html>`/`<form>`，链接前缀可配（`test_results_fragment_is_embeddable_for_p1`） | 通过 |
+
+**过程中发现并修正的缺陷（均在测试或探针暴露后修复）**
+1. 随页面分发的样例 CSV 与表头**错列**（`unit` 读成 `120`）。改为由同一函数按列顺序生成样例，结构上不可能再错位。
+2. 「同一格」冲突键原先**不含 `scope`/`scope_note`**：同一卖方的 `single` 与 `channel` 两条记录被误判冲突，且提示里两边数值相同、无法理解。已把覆盖范围纳入冲突键与冲突 SQL。
+3. 型号等标识原先用「压缩内部空白」归一，`DX  2`（双空格）会被当作 `DX 2` 命中。改为只去首尾空白、内部原样比对（`_ident`），并补测试。
+4. 数量原先以 `float` 入库并用 `:g` 显示：`1234567` 显示为 `1.23457e+06`，`12.5 piece` 可入库，`0.30000000000000004` 经 float 会变。改为 `Decimal` 规范化字符串存储（`value TEXT`），计数单位强制整数，拒绝科学计数。其后发现 `Decimal.normalize()` 按默认 28 位精度会把 29 位整数 `…789` 静默舍成 `…790`；改为直接 `format(dec, "f")` 再只去小数部分冗余零，不做任何算术。
+5. GTIN 查询给了 `brand` 仍返回其他品牌记录；纯数字型号（无 GTIN）查不到。改为纯数字同时匹配 GTIN 与 `brand+model`，品牌过滤始终套用。
+6. 读侧原先对 `data_class=operational` 静默当成「空结果」而非拒绝；随后一度把「一律只允许 simulated」做成无条件，误伤了普通服务。
+   最终更正为：限制只在显式 `--replay`（`QuantityStore(replay_only=wb.replay_only)`）下生效，普通服务缺省可导入运营并按运营视角查询。
+7. QA-5：`parse_csv` 首错即停，11 行非法只报 1 条。改为 `collect_csv` 收集全部行级错误，`validate_batch` 只读校验并返回全部冲突，`import_rows` 先校验后写入；POST 把两类错误合并一次回显。顺带修正角色错误文案（原提示「须为 seller / supplier」与现行角色集矛盾）、textarea 高度随内容、错误横幅给出总数。
+8. QA-5：回放模式下 `GET import?data_class=operational` 的 400 页仍带一个 `data_class=simulated` 的可提交表单。改为不含表单的说明页，并明确链接到演示导入页。
+
+**初见审查**　多疑的读者会提：(1) 「`retailer + channel` 与 `supplier + single` 并列，运营会不会误以为可相加？」——每条独立成行、各自标角色与范围，页面明确「并列、不相加」；不做任何汇总数字。(2) 「为什么 `seller_id` 不允许 `*`？」——`*` 会隐式声称「全平台」，而任何报表都有具体出处与覆盖面；覆盖面用 `scope_note` 写明，不靠符号暗示。(3) 「回放硬限制会不会误伤真实运营导入？」——普通服务允许粘贴并保留获授权报表的原始行。显式回放服务只接受演示数据。(4) 「3.11 只在 3.11.15 一个补丁版实测」——确信度中高。
+
+**遗留与建议（未实现）**　未提交未推送。主线挂载 P1 同页联动与 `web.py` 路由接入由主线完成。建议：后续若接入运营导入，另开独立入口并要求逐条授权出处，不复用本粘贴页。
+
+## P1 → P3 · 公共 Amazon 授权 GET 契约（`pigsy_scout.product_sources`，P1 实现并维护；P3 只调用，不改本模块）
+
+模块：`from pigsy_scout import product_sources as ps`。
+
+```python
+ps.amazon_get(market: str, path: str, params: dict | None = None, *,
+              config=None,          # SourceConfig；缺省按「环境变量 → 工作台库旁 product-sources.local.json」读取
+              fetch=None,           # 注入 fetch(method, url, headers=, body=, timeout=) -> (status, headers, body_bytes)；测试用
+              replay_only=False,    # True：零外联，只查 fixtures/product-synthetic/*.json 录制样本
+              fixture_dir=None)     # 回放样本目录；缺省 fixtures/product-synthetic
+    -> dict              # 响应 JSON（已解析）；HTTP 非 2xx 一律抛 AmazonError，不返回
+```
+
+- **`market`**：ISO 3166-1 alpha-2 国家码（`UK` 视同 `GB`）。必须是 `ps.MARKETS` 已收录的市场，否则抛 `ValueError`。函数内部完成：市场 → 区域主机（NA / EU / FE，见 `ps.MARKETS`、`ps.AMAZON_REGIONS`）→ LWA `refresh_token` 换 `x-amz-access-token`（进程内缓存至到期前 60 秒）→ `GET https://{区域主机}{path}?{params}`。**不替调用方补任何业务参数**（`MarketplaceId`、`ItemCondition` 等由调用方在 `params` 里给）。
+- **`params`**：普通 dict，按原样编码为查询串；值先转 `str`。
+- **凭据**：只从服务端配置读取（`PIGSY_AMAZON_LWA_CLIENT_ID` / `PIGSY_AMAZON_LWA_CLIENT_SECRET` / `PIGSY_AMAZON_LWA_REFRESH_TOKEN`，可选 `PIGSY_AMAZON_REGION` 覆盖区域推断）。页面、日志、异常文本一律不含密钥或令牌。
+- **错误类**：`ps.AmazonError(Exception)`，属性 `status: int`（HTTP 状态；未发出请求时为 0）、`code: str`、`message: str`、`details: str`、`path: str`。`str(exc)` 可直接展示，不含密钥。
+
+| `code` | 触发条件 | `status` |
+|---|---|---|
+| `not_configured` | LWA `client_id` / `client_secret` / `refresh_token` 任一缺失（`message` 列出缺哪几项） | 0 |
+| （`ValueError`） | `market` 不在 `ps.MARKETS`：直接抛内置 `ValueError`，不发请求 | 0 |
+| `replay_miss` | `replay_only=True` 且样本目录里没有匹配的请求；零外联 | 0 |
+| `forbidden` | SP-API 403（缺令牌、过期、角色/权限不足）；`code/message/details` 取自 `errors[0]` | 403 |
+| `rate_limited` | 429 | 429 |
+| `not_found` | 404 | 404 |
+| `bad_request` | 400 | 400 |
+| `server_error` | 5xx | 原状态 |
+| `invalid_response` | 2xx 但不是 JSON 对象，或 `errors` 非空 | 原状态 |
+| `token_failed` | LWA 换令牌失败（400 `invalid_request` / `invalid_grant` 等）；`message` 含 `error` 与 `error_description`，不含令牌 | 原状态 |
+| `network` | 连接失败、超时 | 0 |
+
+- **限频**：SP-API 目录/报价类接口约 5 次/秒。`amazon_get` 自身在真实模式下对每个区域主机做最小 0.25 秒间隔的节流（`ps.amazon_get` 内 `time.sleep`，测试可经 `ps.THROTTLE_SECONDS` 置 0）；调用方连续调用不必再sleep。
+- **回放样本格式**（P3 可在 `fixtures/product-synthetic/` 新增自己的 `*.json`，不与 P1 文件混写）：顶层为列表，每项
+  `{"note": "合成", "request": {"method": "GET", "host": "sellingpartnerapi-na.amazon.com", "path": "/products/pricing/v0/items/B0SYNTH001/offers", "query": {"MarketplaceId": "ATVPDKIKX0DER", "ItemCondition": "New"}}, "status": 200, "body": {...}}`。
+  匹配规则：`method`、`host`、`path` 全等，且 `request.query` 中列出的每个参数都与实际请求相等（未列出的参数不参与匹配）。样本目录须有 `README.md` 并标明为合成；P3 的样本只给 P3 的路径用。
+
+- **P1 挂载 P3 的方式**（不改 P3 文件）：P1 在 `product_sources_ui` 的扩展函数里尝试 `from pigsy_scout import amazon_quantities`，注册 `GET /amazon-quantities`（经 `app.add_route`，签名 `(app, groups, query, form)`），调用 `amazon_quantities.handle(query, *, replay_only=bool)`，返回 `(status, title, html_fragment)`，由 P1 用 `app._extension_page(title, fragment)` 包壳后输出；P3 抛出的异常由 P1 的路由统一转成 500 页面并保留 `str(exc)`。`replay_only = bool(getattr(wb, "replay_only", False))`。P3 模块缺失时路由不注册、链接不显示，不影响 P1。
+- **P3 的链接**：`/amazon-quantities?market=<市场>&asin=<ASIN>`（精确 ASIN 结果的每一条）以及来源页面板里的 Amazon 区块（无 ASIN 时只带 `market`，如果用户填了）。只在 `amazon_quantities` 可导入时渲染。
+
+## QA · 独立验收记录（ZCode GLM-5.4 / 低；不改产品代码）
+
+### QA-1 · F1 · 新建论坛 Scout 切换来源后默认关键词不随来源更新 · 已修复（11:3x 复验通过，见「最终独立验收」）
+
+- **现象**　`/scouts/new?path_type=forum` 初始默认来源为 `electronics-synthetic-replay`，关键词预填 electronics 的六个词。在下拉里改选 `engineering-synthetic-replay` 后，关键词仍是 electronics 的那组，页面没有任何更新或提示。
+- **影响**　按页面默认值直接保存的 engineering Scout，关键词与站点不匹配，运行 0 命中（已实测：`run-639675a8d3`、`run-fc287589c9` 均为 0 条）。运营如果不手动改词，会以为该站没有零件信号。把关键词改为 engineering 自己的六个词后，同一来源命中 2 条（7001、7003）。
+- **复现**　隔离库 `--replay`：打开新增页 → 读取 `input[name=forum_keywords]` → 选择 `engineering-synthetic-replay` → 再读，值不变。`webviews.py` 只在渲染时按初始来源填一次 `forum_keywords`，来源下拉变化没有联动。
+- **建议**　来源切换时把关键词重置为新来源的默认词（运营已手改则提示）；或在保存时校验关键词与来源的默认词集合无关联时给出提示。
+- **证据**　`data/qa-sources/tmp-f1-replay/f1.json`（`scout_engineering` 的两次运行成员为空）、`f1-engineering-v2.json`（改词后 2 条）、`screenshots/qa-f1-run-engineering-v2.png`。
+- **确信度**　高。
+
+### QA 观察项（不要求修）
+
+- 刚发起运行、跳转到的运行页在排队状态下数据性质标签显示「真实在线接入」，而库中 `data_class=replay`；刷新后显示「录制回放样本」。疑为运行未落 `data_class` 前的默认标签。确信度中。
+- F1 真实取样时，`source_requests` 账本只记到 electronics 的 2 次 preview，engineering 的预览请求未出现在账本里（页面正常返回 15 帖）。请 worker 核对 engineering 来源的请求记录。确信度中。
+
+### QA-2 · P1 · Shopify 官方演示 profile 试查记录 · 仅记录
+
+- **性质**　「官方演示 profile 公开接口试查」，免费、无账户、未保存为项目配置、不代表生产联通。
+- **做法**　对 `https://shopify.dev/ucp/agent-profiles/examples/2026-08-25/valid-with-capabilities.json` 发 1 次 GET：HTTP 200，`application/json`，3609 字节。
+- **内容**　`ucp.version=2026-08-25`；服务 `dev.ucp.shopping`、`dev.ucp.common`，传输 `mcp`，附规范与 OpenRPC 模式链接；能力含 `dev.ucp.shopping.catalog.search` / `catalog.lookup` 与 `dev.shopify.catalog.global`；`payment_handlers` 为空。
+- **结果**　该 profile 只是能力声明，**不含任何可请求的服务端地址**（无 MCP server URL、无店铺域名），因此 LM358 / US 的目录查询**未执行**；没有猜测或拼接端点。若要做真实查询，需要 Shopify 文档另外公布的公开 MCP 端点地址。
+- **外部请求**　1 次（仅取 profile 本身）。未启用账户、未付费。
+- **证据**　`data/qa-sources/probe-shopify-example/record.json`、`profile.json`、`profile.headers`。
+
+## P3 · Amazon ASIN 授权销量与 FBA 库存 · 接线契约与证据
+
+**设置**　路径 `/Volumes/ExternalSD/projects/pigsy-scout`，基线 `35abb84`，ZCode GLM-5.4，思考强度低，Python 3.14.7（另在 uv 缓存的 3.11.15 复跑）。文件：`pigsy_scout/amazon_quantities.py`、`tests/test_amazon_quantities.py`。未改 `web.py`（工作区里 `web.py` 的修改不是 P3 所做），未提交未推送。用户本轮选择「公开目录 + 回放」，没有私有授权实测。
+
+**接线契约**（挂载方按上文「P1 挂载 P3 的方式」执行，P3 不改）
+
+```python
+from pigsy_scout import amazon_quantities as aq
+status, title, html_fragment = aq.handle(query, replay_only=bool(getattr(wb, "replay_only", False)))
+# query：urllib.parse.parse_qs(raw, keep_blank_values=True) 的形状（值都是列表）
+# 路由：GET /amazon-quantities?asin=<10 位>&market=<US|UK|DE…>&start=<ISO8601>&end=<ISO8601>&sku=<卖家 SKU，可选>
+# status：参数不合法 400；其余 200，阻断原因写在片段内。title 恒为 "Amazon ASIN 销量与 FBA 库存"
+# 可选第 3 个关键字 amazon_get=<与 ps.amazon_get 同签名的替身>，仅测试注入；挂载方不要传
+```
+
+| 行为 | 说明 |
+|---|---|
+| 无参数 | 200，说明 + 表单（区间预填为截至昨日的 7 个完整 UTC 日）+ 可点击的回放示例 |
+| 只有 ASIN（P1 的链接形态，不带 start/end） | 200，预填表单 + 提示「请确认统计区间」；**不发请求**。只给一半区间 → 400。**回放模式且该 (ASIN, 市场) 有样本时**：预填样本区间并给出「用回放区间查询」链接（自动带合成 SKU），点击即出数；实时模式仍只是提示 |
+| `replay_only=True` | 只读模块内置合成样本 `aq.REPLAY_SAMPLES`，**不导入 P1、零外网**；样本外的 (ASIN, 市场) 显示「回放样本中没有」 |
+| `replay_only=False` | 延迟导入 `pigsy_scout.product_sources.amazon_get(market, path, params)`；模块或函数缺失 → `not_configured`。P3 不含凭据读取与 HTTP 代码 |
+
+**请求形状**（两个调用都经 P1 的区域主机；`market` 传 ISO 站点码，`UK` 由 P1 视同 `GB`）
+
+| 用途 | path | params（固定，无其它键） |
+|---|---|---|
+| 销量 | `/sales/v1/orderMetrics` | `marketplaceIds=<单市场>`、`interval=<start>--<end>`（UTC，`…Z`，左闭右开）、`granularity=Total`、`asin=<单个>` |
+| 库存（仅 `sku` 非空时才发） | `/fba/inventory/v1/summaries` | `marketplaceIds`、`granularityType=Marketplace`、`granularityId=<单市场>`、`sellerSku=<单个>`、`details=true` |
+
+绝不发送不带 `asin` 的销量请求或不带 `sellerSku` 的库存请求；不用 `sellerSkus`、`nextToken`、`startDateTime`。销量请求不带 `sku`（模型注明 ASIN 与 SKU 互斥）。
+
+**状态与口径**（销量、库存各自请求、各自记状态；一项被拒绝不影响另一项，如账号只授权了 FBA）
+
+- 销量 `state`：`ok` / `zero`（`unitCount` 为 0，真实零）/ `missing`（有记录但缺 `unitCount` → 未知）/ `no_result`（`payload` 为空 → 无记录，不等于 0）/ `interval_mismatch`（仅回放：请求区间不是样本区间）/ `error`。
+- 销量严格核对：返回的 `interval` 两端换算成 UTC 后必须**分别等于**请求区间的起止时刻（时区表示可以不同，如市场本地时区；同一物理时刻即接受）。差一天、或同长但平移一周，都会把别的周期的销量误归到所查周期，因此一律 `missing` → 未知，不给数值。`unitCount` 负数 → `error`；`Total` 却返回多条也不合并。
+- 库存 `state`：`ok` / `zero` / `missing` / `no_result`（账号在该市场无此 SKU）/ `mismatch` / `sku_missing`（未给 SKU，未请求）/ `error`。
+- 库存严格核对：返回的 `asin`、`sellerSku`、`payload.granularity.granularityId` 必须与请求一致；`fulfillableQuantity` 必须是非负整数；`lastUpdatedTime` 必须是合法的 ISO8601 绝对时刻，否则快照时刻不明 → `missing`，不给数值。
+- 阻断（销量或库存各自可单独出现）：`not_configured`、`forbidden`、`rate_limited`、`error`，按 P1 `AmazonError.code` 归类并展示 `str(exc)`；无 `code` 的异常只显示类名。销量请求得到 `not_configured` 时不再发库存请求（无凭据必然同样失败），两项都标未配置。回放的样本外 (ASIN, 市场) 为顶层 `no_sample`。
+- 回放区间：样本销量只对应 `aq.REPLAY_INTERVAL`（`2026-11-01T00:00:00Z--2026-11-08T00:00:00Z`）；请求别的周期不给销量数字，库存快照不受区间影响。
+- 与 P1 回放打通：`B0SYNTH001`（US）是 `fixtures/product-synthetic/p1-amazon.json` 里的精确 ASIN，P3 为它内置合成样本（销量 64、SKU `SYNTH-SKU-001` 的 FBA 可售 21）。在 `--replay` 下从商品查询页点该 ASIN 进入本页，页内直接给出「用回放区间查询」链接（带合成 SKU `SYNTH-SKU-001`），点击即得销量 64 / FBA 可售 21。
+- 页内示例：说明页列出 `aq.REPLAY_EXAMPLES` 的可点击链接（`aq.example_link(asin, market, sku)`，固定回放区间与合成 SKU），用户不必猜参数。
+- 口径明示：销量是**单个授权账号自身**在该 ASIN 上、**所有履约网络**的件数（请求未带 `fulfillmentNetwork`），不是平台总量；库存只指该账号 **FBA 可售**。
+
+**已核实的一手资料（2026-12-02）**　raw.githubusercontent.com 与 jsDelivr 在本机连接被重置，经 GitHub Contents API 取到同仓 `main` 的文件，存于本机 `data/web-ui/p3-probes/`：`sales.json` sha256 `dd590a0c…593a5f`，`fbaInventory.json` sha256 `7c14bcdb…dcc5ab`。
+
+- `getOrderMetrics`（`/sales/v1/orderMetrics`）：`marketplaceIds`、`interval`、`granularity` 必填；`asin`、`sku` 为可选过滤且**同时指定会报错**；`granularity=Total` 要求区间不超过 2 年；`interval` 须为 ISO8601 绝对时刻（Z 或偏移），左闭右开。响应 `payload[]`：`interval`、`unitCount`（integer）、`orderCount` 等。
+- `getInventorySummaries`（`/fba/inventory/v1/summaries`）：`granularityType`、`granularityId`、`marketplaceIds` 必填；`sellerSku`（单个）或 `sellerSkus`（≤50）；`details=true` 才带 `inventoryDetails`。响应 `payload.granularity{granularityType,granularityId}` 与 `payload.inventorySummaries[]`：`asin`、`sellerSku`、`condition`、`lastUpdatedTime`、`inventoryDetails.fulfillableQuantity`（integer）等。**单条 summary 不含 marketplaceId**，市场只能核对 `granularity.granularityId`。
+- 模型没有给出 `market` 码 → 区域主机的映射，该映射与主机选择属于 P1（`ps.MARKETS`、`ps.AMAZON_REGIONS`），P3 未重复实现。
+
+**证据（2026-12-02，本机，无 SP-API 凭据；以下均为 10:35 CST 的修订）**
+
+| 检查 | 命令 | 结果 |
+|---|---|---|
+| 单元测试 | `python3 -m unittest tests.test_amazon_quantities`（3.14.7） | Ran 48，**OK** |
+| 单元测试 | uv 缓存 `python3.11 -m unittest tests.test_amazon_quantities`（3.11.15） | Ran 48，**OK** |
+| 回归 | 两版 `python -m unittest tests.test_product_quantities` | OK（P2 未受影响） |
+| 回放零外联（真实传输层） | 不注入替身，把 `urllib.request.urlopen`、`socket.create_connection`、`socket.socket.connect` 都替换为抛错；3.14 与 3.11 | 样本区间：128 / 35；换周期（10-01 至 10-08）：销量「未取得 · 回放样本只覆盖区间 …」，库存 35。两种情况**外联尝试 0 次** |
+| 实时无配置（真实 P1 函数） | 同上，`replay_only=False`，带 `sku`；3.14 与 3.11。复核中途 `product_sources.py` 曾被 P1 改写（10:35 暂无 `amazon_get`，当时显示「amazon_get 不可用」）；10:36 恢复后重跑 | 经真实 `ps.amazon_get`：销量、库存两行各自显示「未配置 Amazon 授权 · Amazon SP-API 未配置：缺 client_id、client_secret、refresh_token」，无数值，**外联尝试 0 次** |
+
+补充：不注入替身、`urlopen` 与 socket 连接打成抛错，3.14 与 3.11 下说明页含示例链接；按 P1 链接形态 `?market=US&asin=B0SYNTH001` 进入后取到「用回放区间查询」链接并打开 `example_link("B0SYNTH001","US","SYNTH-SKU-001")` → 销量 64、FBA 可售 21，**外联尝试 0 次**。
+
+用例覆盖（48 项）：参数边界；回放零外网（socket 禁用、不导入 P1、`urlopen` 抛错）；请求形状；销量区间核对（本地时区等价表示接受；同长平移一周、错一天、差 1 秒、倒序、缺失、无时区、非 ISO 一律未知）与负数拒绝；P1 精确 ASIN `B0SYNTH001` 回放打通与页内示例链接；库存非负与快照时刻；销量 403 时库存照常、库存 403 时销量照常、库存 429；无配置各项；P1 异常归类；HTML 转义。
+
+**初见审查**　(1)「回放会不会落到网络分支？」——回放分支在读样本后直接 `return`；用例把 `urlopen` 打成抛错仍得到样本，去掉该 `return` 即失败。(2)「换一个周期是不是还能看到样本的 128？」——不能，请求区间与 `REPLAY_INTERVAL` 不同即 `interval_mismatch`。(3)「测试数字可信吗？」——上一修订曾报告 37 项通过，其中 6 项 `Blocking` 用例因辅助方法命名 `run` 覆盖了 `TestCase.run` 而**从未执行**；已改名并用「去掉修复会变红」复核（删除 `_request` 的补全键 → 4 errors）。(4)「返回区间和请求区间时区不同怎么办？」——将起止时刻分别换算成 UTC，并逐一核对。(5)「区域主机是否被验证？」——没有，P3 只断言传给 P1 的 `market`。(6)「同是 7 天的另一周会不会被当成所查周？」——不会：两端换算成 UTC 后分别相等才给数值，平移一周的用例为未知。
+
+**遗留与建议（未实现）**
+
+- **授权生产受阻**：本机无 `PIGSY_AMAZON_LWA_*` 凭据，未对真实 SP-API 发出任何带令牌的请求；实时取数只有替身与合成样本证据。
+- **P1 联调**：异常仍按 `AmazonError.code` 归类（契约文档写有 `message: str` 属性，此前代码未提供，P3 用 `str(exc)`，请 P1 确认统一）。403 / 429 的真实分支只有替身证据，需带权限的账号实测。
+- 起止时刻严格相等：若真实接口把 `Total` 区间取整到市场本地日界（起止差数小时），会被判为未知而不是数字。无凭据，未实测；联调时核对返回的 `interval`。
+- `fulfillmentNetwork=AFN` 是否加到销量请求以只看 FBA 销量，需产品决定；当前为账号全网络口径。
+- 区域映射里 BR 属 NA 一事未在本轮一手资料中核实（确信度中），只影响 P1 选主机。
+- 建议联调时在 `--replay` 下从商品查询页点 ASIN 链接进入本页；本轮未做浏览器层验证。
+
+**文件指纹（sha256，2026-12-02 10:39 CST）**　`pigsy_scout/amazon_quantities.py` `49b3abf5273b5d84c5b680b087d848fc78e76751ad052080453de252085014fc`；`tests/test_amazon_quantities.py` `ccbe011ed2513a07c9719c6ec4b917d4c4f3fe074e3a867f0b37b20d0c7fcea2`。
+
+### QA-3 · P1 · 真实公开目录查询第 1 次 · 服务拒绝（请求形态问题）· 仅记录（由 QA 收据恢复）
+
+- **性质**　「官方演示 profile 公开接口试查」：免费、无账户、未保存为项目配置、不代表生产联通。
+- **请求**　`POST https://catalog.shopify.com/api/ucp/mcp`，JSON-RPC 2.0 `tools/call`，`params.name=search_catalog`，`arguments.catalog.query=LM358`、`context.address_country=US`、`pagination.limit=3`；`arguments.meta.ucp-agent.profile` 传入的是官方示例 JSON **对象**。
+- **响应**　HTTP **422**，`application/json`，181 字节，0.77 s，request-id `5ef1b25b-73f3-4f5c-a3d7-27e904eee4d8-1796178613`。JSON-RPC `error.code=-32001`、`message="UCP discovery failed"`、`data.code="invalid_profile_url"`、`"Unable to fetch agent profile: Invalid uri format"`。
+- **判断**　服务端把 `profile` 当作可抓取的 URL；嵌入对象被判为无效 URI。属 QA 请求构造问题，不是服务故障。
+- **证据**　`data/qa-sources/probe-shopify-example/`：`request.json`、`response.body`、`live-query.json`。
+
+### QA-4 · P1 · 真实公开目录查询第 2 次（纠正后）· 成功 · 仅记录（由 QA 收据恢复）
+
+- **性质**　「官方演示 profile 公开接口试查」：只读、免费、无账户、未保存为项目配置、不代表生产联通。主审授权覆盖本次纠正后的请求。
+- **请求**　`POST https://catalog.shopify.com/api/ucp/mcp`，`tools/call` → `search_catalog`，`arguments.meta.ucp-agent.profile` = 示例文件 URL 字符串，`catalog.query=LM358`，`context.address_country=US`，`pagination.limit=3`。
+- **响应**　HTTP 200，`application/json`，54887 字节，0.74 s，request-id `44cd2dc1-bbfb-457a-a3b0-ea0ac0d38e0a-1796178741`。无 JSON-RPC 错误，`messages` 为空。
+- **内容**　返回 **10 个商品**（请求 limit=3，未被遵守），`pagination.total_count=849`、`has_next_page=true`。
+  - 标题恰为 `LM358` 的只有 1 个变体（Nexus Electronics LLC，`https://nexelec.com/products/nsc-lm358`）；其余为 `LM358N`、`LM358ADR`、`LM358P LM358N LM358 …`、`LM358 (Op-Amp)`、模块与多件装等相似候选。
+  - 每个变体带卖方（`seller.name` / `url` / `domain`）与商品公开页面（`url`，含跟踪参数）、`price{amount,currency}`、`availability{available:true}`；返回的 10 个变体全部 `available=true`，**没有数量**。
+  - **没有结构化的品牌 / 制造商 / MPN / GTIN / 型号字段**：型号证据只在标题文本里。
+  - 请求带 `address_country=US`，但返回含埃及卖家（EGP）与日本卖家，市场参数不等于美国站商品。
+- **对 P1 的含义（供 Codex 复核）**　① 不能把「limit」当作结果上限；② 「精确命中」没有结构化型号可依，只能按标题或 `seller_product_id` 判定，近似型号必须归为相似候选；③ 市场是上下文而非硬过滤，结果要逐条标卖方所在地/币种；④ `available` 是可售标记，不得折算成件数。
+- **证据**　`data/qa-sources/probe-shopify-example/`：`request-2.json`、`response-2.body`、`response-2.structured.json`、`live-query-2.json`。两次合计外部请求 2 次。
+
+### QA-5 · P2 · 非法行导入只报第一条错误 · 已修复（复验通过，见「最终独立验收」）
+
+- **契约**　本文件 P2 POST 一节：「任一行非法 → 400 原页回显**全部**行级错误与原文，一行都不写入」。
+- **实测**　提交含 11 行非法数据的样本（`data/qa-sources/csv-v2/04-invalid-rows.csv`：单位非法、数值与未知同给、都不给、销量缺周期、库存带周期、渠道缺范围说明、卖方为空、科学计数、计数单位小数、旧角色、库存时区不全），页面只显示 **1 条**：「第 2 行：unit 须为 piece / set / pack / kg / liter，实际为 'dozen'」，没有其余 10 行的错误，也没有回显原文行。
+- **对照**　「一行都不写入」成立（导入前后精确命中均 7 条）。回放服务与普通服务结果相同。
+- **建议**　收集并一次列出全部行的错误（上限可设），并把出错行原文并列显示。
+- **证据**　`data/qa-sources/tmp-p2p3-replay/smoke.json` 与 `tmp-p2p3-normal/smoke.json` 的 `import_invalid.text`；截图 `screenshots/qa-p2-query-replay.png`。
+- **文件指纹（当时）**　`product_quantities.py` `7cd296054b8ba160`。
+- **确信度**　高。
+
+### QA · P2 / P3 独立 smoke 结果（2026-12-02，隔离库，浏览器真实表单；由 QA 收据恢复）
+
+**P2 通过**（回放服务 + 普通服务各一遍）：并列展示；销量带周期、库存带时点；真实零与未知分开；「并列展示，不求和」且无合计或平台总量；角色与覆盖范围并列；变体行标注；GTIN 精确命中；`1234567` 与 `0.30000000000000004` 原样显示；原样重导幂等（7→7）；同格不同值 400；近似型号不命中；普通服务两视角隔离；`--replay` 服务对 `operational` 的查询与导入页均拒绝。
+
+**P3 通过**（回放服务）：`B0DEMO0001` + `DEMO-SKU-1` → unitCount 128 与 fulfillableQuantity 35；不带 SKU → 「未提供卖家 SKU，未请求库存」；`B0DEMO9999` → 无该组合样本，不展示数量；非法 ASIN 有提示。普通服务无凭据 → 「未配置 Amazon 授权 · 缺 client_id、client_secret、refresh_token」，页面不出现凭据值。
+
+**观察项**　`--replay` 拒绝 operational 导入页时拒绝页仍带可提交表单（隐藏 simulated）；非法 ASIN 返回 200 表单加提示。
+
+## P1 · 商品目录查询 · 交付记录（GLM-5.4，思考强度低；2026-12-02）
+
+**设置**　路径 `/Volumes/ExternalSD/projects/pigsy-scout`，基线 `35abb84`，未提交未推送。验证解释器：`/opt/homebrew/bin/python3.14`（3.14.7）、`~/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin/python3.11`（3.11.15）。
+
+**实际入口**
+
+| 入口 | 说明 |
+|---|---|
+| 来源页 `GET /sources` | 面板「按型号查询商品目录」+ 配置状态 + 候选平台卡片的「商品查询」行（标明已接入只读查询、作为 Scout 连接器仍未适配） |
+| `GET /product-sources?platform=…&market=…&brand=…&model=…&gtin=…&asin=…` | 查询页；参数不合法 400；同页并列 P2 数量证据（复用 `QuantityRouter.render_results_fragment`）并给 `/product-quantities`、`/product-quantities/import` 直达链接 |
+| `GET/POST /product-quantities[/import, /records/<id>]` | 转交 P2 `QuantityRouter.dispatch`；`QuantityStore(wb.db_path, replay_only=wb.replay_only)`。POST 经主线 `_write_origin_ok` 之后才到此处（跨站 403 已测） |
+| `GET /amazon-quantities` | 转交 P3 `amazon_quantities.handle(query, replay_only=…, amazon_get=…)`；普通模式注入绑定同一份 `SourceConfig` 的 `ps.amazon_get`，回放传 `None` 由 P3 用自带样本 |
+| 挂载方式 | `webviews` 顶部可选导入 `product_sources_ui`，导入时经 `web.register_web_extension(_mount)` 注册；**未改 `web.py`** |
+
+**凭据**　环境变量优先，其次工作台库旁 `product-sources.local.json`（`SourceConfig.load(db_path=…, project_dir=…)`）。页面只显示「已配置 / 未配置（缺哪几项）」。回放模式不调用 `SourceConfig.load`，显示「回放无需授权」（测试里把 `load` 换成会抛错的桩验证）。
+
+### 按官方模型修正的内容（review 必修项）
+
+一手资料：`amzn/selling-partner-api-models` `main/models/catalog-items-api-model/catalogItems_2022-04-01.json`（sha256 `1a029b01…00c2`）与 `…/product-pricing-api-model/productPricingV0.json`（sha256 `86d65f69…ded6`）。GitHub 直连与 jsDelivr 在本机被重置，经 `ghproxy.net` 镜像取到同一文件（HTTP 200）；Shopify 用本机保存的官方文档快照与真实响应。
+
+| 项 | 修正 |
+|---|---|
+| Shopify 请求体 | JSON-RPC 2.0 `tools/call`：`params.name="search_catalog"`，`params.arguments` 才含 `meta.ucp-agent.profile` 与 `catalog{query, context.address_country, filters.condition, pagination.limit}` |
+| Shopify 响应 | `result.structuredContent.products[]`；**缺 `products` 键报「缺字段」而不是无结果**；逐变体展开 `seller.name/domain`（去掉真实响应里的尾随空格）、`availability.available`、`url`、`source`；不折算件数、不给价格；`pagination.total_count/has_next_page` 随本次响应由 `shopify_catalog(payload)` 返回（不用函数属性等共享状态，并发查询不串号），提示结果未取全 |
+| Amazon 目录 | `summaries[]` 与 `identifiers[]` 都按 `marketplaceId` 分组，只用所查市场那一组；`identifiers[].identifiers[]` 为 `{identifierType, identifier}`；响应键 `numberOfResults` / `items`，缺 `items` 报缺字段 |
+| Amazon 报价 | `payload.Offers[]`；`ListingPrice.Amount` 是主货币单位，原样展示；`OfferDetail` 必含的 5 个字段与 `SellerId` 缺失时逐项标「缺字段」；`Summary.TotalOfferCount` 大于返回条数时提示只显示返回的条数（接口最多 20 条） |
+| 精确 / 候选 | 精确命中要求：查询给出的每个标识都与该市场目录一致，且声明品牌时目录有品牌字段并一致。任一标识矛盾（如 ASIN 相同但 `modelNumber` 不同）、品牌不一致、声明品牌却无品牌字段、仅标题含型号 → 只算相似候选，不给价格。Shopify 无结构化品牌 / 型号 / GTIN 字段，结果一律候选 |
+| 状态标签 | 错误分支的 `state_label` 读到旧状态 → 改为先算 `state` 再取标签；上游 `errors[0].code`（如 `Unauthorized`、`QuotaExceeded`）保留在 `AmazonError.upstream_code`、`detail` 与文本里 |
+| 重定向 | `urllib_fetch` 用不跟随重定向的 opener；3xx → `AmazonError(code="redirect_refused")`，只在文本里给出目标主机。测试：本机 302 → 另一本机服务携带令牌，断言目标服务未被请求 |
+| 令牌与密钥 | 上游返回的 message / details / LWA 错误描述在抛出前清除 LWA 参数与**本次使用的 access token 本身** |
+| 回放隔离 | `amazon_get(replay_only=True)` 不读环境变量 / 配置文件、不调用 `_lwa_token`、不读写 `_token_cache`，请求头用占位 `REPLAY_TOKEN`。测试：先让 live 令牌进缓存，再把环境变量填满真实形态的值后回放，断言缓存仍为空、请求头只有占位令牌、未发生 LWA 请求 |
+| 区域 | `MARKETS` 逐项取自官方 Store Identifiers 快照（含「North America and Brazil」分区，BR → na）；可用 `PIGSY_AMAZON_REGION` 覆盖 |
+
+### 验证证据
+
+- `python -m unittest tests.test_product_sources`：**25 通过 / 0 失败 / 0 跳过**（3.14.7 与 3.11.15 各一次）。覆盖：精确命中多卖家与原值价格、近似型号 / 品牌不一致 / 无品牌字段 / 标识矛盾只归候选、GTIN 原生形状、报价 403 / 缺字段 / 429 / 缺 `items` / 空结果、Shopify 请求体形状 / 422 / 缺 `products`、回放缺样本不外联、未配置零请求、LWA 缓存与失败脱敏、区域主机、不跟随重定向、回放与 live 的令牌 / 缓存隔离、配置文件与环境变量、真实入口路由（面板、400、P2 同源 403 与回放拒绝 operational、记录详情、P3 页面）、回放页不读凭据、P3 同配置注入。
+- **真实数据源**（只读联测，不联网）：`data/qa-sources/probe-shopify-example/response-2.body`（官方示例 profile 对 `LM358` / `US` 的真实成功响应，sha256 `d7711279…0239`）走 `shopify_products` + `classify_shopify_product` + `render_result`：10 个商品全部为候选（含标题恰为 `LM358` 的两条），每个变体给出商家、可售性与链接，页面不含价格金额；`pagination.total_count=849` 触发「结果未取全」提示。该文件在 `data/` 下，缺失时此用例 skip。
+- **录制样本**：`fixtures/product-synthetic/`，全部合成（`simulated`），字段按官方模型的原生形状手写。
+- **模拟结果**：无。
+- **受阻 / 未做**：带真实 LWA 凭据的 Amazon 实时调用**没有验证过**（本机无账号）；`payload.status` 的取值集合未在模型里找到枚举，页面原样显示，仅当不等于 `Success` 时附加提示。
+- 全量测试：见下方「最终冻结」。
+
+### QA-6 · F1 · 修复 QA-1 后从页面新建论坛 Scout 直接崩溃 · 已修复（复验通过，见「最终独立验收」）
+
+- **现象**　`/scouts/new?path_type=forum` 填名称后点「创建草稿」，`POST /scouts` 抛异常，浏览器得到空响应页（`chrome-error://chromewebdata/`），Scout 未创建。
+- **trace**　`pigsy_scout/web.py:1024 _apply_forum_default_keywords`：`rendered = (form.get("forum_keywords_rendered_default") or "").strip()` → `AttributeError: 'list' object has no attribute 'strip'`。`form` 是 `parse_qs` 的结果，值是列表。
+- **影响**　QA-1 的修复（切换来源后关键词随来源更新）在页面上已生效，但保存即 500，论坛 Scout 无法从正常入口新建。回放服务下连续 3 次复现。
+- **建议**　取值时用与其它字段相同的取首值方式（如 `_first(form, "forum_keywords_rendered_default")`）。
+- **证据**　`data/qa-sources/tmp-p1-replay/server.log` 与 `tmp-p1-replay/smoke.json`（`error`、`f1_keywords`：切换后关键词已变为 engineering 的六个词）。
+- **文件指纹**　`web.py` `a1c155b6a6af2779`。
+- **确信度**　高。
+
+### QA · P1 独立 smoke 结果（2026-12-02，回放服务，隔离库，连接审计零外联）
+
+**通过**
+- 数据源页有「打开商品目录查询」入口；页面明示「回放模式：只读合成样本，零外联」。
+- 精确查询（`Acme Synth` + `SYN-X1`，US，双平台）：Amazon 目录 `modelNumber` 与品牌一致 → 精确命中 1 条，附 3 个 `SellerId` 的报价（价格、配送、字段完整性），并注明「该接口不返回卖家名称，也不标明是否 Amazon 自营」；相似候选单列并逐条给理由（型号不一致、品牌不一致、无品牌字段），**不提供价格**。Shopify 明示「只做文本搜索，响应无结构化品牌/型号/GTIN 字段：以下一律为相似候选」，逐变体列商家、可售标记与商品页链接，可售性不折算成件数。
+- ASIN `B0SYNTH001` 精确命中且页面有带 ASIN 的 P3 链接（`/amazon-quantities?market=US&asin=B0SYNTH001`）；GTIN `0123456789012` 精确命中；`B0SYNTH009` 的报价缺字段被逐项标出。
+- 四种失败可区分：Shopify 422 `invalid_profile_url` → 「无权限 / 被阻断」；Amazon 429 → 「限频」；响应缺 `items[]` → 「出错，不能当作无结果」；`SYN-NOPE` → 「确无结果」。报价接口 403 时目录命中仍可见，报价区标「无权限 / 被阻断」。非法 ASIN → 400「ASIN 需为 10 位大写字母或数字」。
+- 回放样本未覆盖的请求标「出错 · replay_miss · 回放模式零外联，未发往真实接口」，不偷偷外联。
+- 普通服务（无凭据）：Amazon、Shopify 均标「未配置」；审计钩子记录 `socket.connect` 0 次；日志与页面无任何凭据值；本机环境变量无 Amazon / Shopify 相关项。
+
+**与 QA-4 真实响应的对照**　回放样本把 Shopify 结果一律标为相似候选、不提供价格，与我在真实公开目录看到的一致（真实响应无结构化品牌/型号，只有标题）。真实响应里 `pagination.limit=3` 返回 10 条；回放样本是否覆盖这种「limit 不被遵守」的情况未核对（确信度中）。
+
+**观察项**
+- 回放样本缺 `B0SYNTH005`（按 ASIN 查）与 `Other Brand` 品牌冲突两条请求，只能看到 replay_miss；品牌冲突的判定在 `SYN-X1` 结果里已可见（`Other Co` → 品牌不一致）。
+- 本轮文件指纹：d392bc32730f1bf8 pigsy_scout/web.py;e4aff05f7a35f65d pigsy_scout/product_sources.py;07ebb1295f8479e5 pigsy_scout/product_sources_ui.py;49b3abf5273b5d84 pigsy_scout/amazon_quantities.py;a31974a89a71ecc9 pigsy_scout/product_quantities.py;d679df3f8637965b pigsy_scout/webviews.py;
+
+### QA · F1 QA-1 重跑
+
+- 切换来源后关键词已随来源更新（electronics → engineering 后变为 `supplier, prototype, custom, manufacturer, tolerance, certified`）。
+- 但随后保存崩溃，见 QA-6；「无手改保存运行即有命中」本轮**未验到**，等 QA-6 修复后重跑。
+
+### QA 回放冒烟未命中项的真实结论
+
+复现方式：在进程内用相同的查询参数走 `ps.query(..., replay_only=True)`。`data/qa-sources/tmp-p1-replay/smoke.stdout` 里的 6 个 FAIL 都**不是**「不该精确却算精确」：
+
+| QA 步骤 | QA 输入 | 实际状态 | 结论 |
+|---|---|---|---|
+| P1-2 近似型号只得候选 | `model=SYN-X10` | 以 SYN-X10 为查询时 `B0SYNTH002` 的 `modelNumber` 正是 SYN-X10 → 精确命中正确 | 断言问题。近似型号的回归是「查 SYN-X1 → SYN-X10 只归候选」，单测与 R1 覆盖 |
+| P1-3 品牌不匹配 | `brand=Other Brand&model=SYN-X1` | 样本里没有这个关键词 → `replay_miss` 出错；页面里的「精确命中」来自数量证据空状态文字「没有精确命中的数量证据」 | 误判来自空状态文字。已补两条样本（查询词换成别的品牌 → 返回品牌不一致 / 标题未出现所查品牌的候选，全部不算命中），并把空状态改为「没有与该型号精确匹配的数量证据」 |
+| ASIN 精确命中并可进 P3 | `asin=B0SYNTH001` | 精确命中正确；依据文案是「ASIN 一致 → 精确命中」，与断言的「ASIN 精确命中」不一致 | 文案问题，已统一为「ASIN 精确命中＋目录品牌一致」 |
+| ASIN 与型号矛盾 | 只给了 `asin=B0SYNTH009`，没给型号 | 没有型号就没有矛盾，精确命中正确 | 脚本漏传 `model`；带 `model=SYN-X1` 时只归候选（单测覆盖） |
+| GTIN 精确命中 | `gtin=0123456789012` | 精确命中正确，依据文案不一致 | 同上，已改为「GTIN 精确命中＋目录品牌一致」 |
+| 报价 403 | 用 `asin=B0SYNTH005` 查，样本只录了 GTIN 搜索 | `replay_miss` 出错 | 输入与样本键不一致。已补 ASIN 搜索样本，现在目录命中、报价标「无权限 / 被阻断」（单测覆盖） |
+
+同一份输出末尾的 `page.waitForURL timed out … chrome-error://chromewebdata/` 与 `server.log` 里的 `AttributeError: 'list' object has no attribute 'strip'`（`web.py _apply_forum_default_keywords`）属于 F1 的 Scout 创建路径，不在 P1 范围，未改动。
+
+## F1 · Electronics 与 Engineering 论坛来源 · 交付记录
+
+**设置**　路径 `/Volumes/ExternalSD/projects/pigsy-scout`，基线 `35abb84`，ZCode GLM-5.4，思考强度低；Python 3.14.7，另在 3.11.15 复跑。未提交未推送。改动：`pigsy_scout/forum_workbench.py`（新增来源声明）、`pigsy_scout/web.py`（回放映射与默认关键词修正，局部）、`pigsy_scout/webviews.py`（下拉选项与关键词输入各一处增量）、`pigsy_scout/webstatic/app.js`（切换来源时更新默认词，增量）、`tests/test_forum_workbench.py`、新样本目录 `fixtures/forum-synthetic-electronics/`、`fixtures/forum-synthetic-engineering/`。`forum.py` 未改。没有挂载改动：页面按来源 ID 含 `stackexchange` 识别论坛来源，新来源由启动时的 `ensure_sources(wb)` 幂等补齐，自动出现在数据源页。
+
+**新增来源（`forum_sources()`，启动时幂等登记）**
+
+| source_id | 站点参数 | 类型 | 默认关键词 | 翻页 |
+|---|---|---|---|---|
+| `electronics-stackexchange-api` | `electronics` | live（公开 GET） | obsolete, discontinued, substitute, shortage, counterfeit, refurbished | 1 页 × 50 |
+| `engineering-stackexchange-api` | `engineering` | live（公开 GET） | supplier, prototype, custom, manufacturer, tolerance, certified | 1 页 × 50 |
+| `electronics-synthetic-replay` | `electronics` | 合成回放（4 条虚构帖，3 条命中） | 同上 | 3 页 × 2 |
+| `engineering-synthetic-replay` | `engineering` | 合成回放（3 条虚构帖，2 条命中） | 同上 | 3 页 × 2 |
+
+两份合成样本的帖子 ID 刻意与桌游样本相同（7001–7004），用来验证「不同站点同号帖分别保留」。回放来源与同名真实来源共用站点参数，但缓存、帖子身份、额度按「站点 + 输入」分库，互不可见。
+
+**隔离与去重（代码级）**　原帖身份主键 `(site, post_id)`，证据 `ocid = "<site>:<post_id>"`；共享库路径 `forum-shared/<site>-<输入>.sqlite`；两站的 live 请求共用按 IP 计的额度库 `api-live.sqlite`（官方口径）。
+
+**回放模式映射（`web.py`，QA-1 与复核要求）**
+- `_first_recorded_source_of_connector(connector, site=None)`：给了站点只返回**同站**录制来源；没有同站样本时仅 `boardgames` 显式映射到历史的 `forum-synthetic-replay`（常量 `LEGACY_FORUM_REPLAY`，不靠排序）；其余站点返回 `None`，页面提示「没有同站录制样本，未改选为其他论坛」，照原样保存，运行在联网前阻断。不给站点（采购、博主等）保持「同连接器第一个录制来源」。
+- 新建页默认来源（`_first_recorded_source("forum")`）在 `--replay` 下仍为 `forum-synthetic-replay`。此前同一秒登记、按名称排序时 Electronics 样本排在前面，会把默认悄悄换掉；已修。
+- **切换来源的默认关键词**：页面把预填值等于某个可选来源默认词时记为「默认值」（隐藏域 `forum_keywords_rendered_default`，输入框带 `data-default-keywords`，下拉选项带 `data-forum-keywords`）。保存时 `_apply_forum_default_keywords`：提交的关键词与隐藏域逐字相同即视为未手改，换成**最终所选来源**的默认词；手改过的不动；表单值按 `parse_qs` 列表用 `_first` 读取。页面脚本在切换来源时同样只替换未手改的关键词，没有脚本也能得到正确结果。
+
+**真实小窗取样（授权的公开 GET，各 1 个请求）**
+
+| 站点 | 窗口 | 取到 | 命中 | 上游请求 | 额度 | 性质 |
+|---|---|---|---|---|---|---|
+| electronics | 2026-11-02..2026-12-02T02:32:11Z（30 天） | 50 | **0** | 1 | 291/300 | 真实 |
+| engineering | 2026-11-02..2026-12-02T02:32:13Z（30 天） | 15 | **0** | 1 | 290/300 | 真实 |
+
+两站的真实运行均 **0 命中**；样本里出现的 3 条 / 2 条命中全部来自**合成回放**，与真实分开记载。没有用真实运行模拟任何反馈。限流账本 `source_requests` 中两站预览各记 1 次（`data/forum-pilot/f1/live.sqlite`）。收据：`data/forum-pilot/f1/live-receipts.jsonl`。
+
+**真实 Web POST 验证（`--replay` 隔离库，不执行页面脚本 = 禁 JS）**　`python3 data/forum-pilot/f1_web_post.py`，exit 0，记录 `data/forum-pilot/f1/web-post-steps.jsonl`：
+
+| 用例 | 提交 | 结果 |
+|---|---|---|
+| 新建页 | GET `/scouts/new?path_type=forum` | 默认来源 `forum-synthetic-replay`，预填与隐藏域均为「custom, manufacturer」 |
+| A · QA-1 | 预填 Electronics 默认词，改选 `engineering-synthetic-replay`，关键词未动 | 保存为 Engineering 的 6 个默认词；运行成功，`engineering:7001`、`engineering:7003` 两条（原先 0 条） |
+| B · 手改 | `engineering-synthetic-replay` + 关键词「slew rate」 | 原样保留，运行成功，0 命中 |
+| C | 真实 `electronics-stackexchange-api` | 改选同站样本，关键词换成该站默认词；运行成功，`electronics:7001/7003/7004` |
+| C2 | 真实 `engineering-stackexchange-api` | 改选同站样本；`engineering:7001/7003` |
+| C3 | 真实 `boardgames-stackexchange-api` | 映射到 `forum-synthetic-replay`（site=synthetic），4 名成员 |
+| D | 自定义站点 `arduino`（无同站样本） | 未改选，保存成功，运行在联网前阻断 |
+| 全程 | — | `forum-shared/` 下没有任何 `*-live*` 库，零外联 |
+
+**测试**（均 `-W error::ResourceWarning`，无跳过）
+
+| 检查 | 3.14.7 | 3.11.15 |
+|---|---|---|
+| `unittest tests.test_forum tests.test_forum_workbench` | `Ran 104 tests … OK`，exit 0 | `Ran 104 tests … OK`，exit 0 |
+| `tests.test_web` / `test_webviews` / `test_web_integration` / `test_workbench`（只读核对，3.14） | 41 / 18 / 29 / 44 项均 OK | 未跑 |
+
+新增用例：两站回放来源的预览与运行、证据 `ocid` 前缀；同号帖跨站分别保留（标题、版本哈希、池文件、身份库各自独立）；同名 live 与回放互不共用；真实来源只登记不请求；回放映射的显式规则（含自定义站点返回 `None`、无站点连接器不变、默认仍是通用样本）；切换来源只替换未手改的默认关键词（含 `parse_qs` 形状）；表单携带默认词属性与隐藏域。
+
+**最终文件指纹（SHA-256 前 16 位）**　`forum.py 84e5585d84dae2f9`（未变）；`forum_workbench.py 1da52260892c9022`；`web.py d392bc32730f1bf8`；`webviews.py d679df3f8637965b`（含 P1 在途修改）；`app.js d6269334dabca029`；`tests/test_forum.py 02318d4df00ccfff`（未变）；`tests/test_forum_workbench.py bdd14f5d9f4814b6`；`fixtures/forum-synthetic-electronics/`：`manifest 797c70e7da80b773`、`page-1 a9ca9f0d30b292ec`、`page-2 a97d90bf21b11d47`；`fixtures/forum-synthetic-engineering/`：`manifest 7d6822d5a90c480f`、`page-1 e2ecdb5e69fb8328`、`page-2 42e553551e33c3d2`。
+
+**对 QA 观察项的回应**　「engineering 预览未入限流账本」：在本修订的本地库中两站预览各记 1 次，应是旧修订的现象；「排队中的运行页标签显示真实在线接入」属主线运行页，未改。
+
+**初见审查**　(1) 「关键词恰好等于另一个来源的默认词会被当成未手改」——是，这是有意的近似；想保留这组词可以多写一个不同的词。确信度中。(2) 「`boardgames` 的显式映射是写死的站点名」——是，为了不让历史行为依赖排序；再有同类历史来源需同样显式列出。(3) 「JS 分支只在标记层面验证」——真实 POST 验证全程禁用脚本；脚本分支只做了语法解析与标记断言，没有在浏览器里点过。(4) 「两站真实 0 命中」——与选型时的预期一致，验收依据是采集与证据链路；是否放宽关键词留待运营决定。
+
+**剩余项**
+- 浏览器内（启用脚本）的切换冒烟未做，仅有禁 JS 的真实 POST 与标记断言。
+- `webviews.py` 与 P1 的在途修改同在一个工作区，合并时需按位置核对。
+
+### 最终冻结（P1）
+
+命令：`python -m unittest discover -s tests -p "test_*.py"`（项目根目录）
+
+| 解释器 | 结果 | 退出码 |
+|---|---|---|
+| 3.14.7 | 587 个用例，失败 5 | 1 |
+| 3.11.15 | 587 个用例，失败 3 | 1 |
+
+5 个失败都不在 P1 文件里：`test_forum_workbench` 的 `test_replay_mode_maps_each_live_forum_source_explicitly`（×2，仅 3.14）、`test_webfollow.W4ValidationAndMetricsTests` 的 3 个首页读数用例（两版都失败）。**归因检查**：在进程里清空 `web.WEB_EXTENSIONS` 并把 `webviews.product_sources_ui` 置空后重跑这 5 个用例，W4 的 3 个照样失败 → 与 P1 挂载无关；论坛的 2 个单独跑通过（顺序相关或 F1 正在修改的文件）。它们涉及 `web.py` / `forum_workbench.py` 等他人并行修改中的文件，P1 未改动，留给对应任务处理。
+
+P1 自身：`tests.test_product_sources` 25 通过 / 0 失败 / 0 跳过（3.14.7、3.11.15 各一次）。
+
+资源告警复跑（冻结前最后一次改动）：`product_sources.urllib_fetch` 与 `tests/test_product_sources.py` 的 `WebEntry.get` 在 `except HTTPError` 里读取后未关闭响应，3.14 全量收据出现 `ResourceWarning: Implicitly cleaning up <HTTPError 302/400>`。两处均补 `finally: exc.close()` 后，用 `python -W error::ResourceWarning -m unittest tests.test_product_sources` 在 3.14.7 与 3.11.15 复跑：各 25 通过、退出码 0、stderr 无 `ResourceWarning`。上文全量收据（587 / 失败 5 与 3）是补关闭之前跑的；补关闭后没有重跑全量，只重跑了 P1 专项。下表指纹为补关闭后的版本。
+
+**演示链接**（`python3 -m pigsy_scout web --replay` 后，本机回环，零外联）
+
+- 来源页面板：[数据源](http://127.0.0.1:8765/sources)
+- 精确命中 + 相似候选（双平台）：[/product-sources?platform=both&market=US&brand=Acme%20Synth&model=SYN-X1](http://127.0.0.1:8765/product-sources?platform=both&market=US&brand=Acme%20Synth&model=SYN-X1)
+- ASIN 精确命中并进 P3：[/product-sources?platform=amazon&market=US&asin=B0SYNTH001](http://127.0.0.1:8765/product-sources?platform=amazon&market=US&asin=B0SYNTH001)
+- GTIN 精确命中、报价 403：[/product-sources?platform=amazon&market=US&gtin=0123456789012](http://127.0.0.1:8765/product-sources?platform=amazon&market=US&gtin=0123456789012)
+- 限频 / 空结果 / 缺字段：把 `model` 换成 `SYN-RL` / `SYN-NOPE` / `SYN-BROKEN`
+- P3：[/amazon-quantities?market=US&asin=B0SYNTH001](http://127.0.0.1:8765/amazon-quantities?market=US&asin=B0SYNTH001)；P2：[/product-quantities?data_class=simulated](http://127.0.0.1:8765/product-quantities?data_class=simulated)
+
+端口默认 8765；上面的页面链接我没有在浏览器里打开核对，内容来自经 `web.open_server` 的 HTTP 断言。
+
+**文件指纹（sha256）**
+
+| 文件 | sha256 |
+|---|---|
+| `pigsy_scout/product_sources.py` | `ddb6b06c45639f3cb20c53690814565239b07a8b4868f80c1a1c6de2f1a4e929` |
+| `pigsy_scout/product_sources_ui.py` | `2e40000410628c4ad36037ac42763bb67191b9145c36e55f5427da17a5b58e82` |
+| `pigsy_scout/webviews.py`（含他人改动） | `d679df3f8637965b50a4a7a6179584735ff91942acbd8c305ecd598fdb11019e` |
+| `tests/test_product_sources.py` | `82c2f9d0ae1202b8c7ff28864aae94dc667beb23141e4fff8de9dab6ae33b1e0` |
+| `fixtures/product-synthetic/p1-amazon.json` | `284eddf0ab770fe6f521c58b32f54e421f1257487868ba58ff968c07bb880108` |
+| `fixtures/product-synthetic/p1-shopify.json` | `607dbe093ce568f1713f67b2d4681ba0e87f10c6beeed3b5df4bae8c458c90ea` |
+| `fixtures/product-synthetic/README.md` | `f93d052e8724a429f4039d018fba03c400a04f5aee4252bfcb57fdc471d61f22` |
+| 真实响应 `data/qa-sources/probe-shopify-example/response-2.body` | `d7711279c24656d104608918ab0ca077d8966f4d3a37adc69d43b50f95c70239` |
+| 官方模型 `catalogItems_2022-04-01.json` / `productPricingV0.json` | `1a029b01df1d847d3057740a6e877f89f2ab78104b5b4d8f4b839f8d00f600c2` / `86d65f691a5611f951a4e61df206e518ec663064ecfa8733105f2ca259d4ded6` |
+
+P1 对已有文件的改动只有 `pigsy_scout/webviews.py`（可选导入、`render_sources` 追加面板、候选平台卡片的「商品查询」行）；其余均为新增文件。未改 `web.py`、`workbench.py`、P2 / P3 文件。未 git 提交。
+
+**遗留给复核**：(1) 带真实 LWA 凭据的 Amazon 实时调用未验证；(2) `payload.status` 取值集合无官方枚举；(3) 持久化的 Shopify 候选不提供价格，是对「标题 / 推断字段仅候选」的严格读法，如需对标题恰为型号的商品展示价格需另定规则。
+
+## 回归日期 · W4 指标用例的测试日期漂移 · 定位与修复（ZCode GLM-5.4 / 低；2026-12-02 11:30 CST）
+
+**范围**　只改 `tests/test_webfollow.py`（+18 行，含 1 行 import）。**产品代码零改动**：`pigsy_scout/webfollow.py`、`pigsy_scout/workbench.py` 相对 HEAD `35abb84` 的 diff 为 0 行，未触碰时间过滤。未改 F1 / P1 / P2 的任何文件。未提交。
+
+**现象**　`W4ValidationAndMetricsTests` 的 3 个用例在 UTC 2026-12-02 00:00 之后失败：`test_w4_review_authorization_by_run_purpose_not_policy_only`、`test_w4_review_banned_source_zeroes_homepage_reads`、`test_w4_review_creator_source_banned_and_no_inferred_data_class`。
+
+**定位**　不是产品回归，是测试日期漂移。
+
+- 产品过滤在 `webfollow.overview_metrics`：`from_dt <= _parse_utc(finished_at or observed_at or created_at) <= as_of_dt`（`webfollow.py:1471`）。这条过滤是既有的正确行为。
+- 用例把 `as_of` 写死为 `2026-12-02T00:00:00Z`，但造数的运行由 `wb.start_run(...)` 同步执行，`finished_at` / `created_at` 取自 `workbench.utc_now()`，即真实当前时刻。
+- UTC 零点前，`finished_at <= as_of` 成立，用例通过；零点后（本地 08:00 之后）新造的运行落在 `as_of` 之后，被正确地过滤掉，于是 `active_scouts` / `discovered` 等读数为 0，断言失败。
+
+**举证（同一测试，只切换时钟）**　2026-12-02 03:00Z 之后，3.11.15：
+
+| 时钟 | authorization_by_run_purpose | banned_source_zeroes_homepage_reads | creator_source_banned |
+|---|---|---|---|
+| 真实现在 | 失败 | 失败 | 失败 |
+| 固定 `2026-12-01T10:00:00Z`（as_of 之前） | 通过 | 通过 | 通过 |
+| 固定 `2026-12-02T00:00:01Z`（as_of 之后 1 秒） | 失败 | 失败 | 失败 |
+
+产品代码与 `test_webfollow.py` 在修复前相对 HEAD 均无改动。
+
+**修复**　在 `W4ValidationAndMetricsTests` 增加辅助方法 `_fix_clock()`，用 `mock.patch.object` 把 `workbench.utc_now` 与 `webfollow.utc_now` 固定为 `2026-12-01T10:00:00Z`，经 `addCleanup` 还原；只在上述 3 个用例开头调用。`as_of` 的取值与全部断言原样保留，包括先后顺序（禁用前后 / 恢复后）、授权判定（撤主体、仅撤用途、恢复、同源其他用途）和回放数据性质筛选（`simulated` / `operational` 两面板各自的 `total_scouts`）。没有放宽任何产品时间过滤。
+
+**复验**
+
+| 检查 | 命令 | 结果 |
+|---|---|---|
+| 目标文件 | `python3 -m unittest tests.test_webfollow`（3.14.7 / 3.11.15） | 均为 Ran 15，**OK** |
+| 3 个用例逐项 | `python3 -m unittest -v <三个用例>`（两版） | 均为 Ran 3，**OK**，3 行 `ok` |
+| 全量 | `python -m unittest discover -s tests -p "test_*.py"`（两版，后台并行，各约 17 分钟） | 均为 Ran 587；**上述 3 个用例不再失败**；各有 4 个 error，全部在 `test_web.StartupEntry`，见下 |
+| 全量里的 4 个 error | `python3 -m unittest tests.test_web.StartupEntry`（单独重跑，两版） | 均为 Ran 7，**OK** |
+
+- 全量里的 4 个 `StartupEntry` error 都是 `subprocess.TimeoutExpired`：被测 Web 子进程在 `stop` 后 10 秒内未退出。栈里没有 `as_of` 或日期逻辑，与日期漂移无关。当时同一台机器上还有另一个会话在跑 F1 的全量套件，负载下子进程退出变慢；单独重跑即过。未做进一步归因，不算本专项的问题，也不据此下结论。
+- 全量日志在本机 `data/regress-date/full-3.14.log`、`full-3.11.log`。`data/qa-sources/final/` 期间被其他进程重建，原 `unittest-3.11.log` 已不在，我没有向该目录写入任何文件。
+
+**初见审查**　(1)「固定时钟会不会掩盖产品的时间过滤问题？」——不会。过滤代码未动；第 3 行实验显示时钟在 as_of 之后时读数仍为 0，过滤照样生效。(2)「为什么不在产品里放宽 as_of？」——那会让首页读到未来数据，正是要避免的。(3)「为什么只修这 3 个？」——用户点名且已复现的只有这 3 个；同一文件里其它写死 `as_of` 的用例若将来也漂移，应同样用 `_fix_clock`，不在本次范围内擅改。(4)「全量有 4 个 error 能算通过吗？」——本专项的验收是 3 个用例在两版通过且产品零改动，这一点成立；全量结果如实列出，不包装成全绿。
+
+**遗留与建议（未实现）**
+
+- `tests/` 里其它把 `as_of` 写死为过去时刻、又用真实时钟造数的用例，可能在不同日期先后出现同类漂移。本轮两版全量未再出现此类失败，但未逐一排查。建议后续统一用注入时钟造数。
+- `StartupEntry` 在高负载下子进程退出超时，建议其 owner 评估 10 秒等待是否偏紧。
+- 本修复与 F1 的并行改动同处 `test_webfollow.py`？不是——F1 改的是 `test_forum_workbench.py`；本文件只有我这 18 行。合并时请注意 `tests/test_webfollow.py` 当前的工作区 diff 仅含本修复。
+
+`tests/test_webfollow.py` 修复后 sha256 `620f1f2e505330db7e91d84c56a861636bb84e6d9bf49555ede3697fe2fed857`（2026-12-02 03:27Z）。
+
+### F1 补记 · 「`pick(find_tender.CONNECTOR)` 得 None」回归排查
+
+**结论**　该失败只出现在 `data/qa-sources/final/round1-red/unittest-3.11.log`（10:50–10:59，测试文件为中间修订 `7cce1e53…`，仅 3.11）。同一棵树随后的 `final/accepted-9c810959/`（测试文件 `bdd14f5d…`，与下方生产文件指纹一致）在 3.11 与 3.14 上都**没有**论坛失败；该轮两版各有 4 个 `test_web.StartupEntry` 错误，是并行时撞上共享的工作台写锁（「已被另一个可写服务占用」），不属论坛。worker 在同一棵树上跑 3.11 完整发现顺序：`Ran 587 tests … OK`（`data/forum-pilot/f1/full-3.11.log`）。
+
+**已核对的生产路径**　`WorkbenchStore._ensure_initialized` 无条件用 `INSERT OR IGNORE` 登记 `default_sources()`（含 `find-tender-replay`，`access_mode=replay_file`）；`source_is_recorded` 按连接器规格的 `recorded_access_modes` 判断；内置连接器在 `workbench` 导入时注册。论坛测试的临时项目目录不影响登记。逐个叠加字母序在前的测试模块（`test_amazon_quantities`、`test_creator_ranking`、`test_deadline_rule`、`test_forum`）均不复现；按 QA 方式设独立 `TMPDIR` 单跑也不复现。在当前树上找不到会产生 `None` 的路径，根因未确证——确信度**中**；该中间修订的测试文件内容已不可得。
+
+**处理**　断言保留，不删。失败时把当时的来源清单（ID、连接器、接入方式、是否判定为录制）与连接器注册表一并放进断言消息，再出现即可直接看出是未登记、未识别为录制还是规格被改。
+
+**受影响组合与专属套件**（`-W error::ResourceWarning`，无跳过）
+
+| 检查 | 3.14.7 | 3.11.15 |
+|---|---|---|
+| 字母序前置模块 + 两个映射用例 + `test_workbench` + `test_web_integration`（207 项） | OK，exit 0 | OK，exit 0 |
+| `unittest tests.test_forum tests.test_forum_workbench` | `Ran 104 tests … OK` | `Ran 104 tests … OK` |
+| 完整发现顺序 | 未跑 | `Ran 587 tests … OK` |
+
+**最终指纹（取代上文，仅测试文件变化）**　`tests/test_forum_workbench.py c90d0b43487f0e27`；其余未变：`forum.py 84e5585d84dae2f9`、`forum_workbench.py 1da52260892c9022`、`web.py d392bc32730f1bf8`、`webviews.py d679df3f8637965b`、`app.js d6269334dabca029`、`tests/test_forum.py 02318d4df00ccfff`。
+
+### QA · 最终独立验收（2026-12-02 11:31–11:43 · 冻结树 `41686522848cb7c8…754769` · 待 Codex 复核）
+
+**结论：通过。** 前后清单一致（`pigsy_scout`、`tests`、`fixtures`、`configs` 共 117 个文件，总指纹前后均 `41686522848cb7c823d946bbcaf3e9039c792c301648ad178c4edef430754769`，差异 0 行）。串行 `python -W error::ResourceWarning -m unittest discover -s tests`：**3.11.15 `Ran 587 tests … OK`（exit 0，327 s）；3.14.7 `Ran 587 tests … OK`（exit 0，313 s）**；failures / errors / skipped / ResourceWarning 均为 0。关键文件：49b3abf5273b5d84 pigsy_scout/amazon_quantities.py;1da52260892c9022 pigsy_scout/forum_workbench.py;a31974a89a71ecc9 pigsy_scout/product_quantities.py;ddb6b06c45639f3c pigsy_scout/product_sources.py;2e40000410628c4a pigsy_scout/product_sources_ui.py;d392bc32730f1bf8 pigsy_scout/web.py;ccbe011ed2513a07 tests/test_amazon_quantities.py;c90d0b43487f0e27 tests/test_forum_workbench.py;4d3e9b2ddbce187c tests/test_product_quantities.py;82c2f9d0ae1202b8 tests/test_product_sources.py;a45b6168b099fb39 tests/test_web.py;620f1f2e505330db tests/test_webfollow.py;5dfd265e9b03906b tests/test_webfollow_normal_entry.py;db347476929d7e3c tests/test_webfollow_w5.py;
+
+**QA-1 / QA-5 / QA-6 复验（修复成立）**
+- QA-1：`/scouts/new?path_type=forum` 由 electronics 切到 engineering 后，关键词变为 engineering 的六个词；不改任何字段直接保存并运行，命中 `engineering:7003`、`engineering:7001`。
+- QA-5：11 行非法样本 → 「导入被拒绝：共 11 处问题，整批零写入」，逐行列出原因，原文保留在文本框；导入前后精确命中 7→7。`--replay` 拒绝 operational 导入页不再带可提交表单。
+- QA-6：`POST /scouts` 不再崩溃（`_first(form, …).strip()`），回放服务日志无异常。
+
+**P1 → P3（回放，连接审计 `socket.connect` 0 次）**　精确查询得 Amazon `modelNumber` + 品牌一致命中与 3 个卖家报价；近似型号、品牌冲突只作相似候选且不提供价格（品牌冲突请求现有样本：两条均标品牌不一致）；Shopify 一律相似候选并列商家 / 可售 / 商品页；422 → 无权限、429 → 限频、缺 `items[]` → 出错、空 → 确无结果四者可区分；报价 403 时目录命中仍可见；精确 ASIN 结果带 `/amazon-quantities?market=US&asin=B0SYNTH001`，点入并填固定周期与 `SYNTH-SKU-001` 得 unitCount 64、fulfillableQuantity 21。普通服务无凭据：两平台均「未配置」，0 次外连，页面与日志无凭据值。
+
+**P2 / P3（回放 + 普通）**　同前次结果，全部通过（并列不求和、零与未知分开、角色与覆盖、变体、GTIN、数值原样、幂等、冲突、近似不命中、两视角隔离；P3 有 SKU / 缺 SKU / 无样本组合 / 非法 ASIN / 无凭据）。
+
+**过程中的两轮红色（保留为历史，非最终结论）**
+- `final/round1-red/`（树 `1b289687…`）：3.11 `Ran 587` FAILED 5——2 条论坛回放映射 + 3 条 W4 日期用例，已由 F1 / P3 修复，当前树上通过。
+- `final/accepted-9c810959/parallel-overload/` 与同目录串行未完成轮：两版各 4 条 `test_web.StartupEntry` 报 `TimeoutExpired`，伴随 `ResourceWarning: subprocess … is still running`。根因是 QA 运行器由非交互 shell 后台启动，SIGINT 被置为忽略并被测试起的 Web 子进程继承，`stop(proc)` 发出的 SIGINT 无效；单独运行该 7 项在内盘与 SD 均通过。处理：QA 运行器入口 `data/qa-sources/qa_test_launcher.py` 恢复 SIGINT 默认处理后再 exec，`TMPDIR` 改用 `/private/tmp` 下各自 `mktemp -d`，两版串行；未改产品。
+- QA 侧失误：一次按命令行模式执行的 `pkill -f "unittest discover -s tests"` 可能连带终止了同时段其他 worker 的测试进程；此后只按 PID 逐个确认。另见下方「残留进程」。
+
+**演示服务（已保留）**　PID 见 `data/qa-sources/demo/server.pid`，端口 **8890**，`python3 -m pigsy_scout web --port 8890 --replay --workbench-db data/qa-sources/demo/workbench.sqlite`，代码指纹同最终全量。11 个地址逐一取回均 HTTP 200，收据 `data/qa-sources/final/demo-receipt.json`。未使用任何账号或 Token，仅公开目录 2 次只读请求（QA-3/4）与合成回放。
+
+**残留进程（未处理）**　8 个 `pigsy_scout web --port 0` 服务（PID 62445、62527、62579、62626、62970、63025、63075、63172，11:17–11:19 启动，临时路径在系统目录）。它们的 PID 不在 QA 任何日志中、命令行不含 QA 临时库路径，无法确认属于本任务，按约定未停止；请各自 owner 核对。

@@ -12,6 +12,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -81,6 +82,20 @@ class W4ValidationAndMetricsTests(unittest.TestCase):
 
     def tearDown(self):
         self._dir.cleanup()
+
+    def _fix_clock(self) -> None:
+        """把造数时钟固定在 as_of 之前。
+
+        运行记录的 finished_at / created_at 取自 workbench.utc_now 与 webfollow.utc_now；下列用例把 as_of
+        写死为 2026-12-02T00:00:00Z，不固定时钟的话，UTC 过了该时刻后新造的运行会落在 as_of 之后而读不到
+        （与产品时间过滤无关的测试日期漂移）。只改时钟，as_of 与各断言保持原样。
+        """
+
+        ts = "2026-12-01T10:00:00Z"
+        for mod in (workbench, webfollow):
+            patcher = mock.patch.object(mod, "utc_now", lambda: ts)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def _create_and_run_procurement(
         self,
@@ -1420,6 +1435,7 @@ class W4ValidationAndMetricsTests(unittest.TestCase):
     def test_w4_review_banned_source_zeroes_homepage_reads(self):
         """来源用途被禁止后，其历史成功运行不再进入首页活跃/发现/有效/通过；恢复后读数可逆回来。"""
 
+        self._fix_clock()
         scout, run = self._create_and_run_procurement("后禁用源 Scout")
         before = self.fs.overview_metrics(data_class="simulated", as_of="2026-12-02T00:00:00Z")
         self.assertEqual(before["stats"]["active_scouts"], 1)
@@ -1446,6 +1462,7 @@ class W4ValidationAndMetricsTests(unittest.TestCase):
     def test_w4_review_creator_source_banned_and_no_inferred_data_class(self):
         """禁止/无授权的博主来源首页零读；数据性质只认运行记录与来源登记，不读磁盘文件、不兜底猜测。"""
 
+        self._fix_clock()
         cfg = workbench.default_scout_config("creator", "creator-operator-file")
         # 1. 无运行记录的博主 Scout：不归属任何性质，两个面板都不读取（不读文件 data_class 去猜）
         draft = self.wb.create_scout(name="博主草稿无运行", path_type="creator", config=cfg)
@@ -1485,6 +1502,7 @@ class W4ValidationAndMetricsTests(unittest.TestCase):
     def test_w4_review_authorization_by_run_purpose_not_policy_only(self):
         """首页按运行用途复用现行授权判定：撤主体 / 仅撤用途 / 恢复 / 零取数与下钻 / 同源其他合法用途仍可工作。"""
 
+        self._fix_clock()
         src = self.wb.get_source("find-tender-replay")
         self.assertEqual(src["usage_policy"], "allowed")
         scout, run = self._create_and_run_procurement("授权判定 Scout")
