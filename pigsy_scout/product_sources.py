@@ -285,7 +285,8 @@ class ReplayFetch:
             if self._matches(rec, method, url, body):
                 payload = rec.get("body", {})
                 text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
-                return int(rec.get("status", 200)), {"Content-Type": "application/json"}, text.encode("utf-8")
+                resp_headers = dict(rec.get("headers") or {"Content-Type": "application/json"})
+                return int(rec.get("status", 200)), resp_headers, text.encode("utf-8")
         self.misses.append(f"{method} {urlpath(url)}")
         raise ReplayMiss(method, url)
 

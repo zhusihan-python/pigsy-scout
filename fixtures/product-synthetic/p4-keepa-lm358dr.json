@@ -1,0 +1,400 @@
+[
+  {
+    "note": "合成回放（严格按 Keepa /search?type=product + Product Object / Statistics Object 契约）：Texas Instruments LM358DR，含 2 条有型号依据 ASIN（分别覆盖有月购档位、未知月购档位与真实零报价数）及 3 条仅候选（缺型号依据、不同后缀、第三方模块套装）",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/search",
+      "query": {
+        "domain": "1",
+        "type": "product",
+        "term": "Texas Instruments LM358DR"
+      }
+    },
+    "status": 200,
+    "body": {
+      "timestamp": 1796191200000,
+      "tokensLeft": 110,
+      "refillIn": 42000,
+      "refillRate": 20,
+      "tokensConsumed": 10,
+      "products": [
+        {
+          "productType": 0,
+          "asin": "B0SLM35801",
+          "domainId": 1,
+          "title": "Texas Instruments LM358DR Dual Operational Amplifier SOIC-8 (Pack of 10)",
+          "brand": "Texas Instruments",
+          "manufacturer": "Texas Instruments",
+          "partNumber": "LM358DR",
+          "model": "LM358DR",
+          "eanList": ["0712345678901"],
+          "packageQuantity": 10,
+          "numberOfItems": 10,
+          "lastUpdate": 8371200,
+          "salesRankReference": 306506,
+          "monthlySold": 50,
+          "stats": {
+            "current": [-1, 899, -1, 14250, 999, -1, -1, -1, -1, -1, 899, 6, 0],
+            "avg30": [-1, 875, -1, 15800, 999, -1, -1, -1, -1, -1, 875, 5, 0],
+            "avg90": [-1, 849, -1, 16920, 999, -1, -1, -1, -1, -1, 849, 5, 0],
+            "min": [null, [8350000, 749], null, [8360000, 9800]],
+            "max": [null, [8340000, 1099], null, [8330000, 31000]],
+            "buyBoxPrice": 899,
+            "buyBoxShipping": 0,
+            "buyBoxSellerId": "ASYNTHSELLER01",
+            "buyBoxIsAmazon": false,
+            "buyBoxIsFBA": true,
+            "salesRankDrops30": 19,
+            "salesRankDrops90": 54,
+            "totalOfferCount": 6,
+            "offerCountFBA": 4,
+            "offerCountFBM": 2
+          },
+          "offers": [
+            {"sellerId": "ASYNTHSELLER01", "isAmazon": false, "isFBA": true},
+            {"sellerId": "BSYNTHSELLER02", "isAmazon": false, "isFBA": false}
+          ]
+        },
+        {
+          "productType": 0,
+          "asin": "B0SLM35802",
+          "domainId": 1,
+          "title": "Texas Instruments LM358DR SOIC-8 Single Piece",
+          "brand": "Texas Instruments",
+          "manufacturer": "Texas Instruments",
+          "partNumber": "LM358DR",
+          "model": "LM358DR",
+          "packageQuantity": 1,
+          "numberOfItems": 1,
+          "lastUpdate": 8371140,
+          "salesRankReference": 306506,
+          "stats": {
+            "current": [-1, -1, -1, 88420, -1],
+            "avg30": [-1, 499, -1, 91200, -1],
+            "avg90": [-1, 520, -1, 95400, -1],
+            "buyBoxPrice": -1,
+            "buyBoxShipping": -1,
+            "buyBoxSellerId": "-1",
+            "buyBoxIsAmazon": false,
+            "buyBoxIsFBA": false,
+            "salesRankDrops30": 0,
+            "salesRankDrops90": 2,
+            "totalOfferCount": 0,
+            "offerCountFBA": 0,
+            "offerCountFBM": 0
+          }
+        },
+        {
+          "productType": 0,
+          "asin": "B0SLM35803",
+          "domainId": 1,
+          "title": "LM358DR Dual Op Amp IC Chip SMD SOP-8 25pcs",
+          "brand": "Texas Instruments",
+          "manufacturer": null,
+          "partNumber": null,
+          "model": null,
+          "packageQuantity": -1,
+          "numberOfItems": -1,
+          "lastUpdate": 8371080,
+          "stats": {
+            "current": [-1, 1299, -1, 41200],
+            "totalOfferCount": -2,
+            "offerCountFBA": -2,
+            "offerCountFBM": -2
+          }
+        },
+        {
+          "productType": 0,
+          "asin": "B0SLM35804",
+          "domainId": 1,
+          "title": "Texas Instruments LM358N DIP-8 Dual Operational Amplifier (20 Pack)",
+          "brand": "Texas Instruments",
+          "manufacturer": "Texas Instruments",
+          "partNumber": "LM358N",
+          "model": "LM358N",
+          "packageQuantity": 20,
+          "numberOfItems": 20,
+          "lastUpdate": 8371020,
+          "stats": {
+            "current": [-1, 1199, -1, 9800],
+            "buyBoxPrice": 1199,
+            "totalOfferCount": 8,
+            "offerCountFBA": 5,
+            "offerCountFBM": 3
+          }
+        },
+        {
+          "productType": 0,
+          "asin": "B0SLM35805",
+          "domainId": 1,
+          "title": "GenericMaker LM358 Dual Op-Amp Amplifier Board Module 5pcs Kit",
+          "brand": "GenericMaker",
+          "manufacturer": "GenericMaker",
+          "partNumber": "LM358-MOD-5",
+          "packageQuantity": 5,
+          "numberOfItems": 5,
+          "lastUpdate": 8370960,
+          "stats": {
+            "current": [-1, 999, -1, 22400],
+            "totalOfferCount": 3
+          }
+        }
+      ]
+    }
+  },
+  {
+    "note": "合成回放：不填品牌只查 LM358DR",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/search",
+      "query": {
+        "domain": "1",
+        "type": "product",
+        "term": "LM358DR"
+      }
+    },
+    "status": 200,
+    "body": {
+      "timestamp": 1796191200000,
+      "tokensLeft": 100,
+      "tokensConsumed": 10,
+      "products": [
+        {
+          "productType": 0,
+          "asin": "B0SLM35801",
+          "domainId": 1,
+          "title": "Texas Instruments LM358DR Dual Operational Amplifier SOIC-8 (Pack of 10)",
+          "brand": "Texas Instruments",
+          "manufacturer": "Texas Instruments",
+          "partNumber": "LM358DR",
+          "packageQuantity": 10,
+          "numberOfItems": 10,
+          "lastUpdate": 8371200,
+          "salesRankReference": 306506,
+          "monthlySold": 50,
+          "stats": {
+            "current": [-1, 899, -1, 14250],
+            "avg30": [-1, 875, -1, 15800],
+            "avg90": [-1, 849, -1, 16920],
+            "buyBoxPrice": 899,
+            "buyBoxShipping": 0,
+            "buyBoxSellerId": "ASYNTHSELLER01",
+            "buyBoxIsAmazon": false,
+            "buyBoxIsFBA": true,
+            "salesRankDrops30": 19,
+            "salesRankDrops90": 54,
+            "totalOfferCount": 6,
+            "offerCountFBA": 4,
+            "offerCountFBM": 2
+          }
+        }
+      ]
+    }
+  },
+  {
+    "note": "合成回放：仅基础系列名 LM358 → 只列候选",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/search",
+      "query": {
+        "domain": "1",
+        "type": "product",
+        "term": "Texas Instruments LM358"
+      }
+    },
+    "status": 200,
+    "body": {
+      "timestamp": 1796191200000,
+      "tokensLeft": 90,
+      "tokensConsumed": 10,
+      "products": [
+        {
+          "productType": 0,
+          "asin": "B0SLM35801",
+          "domainId": 1,
+          "title": "Texas Instruments LM358DR Dual Operational Amplifier SOIC-8 (Pack of 10)",
+          "brand": "Texas Instruments",
+          "partNumber": "LM358DR",
+          "packageQuantity": 10,
+          "lastUpdate": 8371200,
+          "stats": {"current": [-1, 899, -1, 14250], "totalOfferCount": 6}
+        },
+        {
+          "productType": 0,
+          "asin": "B0SLM35803",
+          "domainId": 1,
+          "title": "LM358 Dual Op Amp IC Chip SMD SOP-8 25pcs",
+          "brand": "Texas Instruments",
+          "partNumber": null,
+          "packageQuantity": -1,
+          "lastUpdate": 8371080,
+          "stats": {"current": [-1, 1299, -1, 41200], "totalOfferCount": -2}
+        }
+      ]
+    }
+  },
+  {
+    "note": "合成回放：不同制造商查询 onsemi LM358DR → 返回 TI 商品因制造商不一致只列候选",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/search",
+      "query": {
+        "domain": "1",
+        "type": "product",
+        "term": "onsemi LM358DR"
+      }
+    },
+    "status": 200,
+    "body": {
+      "timestamp": 1796191200000,
+      "tokensLeft": 85,
+      "tokensConsumed": 10,
+      "products": [
+        {
+          "productType": 0,
+          "asin": "B0SLM35801",
+          "domainId": 1,
+          "title": "Texas Instruments LM358DR Dual Operational Amplifier SOIC-8 (Pack of 10)",
+          "brand": "Texas Instruments",
+          "manufacturer": "Texas Instruments",
+          "partNumber": "LM358DR",
+          "packageQuantity": 10,
+          "lastUpdate": 8371200,
+          "stats": {"current": [-1, 899, -1, 14250], "totalOfferCount": 6}
+        }
+      ]
+    }
+  },
+  {
+    "note": "合成回放：按 ASIN 查询 /product",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/product",
+      "query": {
+        "domain": "1",
+        "asin": "B0SLM35801"
+      }
+    },
+    "status": 200,
+    "body": {
+      "timestamp": 1796191200000,
+      "tokensLeft": 109,
+      "tokensConsumed": 1,
+      "products": [
+        {
+          "productType": 0,
+          "asin": "B0SLM35801",
+          "domainId": 1,
+          "title": "Texas Instruments LM358DR Dual Operational Amplifier SOIC-8 (Pack of 10)",
+          "brand": "Texas Instruments",
+          "manufacturer": "Texas Instruments",
+          "partNumber": "LM358DR",
+          "packageQuantity": 10,
+          "numberOfItems": 10,
+          "lastUpdate": 8371200,
+          "salesRankReference": 306506,
+          "monthlySold": 50,
+          "stats": {
+            "current": [-1, 899, -1, 14250],
+            "avg30": [-1, 875, -1, 15800],
+            "avg90": [-1, 849, -1, 16920],
+            "buyBoxPrice": 899,
+            "buyBoxShipping": 0,
+            "buyBoxSellerId": "ASYNTHSELLER01",
+            "buyBoxIsAmazon": false,
+            "buyBoxIsFBA": true,
+            "salesRankDrops30": 19,
+            "salesRankDrops90": 54,
+            "totalOfferCount": 6,
+            "offerCountFBA": 4,
+            "offerCountFBM": 2
+          }
+        }
+      ]
+    }
+  },
+  {
+    "note": "合成回放：查无匹配 LM358NOTREAL",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/search",
+      "query": {
+        "domain": "1",
+        "type": "product",
+        "term": "Texas Instruments LM358NOTREAL"
+      }
+    },
+    "status": 200,
+    "body": {
+      "timestamp": 1796191200000,
+      "tokensLeft": 80,
+      "tokensConsumed": 10,
+      "products": []
+    }
+  },
+  {
+    "note": "合成回放：HTTP 402 无访问权 / 未订阅",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/search",
+      "query": {
+        "domain": "1",
+        "type": "product",
+        "term": "Texas Instruments LM358-402"
+      }
+    },
+    "status": 402,
+    "body": {
+      "error": {
+        "type": "paymentRequired",
+        "message": "API key does not grant access to this endpoint (synthetic sample)"
+      }
+    }
+  },
+  {
+    "note": "合成回放：HTTP 429 令牌耗尽",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/search",
+      "query": {
+        "domain": "1",
+        "type": "product",
+        "term": "Texas Instruments LM358-429"
+      }
+    },
+    "status": 429,
+    "body": {
+      "tokensLeft": -5,
+      "refillIn": 30000,
+      "error": {
+        "type": "outOfTokens",
+        "message": "Out of tokens (synthetic sample)"
+      }
+    }
+  },
+  {
+    "note": "合成回放：缺 products[] 字段（不能当作查无匹配）",
+    "request": {
+      "method": "GET",
+      "host": "api.keepa.com",
+      "path": "/search",
+      "query": {
+        "domain": "1",
+        "type": "product",
+        "term": "Texas Instruments LM358-BROKEN"
+      }
+    },
+    "status": 200,
+    "body": {
+      "timestamp": 1796191200000
+    }
+  }
+]

@@ -19,6 +19,29 @@
 
 ## 任务与验收标准
 
+### 下一阶段 · 先探测型号，再做卖家账户对账（2026-12-02）
+
+基线为 `6216781`。首期沿用美国市场，以 Texas Instruments 的完整订购料号 `LM358DR` 为样例。运营从现有商品查询页输入制造商和料号，查看渠道供给、市场报价和需求迹象。首期可用公开资料和获准使用的回放启动，数据服务自身的开发者账号或订阅按来源单独评估。[TI 料号原页](https://www.ti.com/product/LM358/part-details/LM358DR)
+
+| 首期任务 | 入口与依赖 | 验收标准 |
+|---|---|---|
+| 1 · 核对料号与渠道库存（A1/A3） | 从商品查询页进入。以 TI 核对制造商、完整料号和包装，优先评估 DigiKey；沿用数量证据入口接收有权使用的样本。 | 查询 LM358DR 能追溯原厂依据。LM358 系列名、不同后缀、不同制造商和套装分别显示匹配理由。渠道可供数附单位、包装、地区和时间；同一库存池的整卷与剪带报价避免重复求和。[DigiKey 查询说明](https://developer.digikey.com/products/product-information-v4/productsearch/keywordsearch) |
+| 2 · 查 Amazon 商品与需求信号（A1/A3） | 在同一型号页评估获许可的市场数据服务，首选评估 Keepa 对美国站和该型号的实际覆盖。记录服务准入、费用、可展示及保留的字段。 | 有证据的 ASIN 显示销售商、包装数量、历史价格和来源可提供的需求信号。缺少型号依据的结果只列候选。排名保留原指标；销量估算标注方法、周期与覆盖。查无匹配、无访问权和真实零值可区分。[Keepa 数据说明](https://keepa.com/api-docs/) |
+| 3 · 同页验收（A1/A2/A3） | 1 和 2 可并行。ZCode GLM-5.4 实现并验证，Codex 对照同一修订复核。 | 在没有 Amazon 卖家凭据的环境从页面完成一次查询，逐字段显示来源、时间、覆盖范围；重复运行不增加独立证据，显式回放零外联。提供真实来源与回放各自的结果。某渠道只完成回放时，该渠道生产状态保持待验。 |
+
+**后续接入**　Shopify UCP 用于适用的采购找货场景，具备用途依据和 agent 身份后联验。Amazon SP-API 用于核对授权账户的实际销量和 FBA 库存，有合适账户和可核账 SKU 后启动。以下依赖只适用于各自任务。
+
+**首期复核记录**　从现有商品页查询 TI `LM358DR` 已取得原厂 OPN、8 引脚 SOIC 和每卷 2,500 件包装规格。两次真实查询均只访问 `www.ti.com`，保留 1 条独立证据。DigiKey 美国商品页可人工核验渠道型号与包装；生产库存、Keepa 对此料号的实际 ASIN 覆盖、价格历史及购买次数仍待有权访问相应数据源后验证。回放同一型号两次并改用其中一个 ASIN 检索后，独立证据均为 11 条。复制改名的合成文件在普通服务中仍只计入模拟证据；授权文件的市场不匹配会被拒绝，缺少的观测时间显示为未知。[页面与请求收据](data/model-probe-lm358dr/web-acceptance-receipt.json) · [本机回放入口收据](data/model-probe-lm358dr/replay-demo/demo-receipt.json)
+
+| 后续任务 | 负责人及依赖 | 验收标准 |
+|---|---|---|
+| 2S · Shopify 用途与 agent 身份（A3） | 产品负责人先确认真实场景。向买家展示商品并协助采购可按官方使用指南设计；内部市场监测、持续采集或长期建库需先取得覆盖该用途的许可或另选授权来源。 | 记录适用用途、保留期限与对外归属链接。具备用途依据后，在自有 HTTPS 域名发布兼容的 UCP profile，配置现有 PIGSY_SHOPIFY_UCP_PROFILE；首选 Signed 层，增加请求签名、公钥发布及换钥测试。仅 profile 的匿名调用保留为开发测试。 |
+| 3S · Shopify 正式目录联验（A1/A3） | 依赖 2S，用同一个美国市场查询在正式商品页手动触发 | 用己方 agent 查询 LM358 及相似后缀，记录协商结果、变体、销售商和可售状态；有结构化身份依据才精确匹配，保留商品归属链接。核验签名失败、429 退避与缓存过期。销量及精确库存如需纳入内部分析，由有权提供这些字段的商户或供应商通过现有报表入口交付。 |
+| 2A · Amazon 授权（A1/A3） | 账户负责人确认是否有自有专业卖家账户或合作卖家、美国站点和可核账样品。自有账户走私有应用自授权，合作卖家走适用的第三方应用授权。 | 在开发者资料和应用中核对角色，以 Product Listing 验证目录、销量和 FBA 库存；报价另核 Pricing。角色变更后重新授权。沿用现有 LWA client ID、client secret、refresh token 配置和刷新逻辑，在目标市场发起真实只读调用。 |
+| 3A · Amazon 数量对账（A1/A2/A3） | 依赖 2A，卖家提供一个可核账的子 ASIN、卖家 SKU、已结束周期的销量及带时间的库存对照 | 按相同市场、时区和周期核对 unitCount；记录库存查询时间、库存更新时间和波动，核对 fulfillableQuantity。用相似料号、零值或空记录复验展示。正数的范围限定于授权账户；每项差异有解释或保持待验。 |
+
+Amazon 依据见[开发者接入](https://developer-docs.amazon.com/sp-api/docs/onboarding-overview)、[目录检索](https://developer-docs.amazon/sp-api/lang-en_en/docs/search-catalog-items)、[销量角色](https://developer-docs.amazon/sp-api/lang-en_US/docs/sales-api)与[FBA 库存角色](https://developer-docs.amazon/sp-api/lang-en_us/docs/fba-inventory-api)。Shopify 依据见[目录用途与缓存规则](https://shopify.dev/docs/agents/catalog)、[profile 协商](https://shopify.dev/docs/agents/profiles)与[认证和限流](https://shopify.dev/docs/agents/profiles/auth-and-rate-limiting)。
+
 | 任务 | 入口与范围 | 验收 |
 |---|---|---|
 | P1 · A1/A3 | Web 数据源页进入商品查询。Shopify Global Catalog 与 Amazon Catalog Items/报价使用官方接口，支持未配置、实时和离线样本状态 | 按型号跨商家查找，保留来源、市场、变体、商家及证据。区分精确命中和相似候选，输入近似型号或不匹配品牌不能得到精确数值。无权限、限频、缺字段和确无结果可区分。显式回放零外联。 |
@@ -623,3 +646,99 @@ P1 对已有文件的改动只有 `pigsy_scout/webviews.py`（可选导入、`re
 **演示服务（已保留）**　PID 见 `data/qa-sources/demo/server.pid`，端口 **8890**，`python3 -m pigsy_scout web --port 8890 --replay --workbench-db data/qa-sources/demo/workbench.sqlite`，代码指纹同最终全量。11 个地址逐一取回均 HTTP 200，收据 `data/qa-sources/final/demo-receipt.json`。未使用任何账号或 Token，仅公开目录 2 次只读请求（QA-3/4）与合成回放。
 
 **残留进程（未处理）**　8 个 `pigsy_scout web --port 0` 服务（PID 62445、62527、62579、62626、62970、63025、63075、63172，11:17–11:19 启动，临时路径在系统目录）。它们的 PID 不在 QA 任何日志中、命令行不含 QA 临时库路径，无法确认属于本任务，按约定未停止；请各自 owner 核对。
+
+## 型号探测 日期漂移修复
+
+- **设置与基线**：`/Volumes/ExternalSD/projects/pigsy-scout`，`main` `6216781`，ZCode GLM-5.4（低）。
+- **根因**：`data/model-probe-lm358dr/regress-3.14.log` 中 6 项失败/错误（`test_webfollow_normal_entry` 1 项、`test_webfollow_w5` 5 项）均为 W3 估算创建时调用 `pigsy_scout.webassess._utc_now()` 写入真实 UTC 时间（`2026-12-02T10:58~59Z`），晚于测试写死的实施启动时刻 `2026-12-02T09:00:00Z`，触发 `webfollow_w5.start_implementation` 的严格时间规则。
+- **改动**：仅修改 `tests/test_webfollow_normal_entry.py` 与 `tests/test_webfollow_w5.py`，在各自 `setUp` 通过 `unittest.mock.patch("pigsy_scout.webassess._utc_now", return_value="2026-12-02T08:00:00Z")` + `addCleanup` 注入确定性测试时钟；不改产品代码，保留严格时间规则，显式传入 `created_at` 的反向用例不受影响。
+- **验证证据（仅受影响用例，未跑全套，模拟/回放测试）**：
+  - Python 3.11.15：`/Users/allen/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin/python3.11 -m unittest tests/test_webfollow_normal_entry.py tests/test_webfollow_w5.py -v` → exit 0，`Ran 9 tests in 3.356s — OK`。
+  - Python 3.14.7：`/opt/homebrew/bin/python3.14 -m unittest tests/test_webfollow_normal_entry.py tests/test_webfollow_w5.py -v` → exit 0，`Ran 9 tests in 3.510s — OK`。
+
+### 论坛回放来源次序偶发失败修复
+
+- **现象**：`data/model-probe-lm358dr/final-regress-3.11.log` 中 `tests/test_forum_workbench.py:651` `RoutesOverHttp.test_replay_mode_maps_each_live_forum_source_explicitly` 偶发 `AssertionError: 6 not less than 5`（`order.index("electronics-synthetic-replay") < order.index("forum-synthetic-replay")`）。
+- **根因**：`forum_workbench.ensure_sources()` 依次插入 `forum-synthetic-replay` 与 `electronics-synthetic-replay`，而 `workbench.list_sources()` 按 `ORDER BY created_at ASC, source_id ASC` 排序，`created_at` 为秒级精度。同一秒内插入时按 `source_id ASC` 排，`electronics-synthetic-replay` 在前；跨秒边界时 `forum-synthetic-replay` 的 `created_at` 早 1 秒，导致其排在前面。生产代码 `_first_recorded_source("forum")` 已通过 `LEGACY_FORUM_REPLAY` 显式优先，无生产竞态；问题在于测试依赖了未承诺的跨秒插入次序。
+- **改动**：仅修改 `tests/test_forum_workbench.py`，在 `test_replay_mode_maps_each_live_forum_source_explicitly` 中通过 `self.wb._conn(write=True)` 将 `electronics-synthetic-replay` 与 `forum-synthetic-replay` 的 `created_at` 统一为 `'2026-12-02T00:00:00Z'`，保证 `list_sources()` 确定性地将 `electronics-synthetic-replay` 排在前面，完整保留“即便 `electronics-synthetic-replay` 排在前面，`_first_recorded_source("forum")` 仍显式返回 `forum-synthetic-replay`”的语义验证；未改产品代码与型号探测模块。
+- **验证证据（专项双版本连续 5 轮复跑，未跑全套，模拟/回放测试）**：
+  - Python 3.11.15：`ForumWorkbenchCase` + `RoutesOverHttp` 的 `test_replay_mode_maps_each_live_forum_source_explicitly` 连续 5 轮 → exit 0，每轮 `Ran 2 tests — OK`（`PY311_5X_OK`）。
+  - Python 3.14.7：同上连续 5 轮 → exit 0，每轮 `Ran 2 tests — OK`（`PY314_5X_OK`）。
+
+## 首期型号探测 · LM358DR · 交付记录（ZCode GLM-5.4 / 低；2026-12-02）
+
+**状态**：已完成实现、全部 Codex 复核修正、双版回归与隔离库正式 Web 入口验收，待 Codex 终审；**未提交、未推送**；保留既有文档、既有 `data/` 运营数据与 8890 服务未动。
+
+**实际设置**
+- 项目路径：`/Volumes/ExternalSD/projects/pigsy-scout`
+- 分支 / 基线：`main` / `6216781`
+- 执行模型与思考强度：ZCode `GLM-5.4`（思考强度低）
+- 验证解释器：Python `3.14.7`（`/opt/homebrew/bin/python3.14`）与 Python `3.11.15`（`~/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin/python3.11`）
+- 凭据策略：本机无 Amazon 卖家凭据、无 DigiKey API 密钥、无 Keepa 订阅密钥；未购买套餐、未注册、未假装有密钥。
+
+### 一手官方字段、可得性与用途核实（2026-12-02）
+
+| 来源 | 一手资料与本地快照 | 准入 / 费用 / 用途 | 核实关键字段与口径 | 生产状态 |
+|---|---|---|---|---|
+| TI 公开料号页 | [TI LM358DR 原页](https://www.ti.com/product/LM358/part-details/LM358DR) 与 OPN 重定向 `/orderable-part-details/legacy/en-us/opn/<OPN>` | 免费公开只读（无密钥，诚实 UA `PigsyScout/1.0` 返回 HTTP 200）；仅用于原厂料号/封装/包装/状态核对 | 301 同主机跳至 `/product/LM358/part-details/LM358DR`（系列名 `LM358` 与不存在料号均 404）；内置 Schema.org JSON-LD（`brand`/`mpn`/`description`/`offers.url`/`price`），表格按 `OPN=LM358DR` 精确锚定 `SOIC (D) \| 8`、`2,500 \| LARGE T&R`、`ACTIVE`、数据手册 `ti.com/lit/gpn/LM358`（防止串读同页 `LM358D` 的 `75 \| TUBE`）。原页不公开登录后实时库存件数。 | **真实公开来源可用**（已实查） |
+| DigiKey Product Information v4 | 官方 Swagger 2.0 规范已下载留存：`data/model-probe-lm358dr/docs/digikey-product-v4-oas.json`（sha256 `5820299e…ac5a6`） | 需 `developer.digikey.com` 注册应用（生产需 Organization）；2-legged OAuth2 `client_credentials`（`POST https://api.digikey.com/v1/oauth2/token`），请求头必填 `Authorization: Bearer` + `X-DIGIKEY-Client-Id` + `X-DIGIKEY-Locale-Site/Language/Currency`；标准限流 120 req/min、1000/day；Sandbox 主机 `sandbox-api.digikey.com` | `POST /products/v4/search/keyword` 返回 `ExactMatches[]`、`Products[]`、`SearchLocaleUsed{Site,Language,Currency}`；`Product` 含 `Manufacturer.Name`、`ManufacturerProductNumber`、`BaseProductNumber.Name`、`ProductStatus.Status`、`QuantityAvailable`、`ManufacturerPublicQuantity`、`ProductVariations[]`（含 `DigiKeyProductNumber`、`PackageType.Name`、`QuantityAvailableforPackageType`、`StandardPackage`、`MinimumOrderQuantity`、`StandardPricing[]`、`MarketPlace`、`Supplier.Name`）。**防重复求和**：`Tape & Reel (TR)` / `Cut Tape (CT)` / `Digi-Reel®` 共享同一卷盘库存池，并列展示严禁相加。无凭据时对 `LM358DR` 提供已公开核对的人工核验链接 `https://www.digikey.com/en/products/detail/texas-instruments/LM358DR/276658`（注明不得将网页历史缓存库存当实时）。 | **待验**（未配置生产凭据；已完成回放、Sandbox 分类校验与本地文件映射） |
+| Keepa API | 官方全量文档已下载留存：`data/model-probe-lm358dr/docs/keepa-api-docs-llms-full.txt`（sha256 `286c6265…e9ef3`） | 付费订阅无免费层（按月按 token/min 计费，token 60 分钟过期，禁止转售原始数据）；`key` 查询参数鉴权（全程脱敏）；响应 gzip 压缩；HTTP 402=未订阅/无权限、429=令牌不足、400/405/500=错误 | `GET /search?type=product&domain=1&term=...&stats=90`（10 tokens）与 `GET /product?domain=1&asin=...&stats=90&offers=20`（1 token+）；US `domainId=1`（amazon.com）。字段：`asin`/`brand`/`manufacturer`/`partNumber`/`model`/`eanList`/`upcList`/`packageQuantity`/`numberOfItems`/`lastUpdate`（Keepa 分钟 `(t+21564000)*60` 转 UTC）、`stats`（`current`/`avg30`/`avg90`/`min`/`max` 最小货币单位整数、`-1`/`-2` 均判未知）、`buyBoxPrice`/`buyBoxSellerId`/`buyBoxIsAmazon`/`buyBoxIsFBA`、`salesRanks`/`salesRankReference`（BSR 保留原指标，不折算销量）、`salesRankDrops30/90`（代理信号非实售）、`monthlySold`（Amazon 过去一月**至少购买次数**档位下限，按变体、缺失常见，不作销量点值或总件数，**严禁与包装件数如 10 件装相乘**）。 | **待验**（未配置订阅密钥；已完成回放与本地文件映射） |
+
+### 实际改动与文件指纹（SHA-256 · 最终修订）
+
+仅新增/修改下表文件；**未修改** `web.py`、`webviews.py`、`workbench.py`、`product_quantities.py`、`amazon_quantities.py`、`forum_workbench.py` 及日期专项的 3 份测试文件（`test_webfollow_w5.py`、`test_webfollow_normal_entry.py`、`test_forum_workbench.py` 由另一位 worker 单独负责）。
+
+| 文件 | 变更说明 | SHA-256 |
+|---|---|---|
+| `pigsy_scout/model_probe.py`（新增） | TI 公开核对（含系列页非 404 报错保护）、DigiKey v4（实时 OAuth2 / Sandbox 沙盒显式 `mode="sandbox"` + `data_class="simulated"` + 生产待验 / 授权文件市场与未知时刻校验 / 共享卷盘池提示 / 公开人工核验路径）、Keepa（gzip / 脱敏 / 授权文件 `domainId` 校验 / `monthlySold` 下限口径 / BSR 原指标）、传输边界按 `(method, host, path)` 记账、幂等独立证据账本（实体表 `product_probe_evidence` + 查询关联表 `product_probe_evidence_queries`，主键纳入 `data_class`） | `59adf4ede63151c8adef03d5a5a464f62e8d56813f7aed3f8c0173e8c75f02c5` |
+| `pigsy_scout/product_sources.py`（局部 2 行） | `ReplayFetch.__call__` 兼容返回录制条目自带的 `headers`（支持 TI 301 重定向回放），向后兼容既有样本 | `4a6331ab187110825b25dddd2964045d3e09ac9ddbbda4782682e26cd566e9da` |
+| `pigsy_scout/product_sources_ui.py` | 现有 `/product-sources` 与 `/sources` 面板接入 `probe` / `ti` / `digikey` / `keepa` 同页渲染、`LM358DR` 一键示例、P2 同页联动、分 `data_class` 独立证据去重横幅、`http`/`https` 外链方案白名单（非白名单只作文本） | `e6ed41bdcf20bda26443edc62b447c76496f4c955b8bfa1bd61bbbbb940b158e` |
+| `tests/test_model_probe.py`（新增） | 19 项零外联测试（精确端口白名单 + `urllib_fetch` 拦截守卫），覆盖全部正常路径、Sandbox 分类、授权文件市场/时刻/`simulated` 声明、TI 非 404 复核、跨性质主键与跨标识查询计数、HTML 方案白名单、传输边界记账与 Web 端到端集成 | `b4e67c8019ca5c42754c779c1c5121ba7e51371a1d5268407acee76d8e0b6967` |
+| `fixtures/product-synthetic/p4-ti-lm358dr.json`（新增） | TI 回放样本（301→200 完整 `LM358DR` 含同页 `LM358D` 干扰行、系列页 `LM358`、`LM358D`、404 `LM358NOTREAL`） | `01b84ba412e647c573ca02f8c416a189fce3941ed2ec57282d9397ce1a89fa4e` |
+| `fixtures/product-synthetic/p4-digikey-lm358dr.json`（新增） | DigiKey v4 合成回放样本（`LM358DR` 含 TR/CT/Digi-Reel 共享卷盘池 + Marketplace 真实零、不同后缀/制造商/套装候选、`LM358` 系列、403、429、空、缺字段；商品 URL 对齐 `.../LM358DR/276658`） | `1b1d61f5a2f944c2216b439547009231c0ddd4c31fa7b33bcdd2543b5158e3b1` |
+| `fixtures/product-synthetic/p4-keepa-lm358dr.json`（新增） | Keepa 合成回放样本（标准 10 位合成 ASIN `B0SLM35801`–`B0SLM35805`；含 `monthlySold` 下限、未知 vs 真实零报价、缺型号依据/不同后缀/模块套装候选、402、429、空、缺字段） | `81aaf6728f7aad68aa61f5309e409993e627a7d73cf3d1356447246eca3d7e47` |
+| `fixtures/product-synthetic/authorized-samples/digikey-lm358dr-authorized-sample.json`（新增） | 显式声明 `data_class="simulated"` 的 DigiKey 本地演示样本（复制改名在普通服务下仍标模拟、不计运营） | `e0367d2d961ee7169cdc59e3e3a92399563ad5771439abc427c6517da4af4de1` |
+| `fixtures/product-synthetic/authorized-samples/keepa-lm358dr-authorized-sample.json`（新增） | 显式声明 `data_class="simulated"` 的 Keepa 本地演示样本（标准 10 位 ASIN `B0ALM35801`） | `35741b44f427dcb0cc09ed788265f84d242b187a047c7531a44db01983798260` |
+| `fixtures/product-synthetic/authorized-samples/lm358dr-quantities.csv`（新增） | 供 P2 `/product-quantities/import` 演示导入的 `LM358DR` 合成数量证据样本 | `bac8a0530853d1cb09334a7cc85fb02bd4b7c0b1401bdab5ad8677c2b59d7037` |
+| `fixtures/product-synthetic/README.md` | 补充 `p4-*` 样本与 `authorized-samples/` 显式 `simulated` 口径说明 | `7379617195676c8ab78ebad7f1b98f725ab888403305588b3515bfb0cf7296ef` |
+
+### 验证命令、测试结果与隔离库 Web 验收收据（已验证）
+
+| 检查项 | 对应修订 | 命令 | 返回值与结果 | 数据属性 |
+|---|---|---|---|---|
+| 最终受影响全集（3.14.7） | 最终修订（含 Sandbox 修正，`model_probe.py` `59adf4ed…`） | `python3 -W error::ResourceWarning -m unittest tests.test_model_probe tests.test_product_sources tests.test_product_quantities tests.test_amazon_quantities tests.test_web tests.test_webviews tests.test_web_integration tests.test_workbench` | exit 0；**`Ran 269 tests in 30.479s — OK`**（0 失败 / 0 错误 / 0 跳过 / 0 ResourceWarning） | 模拟/回放（零外联） |
+| 最终受影响全集（3.11.15） | 同上最终修订 | `python3.11 -W error::ResourceWarning -m unittest <同上 8 模块>` | exit 0；**`Ran 269 tests in 30.753s — OK`**（0 失败 / 0 错误 / 0 跳过 / 0 ResourceWarning） | 模拟/回放（零外联） |
+| 最终全量回归（3.11.15） | 最终修订 + 论坛专项修复后（`model_probe.py` `59adf4ed…`） | `TMPDIR=<独立临时目录> python3.11 -W error::ResourceWarning -m unittest discover -s tests -p "test_*.py"` | exit 0；**`Ran 606 tests in 330.832s — OK`**（0 失败 / 0 错误 / 0 跳过 / 0 ResourceWarning）；日志 `data/model-probe-lm358dr/final-regress-3.11-green.log` | 模拟/回放（零外联） |
+| 前一轮全量回归（3.14.7） | Sandbox 修正前修订（`model_probe.py` `e6f58cdb…`，W5 日期漂移已修复） | `TMPDIR=<独立临时目录> python3 -W error::ResourceWarning -m unittest discover -s tests -p "test_*.py"` | exit 0；**`Ran 605 tests in 309.828s — OK`**（0 失败 / 0 错误 / 0 跳过 / 0 ResourceWarning）；日志 `data/model-probe-lm358dr/final-regress-3.14.log`（Sandbox 修正后已在 3.14.7 复跑受影响 269 项全绿；未在 3.14.7 二次重跑其余未受影响模块的 337 项） | 模拟/回放（零外联） |
+| 隔离库正式 Web 入口验收（四场景 + 传输边界审计） | 最终修订（`model_probe.py` `59adf4ed…`） | `python3 data/model-probe-lm358dr/run_acceptance.py` | exit 0；收据 `data/model-probe-lm358dr/web-acceptance-receipt.json`（sha256 `b2345e63…`），详下 | 混合（分项标明） |
+| 独立端口回放演示服务（不动 8890） | 最终修订（`model_probe.py` `59adf4ed…`） | `python3 -m pigsy_scout web --port 8892 --replay --workbench-db data/model-probe-lm358dr/replay-demo/workbench.sqlite` | PID **`97995`** 存活；6 个页面路由全部 HTTP 200（含重复查询 `本次新增 0 条`、按 ASIN 查 `B0SLM35801` 计数 `1`）；收据 `data/model-probe-lm358dr/replay-demo/demo-receipt.json`（sha256 `3e02c2a3…`） | 合成回放（零外联） |
+
+**隔离库正式 Web 入口验收明细**（`data/model-probe-lm358dr/web-acceptance-receipt.json`）：
+1. **回放模式（`--replay`，模拟）**：`/sources` 与 `/product-sources?platform=probe&market=US&brand=Texas+Instruments&model=LM358DR` 均 HTTP 200；传输边界 `transport_events=[]`、`outbound_urls=[]`、`outbound_sockets=[]`（严格零外联，含本机代理端口）。第 1 次写入 11 条独立证据实体，第 2 次重复查询实体仍 11 条（`本次新增 0 条`），再按 `asin=B0SLM35801` 查同一证据总实体仍 11 条且按 ASIN 查询计数正确为 `1`。9 个负例（系列名 `LM358`、不同后缀 `LM358D`、不同制造商 `onsemi`、查无匹配 `LM358NOTREAL`、DigiKey 403/429、Keepa 402/429/缺 `products[]`）全部区分正确；P2 `lm358dr-quantities.csv` 导入 HTTP 303、重复导入幂等（3 行）并在探测页并列显示。
+2. **复制改名后的自带模拟样本（普通服务，模拟）**：将 `authorized-samples/` 两份样本复制改名为 `vendor-digikey-export.json` / `vendor-keepa-export.json` 后挂到普通服务，界面与账本均标 `simulated`（`operational_count=0`, `simulated_count=2`），切到 `market=DE` 时 DigiKey（`Site=US != DE`）与 Keepa（`domainId=1 != 3`）均拒绝报错；零外联。
+3. **独立真实形态授权文件（普通服务，本地解析）**：去除 `simulated` 与 `observed_at` 的独立文件加载后归入 `operational`（`operational_count=1`, `simulated_count=0`），观察时间显式显示 `观察时间（UTC）：未知` 而非读取时刻；零外联。
+4. **实时无凭据模式（普通服务，TI 真实公开来源 + DigiKey/Keepa 未配置）**：环境变量无任何 API 密钥；传输边界明确记到 `transport_hosts=["www.ti.com"]`（`GET /orderable-part-details/legacy/en-us/opn/LM358DR` → `GET /product/LM358/part-details/LM358DR`，不含任何查询密钥），`digikey_transport_count=0`、`keepa_transport_count=0`。TI 返回真实原厂依据（`Texas Instruments` / `LM358DR` / `SOIC (D) | 8` / `2500 件 / LARGE T&R` / `ACTIVE`）；DigiKey 标明未配置并给出人工核验链接 `https://www.digikey.com/en/products/detail/texas-instruments/LM358DR/276658`（附「不得将网页历史缓存库存当作实时库存」提示）；Keepa 标明未配置；重复查询实体计数 `1 → 1`（`本次新增 0 条`）。
+
+**独立回放演示入口（隔离库，保留 8890 不动）**
+- 进程：`PID 97995`（`data/model-probe-lm358dr/replay-demo/server.pid`），端口 `8892`，隔离库 `data/model-probe-lm358dr/replay-demo/workbench.sqlite`
+- [数据源面板](http://127.0.0.1:8892/sources)
+- [LM358DR 联合探测（TI + DigiKey + Keepa + P2）](http://127.0.0.1:8892/product-sources?platform=probe&market=US&brand=Texas+Instruments&model=LM358DR)
+- [负例：仅基础系列名 LM358](http://127.0.0.1:8892/product-sources?platform=probe&market=US&brand=Texas+Instruments&model=LM358)
+- [跨标识查询：Keepa ASIN B0SLM35801](http://127.0.0.1:8892/product-sources?platform=keepa&market=US&brand=Texas+Instruments&asin=B0SLM35801)
+- [P2 数量证据（simulated）](http://127.0.0.1:8892/product-quantities?data_class=simulated)
+
+### 初见审查（多疑工程师反驳与回应）
+
+1. **「普通服务下把自带 `authorized-samples` 改名冒充真实授权文件，会不会污染运营账本？」** — 不会。两份自带样本顶层显式声明 `"data_class": "simulated"`，`_load_authorized_json` 强制以文件声明为准，改名后在普通服务下界面仍显示「本地模拟样本（simulated）」且 `operational` 账本计数严格为 `0`（已单测与 Web 验收）。
+2. **「如果有人配置了 DigiKey Sandbox 凭据，沙盒假库存会不会混进运营数据？」** — 不会。`digikey_use_sandbox=True` 强制设为 `mode="sandbox"`、`data_class="simulated"`、生产状态标「待验（不计入运营）」，且与零外联 `replay` 区分（已单测 `test_digikey_sandbox_is_marked_simulated_and_distinct_from_replay_and_operational`）。
+3. **「本机若开了系统代理（如 `127.0.0.1:10808`），传统只拦截非 `127.0.0.1` socket 的审计会不会漏掉外联？」** — 会，因此本轮同时采用「传输边界按目标 `(method, host, path)` 记账 + `urllib.Request` 审计 + 精确测试端口白名单 `socket.connect` + `urllib_fetch` 拦截」四层核对，确保回放与本地文件严格零外联、实时无凭据模式真实看到 `www.ti.com` 且 DigiKey/Keepa 为 0。
+4. **「先用型号 `LM358DR` 查到 `B0SLM35801`，再按 ASIN 查同一证据，计数会重复还是归零？」** — 都不会。实体表 `product_probe_evidence` 按 `(data_class, source_id, dedup_sha256)` 幂等去重（总实体不增），查询关联表 `product_probe_evidence_queries` 维护 `(data_class, market, query_key, evidence_id)` 映射，按 ASIN 查询准确返回 `1`。
+
+### 遗留项与限制
+
+- **DigiKey v4 与 Keepa 实时接口生产状态保持「待验」**：本机无生产 OAuth2 凭据与 Keepa 付费订阅密钥，真实带密钥调用仅经官方 Schema + 桩验证；接入正式凭据后需各做一次美国市场只读联调核对真实响应。
+- **TI 公开页 HTML 结构依赖**：TI 解析优先用标准 Schema.org JSON-LD，封装与 `OPN=` 载体表依赖当前 TI HTML 结构；若 TI 改版导致 JSON-LD 缺失会返回 `invalid_response` 报错，不会伪造命中。
+- **Python 3.14.7 全量 606 项**：Sandbox 修正后已在 3.14.7 复跑全部 269 项受影响测试（OK）；3.14.7 全套 605 项在 Sandbox 修正前已全绿（`final-regress-3.14.log`），其余 337 项未受影响模块未在 3.14.7 上二次重复跑（3.11.15 已在最终树上跑完全套 606 项全绿）。
+- **未提交、未推送**：按约定保留工作树改动待 Codex 复核。
+
+**Codex 复核结论**　本机无卖家凭据的首期型号探测通过约定验收。已核对最终型号探测模块指纹、两类证据隔离、按查询键去重、正式 Web 请求收据与 8892 回放入口。最终修订 Python 3.11 全量 606 项通过，Python 3.14 受影响的 269 项通过。DigiKey 和 Keepa 生产数据联验待各自授权，SP-API 账户对账留到后续。

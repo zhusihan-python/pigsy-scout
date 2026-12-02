@@ -12,6 +12,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -56,6 +57,9 @@ class NormalEntryCrossPage(unittest.TestCase):
     """经主线正常入口的跨页复验（simulated 回放）。"""
 
     def setUp(self):
+        clock_patcher = mock.patch("pigsy_scout.webassess._utc_now", return_value="2026-12-02T08:00:00Z")
+        clock_patcher.start()
+        self.addCleanup(clock_patcher.stop)
         self._dir = tempfile.TemporaryDirectory()
         self.tmp = Path(self._dir.name)
         self.server, self.store = web.open_server(

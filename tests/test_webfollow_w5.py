@@ -11,6 +11,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -61,6 +62,9 @@ def _http_no_redirect(url: str, *, method: str = "GET", data: dict | None = None
 
 class W5HandoverAndProfitReviewTests(unittest.TestCase):
     def setUp(self):
+        clock_patcher = mock.patch("pigsy_scout.webassess._utc_now", return_value="2026-12-02T08:00:00Z")
+        clock_patcher.start()
+        self.addCleanup(clock_patcher.stop)
         self._dir = tempfile.TemporaryDirectory()
         self.tmp = Path(self._dir.name)
         self.db_path = self.tmp / "workbench.sqlite"

@@ -1,0 +1,4 @@
+source_ref,brand,model,metric,unit,market,seller_role,seller_id,scope,value,value_unknown,period_start,period_end,as_of,variant,gtin,scope_note
+lm358dr-synth-channel-2026-12,Texas Instruments,LM358DR,stock,piece,US,supplier,digikey-us-synth,channel,125000,,,,2026-12-02T09:00:00Z,Tape & Reel (TR) 2500/reel,,DigiKey US 卷盘库存池快照（合成样例，TR/CT/Digi-Reel 共享此池不重复求和）
+lm358dr-synth-channel-2026-12,Texas Instruments,LM358DR,stock,piece,US,supplier,mkp-disti-synth,single,0,,,,2026-12-02T09:00:00Z,Tape & Reel (TR),,单家 Marketplace 供应商真实零库存快照（合成样例）
+lm358dr-synth-channel-2026-12,Texas Instruments,LM358DR,sales,piece,US,retailer,amz-seller-synth,single,,1,2026-11-01,2026-11-30,,10-pack,,无卖家授权报表：销量未知（非 0）

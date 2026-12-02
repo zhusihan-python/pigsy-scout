@@ -1,0 +1,355 @@
+[
+  {
+    "note": "合成回放（严格按 DigiKey Product Information v4 KeywordResponse Schema）：LM358DR 精确命中（含 TR/CT/Digi-Reel 共享卷盘库存池 + Marketplace 真实零）与不同后缀/制造商/套装候选",
+    "request": {
+      "method": "POST",
+      "host": "api.digikey.com",
+      "path": "/products/v4/search/keyword",
+      "json": {
+        "Keywords": "LM358DR"
+      }
+    },
+    "status": 200,
+    "body": {
+      "ProductsCount": 6,
+      "SearchLocaleUsed": {
+        "Site": "US",
+        "Language": "en",
+        "Currency": "USD"
+      },
+      "ExactMatches": [
+        {
+          "ManufacturerProductNumber": "LM358DR",
+          "Manufacturer": {
+            "Id": 296,
+            "Name": "Texas Instruments"
+          },
+          "BaseProductNumber": {
+            "Id": 100358,
+            "Name": "LM358"
+          },
+          "Description": {
+            "ProductDescription": "IC OPAMP GP 2 CIRCUIT 8SOIC",
+            "DetailedDescription": "General Purpose Amplifier 2 Circuit 8-SOIC (Synthetic Replay Sample)"
+          },
+          "ProductStatus": {
+            "Id": 0,
+            "Status": "Active"
+          },
+          "UnitPrice": 0.32,
+          "QuantityAvailable": 125000,
+          "ManufacturerPublicQuantity": 50000,
+          "NormallyStocking": true,
+          "Discontinued": false,
+          "EndOfLife": false,
+          "ProductUrl": "https://www.digikey.com/en/products/detail/texas-instruments/LM358DR/276658",
+          "DatasheetUrl": "https://www.ti.com/lit/gpn/LM358",
+          "ProductVariations": [
+            {
+              "DigiKeyProductNumber": "296-1014-2-ND",
+              "PackageType": {
+                "Id": 1,
+                "Name": "Tape & Reel (TR)"
+              },
+              "QuantityAvailableforPackageType": 125000,
+              "StandardPackage": 2500,
+              "MinimumOrderQuantity": 2500,
+              "MarketPlace": false,
+              "Supplier": {
+                "Id": 1,
+                "Name": "DigiKey"
+              },
+              "StandardPricing": [
+                {"BreakQuantity": 2500, "UnitPrice": 0.088, "TotalPrice": 220.0},
+                {"BreakQuantity": 5000, "UnitPrice": 0.081, "TotalPrice": 405.0}
+              ]
+            },
+            {
+              "DigiKeyProductNumber": "296-1014-1-ND",
+              "PackageType": {
+                "Id": 2,
+                "Name": "Cut Tape (CT)"
+              },
+              "QuantityAvailableforPackageType": 125000,
+              "StandardPackage": 1,
+              "MinimumOrderQuantity": 1,
+              "MarketPlace": false,
+              "Supplier": {
+                "Id": 1,
+                "Name": "DigiKey"
+              },
+              "StandardPricing": [
+                {"BreakQuantity": 1, "UnitPrice": 0.32, "TotalPrice": 0.32},
+                {"BreakQuantity": 100, "UnitPrice": 0.16, "TotalPrice": 16.0}
+              ]
+            },
+            {
+              "DigiKeyProductNumber": "296-1014-6-ND",
+              "PackageType": {
+                "Id": 243,
+                "Name": "Digi-Reel®"
+              },
+              "QuantityAvailableforPackageType": 125000,
+              "StandardPackage": 1,
+              "MinimumOrderQuantity": 1,
+              "MarketPlace": false,
+              "Supplier": {
+                "Id": 1,
+                "Name": "DigiKey"
+              },
+              "DigiReelFee": 7.0,
+              "StandardPricing": [
+                {"BreakQuantity": 1, "UnitPrice": 0.32, "TotalPrice": 0.32}
+              ]
+            },
+            {
+              "DigiKeyProductNumber": "296-LM358DR-MKP-ND",
+              "PackageType": {
+                "Id": 1,
+                "Name": "Tape & Reel (TR)"
+              },
+              "QuantityAvailableforPackageType": 0,
+              "StandardPackage": 2500,
+              "MinimumOrderQuantity": 2500,
+              "MarketPlace": true,
+              "Supplier": {
+                "Id": 9901,
+                "Name": "Synth Marketplace Disti"
+              },
+              "StandardPricing": [
+                {"BreakQuantity": 2500, "UnitPrice": 0.105, "TotalPrice": 262.5}
+              ]
+            }
+          ]
+        }
+      ],
+      "Products": [
+        {
+          "ManufacturerProductNumber": "LM358D",
+          "Manufacturer": {"Id": 296, "Name": "Texas Instruments"},
+          "BaseProductNumber": {"Id": 100358, "Name": "LM358"},
+          "Description": {"ProductDescription": "IC OPAMP GP 2 CIRCUIT 8SOIC TUBE"},
+          "ProductStatus": {"Id": 1, "Status": "Obsolete"},
+          "QuantityAvailable": 0,
+          "ProductUrl": "https://www.digikey.com/en/products/detail/texas-instruments/LM358D/277041",
+          "ProductVariations": [
+            {
+              "DigiKeyProductNumber": "296-1014-5-ND",
+              "PackageType": {"Id": 3, "Name": "Tube"},
+              "QuantityAvailableforPackageType": 0,
+              "StandardPackage": 75,
+              "MinimumOrderQuantity": 1,
+              "MarketPlace": false,
+              "Supplier": {"Id": 1, "Name": "DigiKey"},
+              "StandardPricing": []
+            }
+          ]
+        },
+        {
+          "ManufacturerProductNumber": "LM358DRG4",
+          "Manufacturer": {"Id": 296, "Name": "Texas Instruments"},
+          "BaseProductNumber": {"Id": 100358, "Name": "LM358"},
+          "Description": {"ProductDescription": "IC OPAMP GP 2 CIRCUIT 8SOIC GREEN"},
+          "ProductStatus": {"Id": 0, "Status": "Active"},
+          "QuantityAvailable": null,
+          "ProductUrl": "https://www.digikey.com/en/products/detail/texas-instruments/LM358DRG4/1570000",
+          "ProductVariations": [
+            {
+              "DigiKeyProductNumber": "296-LM358DRG4-ND",
+              "PackageType": {"Id": 1, "Name": "Tape & Reel (TR)"},
+              "QuantityAvailableforPackageType": null,
+              "StandardPackage": 2500,
+              "MinimumOrderQuantity": 2500,
+              "MarketPlace": false,
+              "Supplier": {"Id": 1, "Name": "DigiKey"},
+              "StandardPricing": []
+            }
+          ]
+        },
+        {
+          "ManufacturerProductNumber": "LM358DR2G",
+          "Manufacturer": {"Id": 488, "Name": "onsemi"},
+          "BaseProductNumber": {"Id": 200358, "Name": "LM358"},
+          "Description": {"ProductDescription": "IC OPAMP GP 2 CIRCUIT 8SOIC"},
+          "ProductStatus": {"Id": 0, "Status": "Active"},
+          "QuantityAvailable": 42000,
+          "ProductUrl": "https://www.digikey.com/en/products/detail/onsemi/LM358DR2G/919300",
+          "ProductVariations": [
+            {
+              "DigiKeyProductNumber": "LM358DR2GOSCT-ND",
+              "PackageType": {"Id": 2, "Name": "Cut Tape (CT)"},
+              "QuantityAvailableforPackageType": 42000,
+              "StandardPackage": 1,
+              "MinimumOrderQuantity": 1,
+              "MarketPlace": false,
+              "Supplier": {"Id": 1, "Name": "DigiKey"},
+              "StandardPricing": [{"BreakQuantity": 1, "UnitPrice": 0.29, "TotalPrice": 0.29}]
+            }
+          ]
+        },
+        {
+          "ManufacturerProductNumber": "LM358-EVAL-KIT",
+          "Manufacturer": {"Id": 296, "Name": "Texas Instruments"},
+          "BaseProductNumber": {"Id": 100358, "Name": "LM358"},
+          "Description": {"ProductDescription": "LM358 OP-AMP EVALUATION KIT ASSORTMENT"},
+          "ProductStatus": {"Id": 0, "Status": "Active"},
+          "QuantityAvailable": 15,
+          "ProductUrl": "https://www.digikey.com/en/products/detail/texas-instruments/LM358-EVAL-KIT/999001",
+          "ProductVariations": [
+            {
+              "DigiKeyProductNumber": "296-LM358-KIT-ND",
+              "PackageType": {"Id": 4, "Name": "Box"},
+              "QuantityAvailableforPackageType": 15,
+              "StandardPackage": 1,
+              "MinimumOrderQuantity": 1,
+              "MarketPlace": false,
+              "Supplier": {"Id": 1, "Name": "DigiKey"},
+              "StandardPricing": [{"BreakQuantity": 1, "UnitPrice": 24.5, "TotalPrice": 24.5}]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "note": "合成回放：仅查询基础系列名 LM358 → 无精确命中，全归候选并注明系列名/制造商差异",
+    "request": {
+      "method": "POST",
+      "host": "api.digikey.com",
+      "path": "/products/v4/search/keyword",
+      "json": {
+        "Keywords": "LM358"
+      }
+    },
+    "status": 200,
+    "body": {
+      "ProductsCount": 2,
+      "SearchLocaleUsed": {"Site": "US", "Language": "en", "Currency": "USD"},
+      "ExactMatches": [],
+      "Products": [
+        {
+          "ManufacturerProductNumber": "LM358DR",
+          "Manufacturer": {"Id": 296, "Name": "Texas Instruments"},
+          "BaseProductNumber": {"Id": 100358, "Name": "LM358"},
+          "Description": {"ProductDescription": "IC OPAMP GP 2 CIRCUIT 8SOIC"},
+          "ProductStatus": {"Id": 0, "Status": "Active"},
+          "QuantityAvailable": 125000,
+          "ProductVariations": []
+        },
+        {
+          "ManufacturerProductNumber": "LM358DT",
+          "Manufacturer": {"Id": 497, "Name": "STMicroelectronics"},
+          "BaseProductNumber": {"Id": 300358, "Name": "LM358"},
+          "Description": {"ProductDescription": "IC OPAMP GP 2 CIRCUIT 8SO"},
+          "ProductStatus": {"Id": 0, "Status": "Active"},
+          "QuantityAvailable": 18500,
+          "ProductVariations": []
+        }
+      ]
+    }
+  },
+  {
+    "note": "合成回放：查询不同后缀 LM358D",
+    "request": {
+      "method": "POST",
+      "host": "api.digikey.com",
+      "path": "/products/v4/search/keyword",
+      "json": {
+        "Keywords": "LM358D"
+      }
+    },
+    "status": 200,
+    "body": {
+      "ProductsCount": 1,
+      "SearchLocaleUsed": {"Site": "US", "Language": "en", "Currency": "USD"},
+      "ExactMatches": [
+        {
+          "ManufacturerProductNumber": "LM358D",
+          "Manufacturer": {"Id": 296, "Name": "Texas Instruments"},
+          "BaseProductNumber": {"Id": 100358, "Name": "LM358"},
+          "Description": {"ProductDescription": "IC OPAMP GP 2 CIRCUIT 8SOIC TUBE"},
+          "ProductStatus": {"Id": 1, "Status": "Obsolete"},
+          "QuantityAvailable": 0,
+          "ProductVariations": [
+            {
+              "DigiKeyProductNumber": "296-1014-5-ND",
+              "PackageType": {"Id": 3, "Name": "Tube"},
+              "QuantityAvailableforPackageType": 0,
+              "StandardPackage": 75,
+              "MinimumOrderQuantity": 1,
+              "MarketPlace": false,
+              "Supplier": {"Id": 1, "Name": "DigiKey"},
+              "StandardPricing": []
+            }
+          ]
+        }
+      ],
+      "Products": []
+    }
+  },
+  {
+    "note": "合成回放：查无结果 LM358NOTREAL",
+    "request": {
+      "method": "POST",
+      "host": "api.digikey.com",
+      "path": "/products/v4/search/keyword",
+      "json": {
+        "Keywords": "LM358NOTREAL"
+      }
+    },
+    "status": 200,
+    "body": {
+      "ProductsCount": 0,
+      "SearchLocaleUsed": {"Site": "US", "Language": "en", "Currency": "USD"},
+      "ExactMatches": [],
+      "Products": []
+    }
+  },
+  {
+    "note": "合成回放：403 无权限",
+    "request": {
+      "method": "POST",
+      "host": "api.digikey.com",
+      "path": "/products/v4/search/keyword",
+      "json": {
+        "Keywords": "LM358-403"
+      }
+    },
+    "status": 403,
+    "body": {
+      "title": "Forbidden",
+      "status": 403,
+      "detail": "Subscription to Product Information v4 is not active (synthetic sample)"
+    }
+  },
+  {
+    "note": "合成回放：429 限频",
+    "request": {
+      "method": "POST",
+      "host": "api.digikey.com",
+      "path": "/products/v4/search/keyword",
+      "json": {
+        "Keywords": "LM358-429"
+      }
+    },
+    "status": 429,
+    "body": {
+      "title": "Too Many Requests",
+      "status": 429,
+      "detail": "Rate limit 120/min exceeded (synthetic sample)"
+    }
+  },
+  {
+    "note": "合成回放：响应缺 ExactMatches/Products 字段",
+    "request": {
+      "method": "POST",
+      "host": "api.digikey.com",
+      "path": "/products/v4/search/keyword",
+      "json": {
+        "Keywords": "LM358-BROKEN"
+      }
+    },
+    "status": 200,
+    "body": {}
+  }
+]

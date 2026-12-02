@@ -646,7 +646,13 @@ class ForumWorkbenchCase(unittest.TestCase):
         self.assertEqual(pick(workbench.find_tender.CONNECTOR), "find-tender-replay",
                          f"connector={workbench.find_tender.CONNECTOR!r} sources={listed} registry={registry}")
         self.assertIsNone(pick("no-such-connector", "electronics"))  # 绝不跨连接器改类型
-        # --replay 下论坛新建页的默认来源仍是历史通用样本，即便按名称排序 Electronics 样本排在前面
+        # --replay 下论坛新建页的默认来源仍是历史通用样本，即便按名称排序 Electronics 样本排在前面；
+        # 显式统一两者的 created_at，避免 ensure_sources 跨秒写入导致 ORDER BY created_at ASC 偶发倒序。
+        with self.wb._conn(write=True) as conn:
+            conn.execute(
+                "UPDATE sources SET created_at = '2026-12-02T00:00:00Z' "
+                "WHERE source_id IN ('electronics-synthetic-replay', 'forum-synthetic-replay')"
+            )
         order = [s["source_id"] for s in self.wb.list_sources()]
         self.assertLess(order.index("electronics-synthetic-replay"), order.index("forum-synthetic-replay"))
         self.assertEqual(stub._first_recorded_source("forum"), "forum-synthetic-replay")

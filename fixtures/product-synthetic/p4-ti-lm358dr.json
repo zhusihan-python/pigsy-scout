@@ -1,0 +1,100 @@
+[
+  {
+    "note": "合成回放（结构与字段严格对照 2026-12-02 实查的 TI LM358DR 原页）：OPN 301 重定向到规范料号页",
+    "request": {
+      "method": "GET",
+      "host": "www.ti.com",
+      "path": "/orderable-part-details/legacy/en-us/opn/LM358DR"
+    },
+    "status": 301,
+    "headers": {
+      "Location": "https://www.ti.com/product/LM358/part-details/LM358DR"
+    },
+    "body": ""
+  },
+  {
+    "note": "合成回放（结构对照 TI LM358DR 原页 JSON-LD 与表格；同时保留同页相关变体 LM358D 的 75 | TUBE 行以验证按 OPN 精确锚定）",
+    "request": {
+      "method": "GET",
+      "host": "www.ti.com",
+      "path": "/product/LM358/part-details/LM358DR"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "body": "<!doctype html><html><head><title>LM358 | Buy TI Parts | TI.com</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org/\",\"@type\":\"Product\",\"name\":\"LM358DR\",\"description\":\"Order the LM358DR - Dual, 30-V, 700-kHz operational amplifier | D | 8 | 0 to 70 from Texas Instruments.\",\"brand\":\"Texas Instruments\",\"mpn\":\"LM358DR\",\"sku\":\"LM358DR\",\"offers\":{\"@type\":\"Offer\",\"url\":\"https://www.ti.com/product/LM358/part-details/LM358DR\",\"priceCurrency\":\"USD\",\"price\":\"0.088\",\"itemCondition\":\"https://schema.org/NewCondition\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><div data-part-status=\"ACTIVE\">ACTIVE</div><table><tr><td><span class=\"ti_ocb-pdp-td-title\">Package | Pins</span><a href=\"/lit/pdf/MSOI002K\">SOIC (D) | 8</a></td></tr><tr><td><span class=\"ti_ocb-pdp-td-title\">Operating temperature range (°C)</span><span>0 to 70</span></td></tr><tr><td><span class=\"ti_ocb-pdp-td-title\">RoHS</span><span>Yes</span></td></tr><tr><td><span class=\"ti_ocb-pdp-td-title\">Package qty | Carrier</span><a href=\"/packaging/docs/carriermaterial/carrierlookup?OPN=LM358DR&amp;state=details\">2,500 | LARGE T&amp;R</a></td></tr><tr><td><span class=\"ti_ocb-pdp-td-title\">Package qty | Carrier</span><a href=\"/packaging/docs/carriermaterial/carrierlookup?OPN=LM358D&amp;state=details\">75 | TUBE</a></td></tr></table><a href=\"https://www.ti.com/lit/gpn/LM358\">Datasheet</a></body></html>"
+  },
+  {
+    "note": "合成回放：仅输入基础系列名 LM358，OPN 接口 404",
+    "request": {
+      "method": "GET",
+      "host": "www.ti.com",
+      "path": "/orderable-part-details/legacy/en-us/opn/LM358"
+    },
+    "status": 404,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "body": "Not Found"
+  },
+  {
+    "note": "合成回放：基础系列页 /product/LM358 返回 200 → 识别为基础系列名候选",
+    "request": {
+      "method": "GET",
+      "host": "www.ti.com",
+      "path": "/product/LM358"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "body": "<html><head><title>LM358 data sheet, product information and support | TI.com</title></head><body><h1>LM358</h1></body></html>"
+  },
+  {
+    "note": "合成回放：不同后缀 LM358D（Tube 包装、OBSOLETE）",
+    "request": {
+      "method": "GET",
+      "host": "www.ti.com",
+      "path": "/orderable-part-details/legacy/en-us/opn/LM358D"
+    },
+    "status": 301,
+    "headers": {
+      "Location": "https://www.ti.com/product/LM358/part-details/LM358D"
+    },
+    "body": ""
+  },
+  {
+    "note": "合成回放：LM358D 原页",
+    "request": {
+      "method": "GET",
+      "host": "www.ti.com",
+      "path": "/product/LM358/part-details/LM358D"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "body": "<!doctype html><html><head><script type=\"application/ld+json\">{\"@context\":\"https://schema.org/\",\"@type\":\"Product\",\"name\":\"LM358D\",\"description\":\"Order the LM358D - Dual, 30-V, 700-kHz operational amplifier | D | 8 | 0 to 70 from Texas Instruments.\",\"brand\":\"Texas Instruments\",\"mpn\":\"LM358D\",\"offers\":{\"@type\":\"Offer\",\"url\":\"https://www.ti.com/product/LM358/part-details/LM358D\"}}</script></head><body><div data-part-status=\"OBSOLETE\">OBSOLETE</div><table><tr><td><span class=\"ti_ocb-pdp-td-title\">Package | Pins</span><a href=\"/lit/pdf/MSOI002K\">SOIC (D) | 8</a></td></tr><tr><td><span class=\"ti_ocb-pdp-td-title\">Package qty | Carrier</span><a href=\"/packaging/docs/carriermaterial/carrierlookup?OPN=LM358D&amp;state=details\">75 | TUBE</a></td></tr></table><a href=\"https://www.ti.com/lit/gpn/LM358\">Datasheet</a></body></html>"
+  },
+  {
+    "note": "合成回放：不存在的料号 LM358NOTREAL（OPN 与系列页均 404）",
+    "request": {
+      "method": "GET",
+      "host": "www.ti.com",
+      "path": "/orderable-part-details/legacy/en-us/opn/LM358NOTREAL"
+    },
+    "status": 404,
+    "body": "Not Found"
+  },
+  {
+    "note": "合成回放：不存在的料号 LM358NOTREAL 系列页 404",
+    "request": {
+      "method": "GET",
+      "host": "www.ti.com",
+      "path": "/product/LM358NOTREAL"
+    },
+    "status": 404,
+    "body": "Not Found"
+  }
+]

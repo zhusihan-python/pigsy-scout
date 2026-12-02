@@ -1,0 +1,44 @@
+{
+  "data_class": "simulated",
+  "source_note": "本地演示样本（显式声明 simulated · 按 Keepa 官方 Product Object / Statistics Object 构造，用于无密钥走通字段映射；不计入运营数据）",
+  "observed_at": "2026-12-02T09:00:00Z",
+  "coverage": "Keepa amazon.com (domain=1) 模拟演示样本（非实时生产订阅）",
+  "response": {
+    "timestamp": 1796191200000,
+    "tokensLeft": 200,
+    "tokensConsumed": 10,
+    "products": [
+      {
+        "productType": 0,
+        "asin": "B0ALM35801",
+        "domainId": 1,
+        "title": "Texas Instruments LM358DR Dual Op-Amp SOIC-8 (Pack of 10)",
+        "brand": "Texas Instruments",
+        "manufacturer": "Texas Instruments",
+        "partNumber": "LM358DR",
+        "packageQuantity": 10,
+        "numberOfItems": 10,
+        "lastUpdate": 8371200,
+        "salesRankReference": 306506,
+        "monthlySold": 100,
+        "stats": {
+          "current": [-1, 949, -1, 12100],
+          "avg30": [-1, 920, -1, 13400],
+          "avg90": [-1, 895, -1, 14900],
+          "min": [null, [8350000, 799]],
+          "max": [null, [8340000, 1149]],
+          "buyBoxPrice": 949,
+          "buyBoxShipping": 0,
+          "buyBoxSellerId": "AAUTHSELLER01",
+          "buyBoxIsAmazon": false,
+          "buyBoxIsFBA": true,
+          "salesRankDrops30": 24,
+          "salesRankDrops90": 68,
+          "totalOfferCount": 7,
+          "offerCountFBA": 5,
+          "offerCountFBM": 2
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "data_class": "simulated",
+  "source_note": "本地演示样本（显式声明 simulated · 按 DigiKey Product Information v4 官方 KeywordResponse Schema 构造，用于无密钥走通字段映射；不计入运营数据）",
+  "observed_at": "2026-12-02T09:00:00Z",
+  "coverage": "DigiKey US (USD) 模拟演示样本（非实时生产库存）",
+  "response": {
+    "ProductsCount": 2,
+    "SearchLocaleUsed": {
+      "Site": "US",
+      "Language": "en",
+      "Currency": "USD"
+    },
+    "ExactMatches": [
+      {
+        "ManufacturerProductNumber": "LM358DR",
+        "Manufacturer": {"Id": 296, "Name": "Texas Instruments"},
+        "BaseProductNumber": {"Id": 100358, "Name": "LM358"},
+        "Description": {"ProductDescription": "IC OPAMP GP 2 CIRCUIT 8SOIC"},
+        "ProductStatus": {"Id": 0, "Status": "Active"},
+        "QuantityAvailable": 82500,
+        "ManufacturerPublicQuantity": 25000,
+        "NormallyStocking": true,
+        "ProductUrl": "https://www.digikey.com/en/products/detail/texas-instruments/LM358DR/276658",
+        "DatasheetUrl": "https://www.ti.com/lit/gpn/LM358",
+        "ProductVariations": [
+          {
+            "DigiKeyProductNumber": "296-1014-2-ND",
+            "PackageType": {"Id": 1, "Name": "Tape & Reel (TR)"},
+            "QuantityAvailableforPackageType": 82500,
+            "StandardPackage": 2500,
+            "MinimumOrderQuantity": 2500,
+            "MarketPlace": false,
+            "Supplier": {"Id": 1, "Name": "DigiKey"},
+            "StandardPricing": [
+              {"BreakQuantity": 2500, "UnitPrice": 0.088, "TotalPrice": 220.0}
+            ]
+          },
+          {
+            "DigiKeyProductNumber": "296-1014-1-ND",
+            "PackageType": {"Id": 2, "Name": "Cut Tape (CT)"},
+            "QuantityAvailableforPackageType": 82500,
+            "StandardPackage": 1,
+            "MinimumOrderQuantity": 1,
+            "MarketPlace": false,
+            "Supplier": {"Id": 1, "Name": "DigiKey"},
+            "StandardPricing": [
+              {"BreakQuantity": 1, "UnitPrice": 0.32, "TotalPrice": 0.32}
+            ]
+          }
+        ]
+      }
+    ],
+    "Products": []
+  }
+}
