@@ -1,0 +1,20 @@
+demand_batches 2
+demand_leads 5
+demand_evidence 29
+demand_receipts 2
+validation_tasks table absent
+validation_events table absent
+leads per batch ('demand-pilot-20261202', 3)
+leads per batch ('demand-pilot-20261203', 2)
+receipts per batch ('demand-pilot-20261202', 2, 'outbound,outbound')
+post_key community.st.com/stm32-mcus-products-25/169499
+post_key forum.digikey.com/t/73354
+post_key forum.digikey.com/t/73873
+post_key forum.digikey.com/t/73984
+post_key forum.digikey.com/t/73990
+distinct post_key 5
+author ('st-stm32l433rct6p', 'ST 社区原帖作者（未署名，试产设备开发者）', '[]')
+author ('ublox-lea-6h-0-001', 'Jimmy（DigiKey TechForum 原帖作者）', '[]')
+author ('led-ld-cu3536af', 'Brian（DigiKey 工作人员，转述客户需求）', '[]')
+author ('digikey-73873', 'procurement15（DigiKey TechForum 原帖作者）', '[]')
+author ('digikey-73984', 'simmikan2022（DigiKey TechForum 原帖作者）', '[]')

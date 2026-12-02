@@ -1,0 +1,30 @@
+nav tab on /scouts, /batches, /demand-pilot: [True, True, True]
+index totals: [('leads', '5'), ('evidence', '29'), ('receipts', '2'), ('buyer_confirmed', '0'), ('validated', '0')]
+index ratio-like cells: []
+batch row demand-pilot-20261202 ['demand-pilot-20261202电子元件需求探测 · 2026-12-02 运营批次', '2026-12-02', '2026-12-17 00:00:00+0800', '72 小时', '3', '24', '2', '0 条观察期未满 3 条，不给确认率', '0']
+batch row demand-pilot-20261203 ['demand-pilot-20261203第二批电子元件采购与指定版本需求', '2026-12-03', '2026-12-18 00:00:00+0800', '72 小时', '2', '5', '0', '0 条观察期未满 2 条，不给确认率', '0']
+20-batch-20261202.html leads 3 线索 3 · 供应证据 24 · 我方外发回执 2 · 买家确认 0 · 通过验证 0 statuses ['已联系发帖人', '已联系转述人', '待人工跟进'] post_keys ['community.st.com/stm32-mcus-products-25/169499', 'forum.digikey.com/t/73354', 'forum.digikey.com/t/73990'] authors ['ST 社区原帖作者（未署名，试产设备开发者）', 'Jimmy（DigiKey TechForum 原帖作者）', 'Brian（DigiKey 工作人员，转述客户需求）'] observation_end ['2026-12-17 00:00:00+0800（北京时间，保守）']
+21-batch-20261203.html leads 2 线索 2 · 供应证据 5 · 我方外发回执 0 · 买家确认 0 · 通过验证 0 statuses ['待人工跟进', '待人工跟进'] post_keys ['forum.digikey.com/t/73873', 'forum.digikey.com/t/73984'] authors ['procurement15（DigiKey TechForum 原帖作者）', 'simmikan2022（DigiKey TechForum 原帖作者）'] observation_end ['2026-12-18 00:00:00+0800（北京时间，保守）']
+22-lead-20261202-led-ld-cu3536af.html evidence 11 receipts 1 status ['已联系转述人'] post_key ['forum.digikey.com/t/73990'] author Brian（DigiKey 工作人员，转述客户需求） contact Brian（DigiKey 工作人员，转述客户需求） observation_end ['2026-12-17 00:00+0800'] unconfirmed True no_task True
+22-lead-20261202-st-stm32l433rct6p.html evidence 8 receipts 0 status ['待人工跟进'] post_key ['community.st.com/stm32-mcus-products-25/169499'] author ST 社区原帖作者（未署名，试产设备开发者） contact 尚未联系 observation_end ['2026-12-17 00:00+0800'] unconfirmed True no_task True
+22-lead-20261202-ublox-lea-6h-0-001.html evidence 5 receipts 1 status ['已联系发帖人'] post_key ['forum.digikey.com/t/73354'] author Jimmy（DigiKey TechForum 原帖作者） contact Jimmy（DigiKey TechForum 原帖作者） observation_end ['2026-12-17 00:00+0800'] unconfirmed True no_task True
+23-lead-20261203-digikey-73873.html evidence 3 receipts 0 status ['待人工跟进'] post_key ['forum.digikey.com/t/73873'] author procurement15（DigiKey TechForum 原帖作者） contact 尚未联系 observation_end ['2026-12-18 00:00+0800'] unconfirmed True no_task True
+23-lead-20261203-digikey-73984.html evidence 2 receipts 0 status ['待人工跟进'] post_key ['forum.digikey.com/t/73984'] author simmikan2022（DigiKey TechForum 原帖作者） contact 尚未联系 observation_end ['2026-12-18 00:00+0800'] unconfirmed True no_task True
+reply links: ['https://forum.digikey.com/t/alternative-for-es-led-driver-ld-cu3536af/73990', 'https://forum.digikey.com/t/alternative-for-es-led-driver-ld-cu3536af/73990/2', 'https://forum.digikey.com/t/obsolete-lea-6h-0-001/73354', 'https://forum.digikey.com/t/obsolete-lea-6h-0-001/73354/4', 'https://forum.digikey.com/t/pn-mc68hc705c9acp-mc705c9acpe/73873', 'https://forum.digikey.com/t/question-for-450301014042/73984']
+receipts: ['我方运营账号 → Brian（DigiKey 工作人员，转述客户需求） · 实际时间 2026-12-02T15:48:13Z', '我方运营账号 → Jimmy（DigiKey TechForum 原帖作者） · 实际时间 2026-12-02T15:49:02Z']
+receipt roles: ['发帖人', '转述人']
+part STM32L433RCT6P 11
+part STM32L443RCT6 3
+part STM32L433RCT6 14
+part LEA-6H-0-001 6
+part MAX-M10S-00B 6
+part LD-CU3536AF 9
+part APC-12-350 3
+part LC12-0350P-120-C 8
+part MC68HC705C9ACP 3
+part MC705C9ACPE 3
+part 450301014042 7
+KPI before {'total_scouts': '0', 'active_scouts': '0', 'discovered': '0', 'effective': '0', 'validated': '0'}
+KPI after  {'total_scouts': '0', 'active_scouts': '0', 'discovered': '0', 'effective': '0', 'validated': '0'}
+procurement batches listed: ['ops-001', 'ops-002']
+status json: [('demand-pilot-20261202', 3, 2, 0, 0, 0, 3), ('demand-pilot-20261203', 2, 0, 0, 0, 0, 2)]

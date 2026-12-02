@@ -33,6 +33,63 @@
 
 **首期复核记录**　从现有商品页查询 TI `LM358DR` 已取得原厂 OPN、8 引脚 SOIC 和每卷 2,500 件包装规格。两次真实查询均只访问 `www.ti.com`，保留 1 条独立证据。DigiKey 美国商品页可人工核验渠道型号与包装；生产库存、Keepa 对此料号的实际 ASIN 覆盖、价格历史及购买次数仍待有权访问相应数据源后验证。回放同一型号两次并改用其中一个 ASIN 检索后，独立证据均为 11 条。复制改名的合成文件在普通服务中仍只计入模拟证据；授权文件的市场不匹配会被拒绝，缺少的观测时间显示为未知。[页面与请求收据](data/model-probe-lm358dr/web-acceptance-receipt.json) · [本机回放入口收据](data/model-probe-lm358dr/replay-demo/demo-receipt.json)
 
+**发布后实查 · DigiKey 美国站**　2026-12-02 20:47:50（北京时间，UTC 12:47:50）读取公开商品页，制造商为 Texas Instruments，完整料号为 `LM358DR`。页面现货为 56,231 件，整卷标准包装为 2,500 件，另提供剪带和 Digi-Reel。三种包装共用页面列出的库存，按一条渠道观察记录。此时间为读取时间，生产 API 对账仍待授权。[DigiKey 商品页](https://www.digikey.com/en/products/detail/texas-instruments/LM358DR/276658)
+
+**Amazon 美国站与论坛实查 · 2026-12-02**　在 Amazon.com 以 `Texas Instruments LM358DR` 检索，本次结果页读取到 16 个不同 ASIN，打开标题相关的 3 个详情页。认定精确命中需要能核对制造商、完整订购料号及商品包装。从本页取得的证据仅支持候选关系。[检索入口](https://www.amazon.com/s?k=Texas+Instruments+LM358DR)
+
+| 商品 | 实际页面字段 | 处理 |
+|---|---|---|
+| [B0FPQNCRGV](https://www.amazon.com/dp/B0FPQNCRGV) | 标题写 50 件，同时列出 LM358DR、LM358DR2G；制造商栏为 VANXY | 保留候选，芯片原厂待核 |
+| [B09M3H61WF](https://www.amazon.com/dp/B09M3H61WF) | 100 件，制造商为 Reland Sun，Part Number 为 756552533014，标题含多个后缀 | 保留候选，原厂及完整料号待核 |
+| [B09BVQSQ5V](https://www.amazon.com/dp/B09BVQSQ5V) | 标题写 50 件，当前选项为 LM358；制造商为 Reland Sun，Part Number 为 739227857462 | 保留为系列候选 |
+
+检索页还返回 Texas Instruments 的 `MC1458P`，因型号不同排除。本次精确 ASIN 为 0，仅代表已检查的结果；TI 该料号的 Amazon 销量仍为未知，候选商品的价格、排名或购买次数不归入该料号。Keepa 订阅暂缓。当前项目环境未配置 DigiKey 生产凭据或授权导出，网页库存观察保留原时间，待有授权后再做同期 API 对账。
+
+论坛检索覆盖 Electrical Engineering、Engineering Stack Exchange，并补查 TI E2E。Electrical Engineering 的[维修替代讨论](https://electronics.stackexchange.com/questions/646544/lm358dr-as-lmv358-replacement)询问损坏板上的 LMV358 能否由 LM358 替代，[规格讨论](https://electronics.stackexchange.com/questions/713402/difference-between-vid-and-vidr)比较 TI 与 onsemi 器件。两条均缺当前买家采购意向。另检索到的 [2,500 件询价](https://salespatriot.com/industries/distribution/electronics)出现在软件厂商产品演示中，未取得买方原始公告。此次新增可验证采购线索为 0。
+
+### 从近期缺料与替代请求反查供应（2026-12-02）
+
+按论坛显示的发帖日期记录。两位发帖人描述自己的需求，另一帖由分销商工作人员转述客户请求。三条均缺采购数量、收货地和最迟到货日，列为待跟进线索。下列库存来自各渠道公开页面的索引快照，检索日为北京时间 12 月 2 日。预计到仓指分销商的补货计划，厂家标准供期指超出现货时的生产估期。DigiKey 美国站现场核对停在人机验证页。
+
+| 原帖与需求 | 完整料号与供应证据 | 下一项确认 |
+|---|---|---|
+| **待人工跟进 · 试产缺料**。11 月 19 日，开发者称投入 18 个月的设备因缺 MCU 延误试产板装配。11 月 21 日再次询问供货商，希望尽量保留硬件和固件。[ST 原帖](https://community.st.com/stm32-mcus-products-25/concern-over-stock-levels-stm32l433rct6p-169499) | STMicroelectronics `STM32L433RCT6P`。ST 商城旧快照曾标有货，未给出可订件数。Mouser 印度站上周索引显示现货 0，在订 1,920 件，预计 2027-02-22 到仓，厂家供期 52 周。帖中其他用户提到的 `STM32L443RCT6` 涉及板级变更。[ST 原厂料号页](https://estore.st.com/en/stm32l433rct6p-cpn.html) · [Mouser 供货页](https://www.mouser.in/en/ProductDetail/STMicroelectronics/STM32L433RCT6P?qs=5aG0NVq1C4w37CrDvhaloQ%3D%3D) | 核实试产是否仍待料、首批数量、收货地和最迟到货日，再向同料号渠道核实可分配数量与出货日。量产需求另行确认。 |
+| **停产替代**。11 月 10 日，用户寻找定位、授时模块，询问替换后硬件与配置需改多少。[DigiKey 原帖](https://forum.digikey.com/t/obsolete-lea-6h-0-001/73354) | u-blox 原件 `LEA-6H-0-001` 的可交付库存和交期未知。候选 `MAX-M10S-00B` 在 Mouser 美国站上周索引中现货 0，首批在订 14,814 件预计 2027-01-04 到仓，厂家供期 18 周。原帖回复指出封装和接口不同。[u-blox 系列停产通知](https://www.mouser.com/PCN/u-blox_u_blox6_Modules_EOL_UBX_23001070.pdf) · [Mouser 候选料号页](https://www.mouser.com/en/ProductDetail/u-blox/MAX-M10S-00B?qs=sGAEpiMZZMu3sxpa5v1qruWiePTuESx6CbUcaFAUPLg%3D) | 先确认维修原板还是允许改板，再核对现用 UART／USB 接口及授时脉冲要求。 |
+| **客户请求转述**。12 月 1 日，DigiKey 工作人员转述客户正在寻找恒流 LED 驱动器的替代品，并给出两个候选。[DigiKey 原帖](https://forum.digikey.com/t/alternative-for-es-led-driver-ld-cu3536af/73990) | ES `LD-CU3536AF` 原厂有产品页，供量和交期未知。Candela 同号页面标记 MAGTECH，两仓合计 0 件，品牌对应关系待核。候选 MEAN WELL `APC-12-350` 在 ECAS 五天前索引中有 18 件可立即发货。另一候选是 Hatch `LC12-0350P-120-C`。[ES 原厂](https://www.esop-power.com/products_detail/58.html) · [Candela 同号页](https://www.candelacorp.com/product/LD-CU3536AF) · [ECAS 候选库存](https://store.ecas.ro/ro/products/mean-well-apc-12-350?variant_id=variant_01KWKK70ZTHWK3V9HB710G6HN7) · [Hatch 候选分销页](https://www.digikey.com/en/products/detail/hatch-lighting/LC12-0350P-120-C/19188606) | 需取得原件铭牌、输入电压、灯串工作电压及安装尺寸，才能判断哪个候选合用。客户身份及需求规模未知。 |
+
+本轮仅记录公开需求与供货证据，买家直接确认 0 条，可直接报价 0 条。未联系发帖人或供应商，未写入工作台运营指标。
+
+#### ST 试产线索复查（北京时间 2026-12-02）
+
+展开原帖全部 9 条回复。作者在 11 月 23 日说明，其板上未使用外部开关电源，当初选择 P 版本是因为有对应评估板。他可以修改 PCB，但担心在试产前更换 MCU 需要重新验证。原帖已标为「已解决」，获选回复建议修改布局。作者未披露是否已改板、是否买到器件、首批用量、收货地或最迟到货日。状态更新为「历史缺料属实，当前需求待本人确认」。[原帖与采纳的回复](https://community.st.com/stm32-mcus-products-25/concern-over-stock-levels-stm32l433rct6p-169499?postid=756268#post756268)
+
+| 精确料号与渠道 | 本次观察 |
+|---|---|
+| `STM32L433RCT6P` · [DigiKey 美国站](https://www.digikey.com/en/products/detail/stmicroelectronics/STM32L433RCT6P/8257917) | 当日实页显示现货 0，可接受欠单。810 件预计 2026-12-18 到仓，另有 150 件预计 2027-12-01 到仓。尚无针对该试产批次的配额或送达日。 |
+| `STM32L433RCT6P` · [ST 商城](https://estore.st.com/en/stm32l433rct6p-cpn.html) · [TME 国际站](https://www.tme.eu/en/details/stm32l433rct6p/st-microcontrollers/stmicroelectronics/) | 当日实页分别显示缺货、库存 0。TME 列厂家标准供期 13 周。原厂旧快照的有货标记已过时。 |
+| `STM32L433RCT6P` · [ODG Electronics](https://www.origin-ic.com/products/detail/STM32L433RCT6P/5336173) | 两周前的卖家页面索引显示香港发货、库存 6,004 件、1 件档 US$45.5927。实时商品页停在人机验证。当前可分配数量、批次来源和实际发货日待卖方确认，列为原件询价渠道。 |
+| `STM32L443RCT6` · [DigiKey 美国站](https://www.digikey.com/en/products/detail/stmicroelectronics/STM32L443RCT6/6132760) | 12 月 2 日打开商品页，托盘装现货 916 件，1 件档 US$7.35，10 件档 US$5.635/件。可小批量订购。改板与验证仍待作者决定，送达日取决于数量、下单时间和目的地。 |
+| `STM32L433RCT6` · [立创商城](https://www.lcsc.com/product-detail/C160656.html) · [ST 商城目录](https://estore.st.com/en/products/microcontrollers-microprocessors/stm32-32-bit-arm-174-cortex-174-mcus/stm32-ultra-low-power-mcus/stm32l4-series-page12.html?p=13) | 立创上月索引为 106 件，当日 ST 目录索引显示原厂商城缺货。此型号也须改板，尚未获作者选用。 |
+
+当前状态为**待人工跟进**，尚未联系。ST 社区当前会话显示未登录，社区要求发帖、回帖由成员本人撰写。运营人员如在原帖跟进，先问试产是否仍在等带 P 的版本，若仍缺，再确认首批数量、收货国家或地区及最迟到货日。原帖如反馈已解决采购，则关闭该线索。[ST 社区发帖规则](https://community.st.com/community-guidelines-160/why-predominantly-ai-generated-posts-and-replies-on-the-st-community-are-not-allowed-127282)
+
+#### u-blox 与 LED 驱动器供应复查（北京时间 2026-12-02）
+
+两条请求均缺采购数量、目的地和最迟到货日。以下为当日打开的渠道商品页；Mouser 补货计划单独标明为上周索引。库存为各渠道展示量，实际到货日待收货地及卖方确认。
+
+| 请求与精确料号 | 供应渠道、数量及交期 | 跟进条件 |
+|---|---|---|
+| u-blox 原模块 `LEA-6H-0-001` | 核对到原厂早期数据表中的完整型号。LEA-6H 系列最后发货日为 2024-01-31。本轮未找到该精确后缀有可核件数和发货日的渠道。[早期数据表](https://lamss.mit.edu/herons/docs/LEA-6_DataSheet_GPS-G6-HW-09004.pdf#page=2) · [停产通知](https://www.mouser.com/PCN/u-blox_u_blox6_Modules_EOL_UBX_23001070.pdf) | 若只接受原板维修，需核实同后缀余货、来源和批次。 |
+| u-blox 替代模块 `MAX-M10S-00B` | 立创商城 C4153167 显示 **733 件可发，1 件起订**，单件 US$10.8995。Mouser 美国站上周索引为 0 件，首批预计 2027-01-04 到仓，超量厂家供期 18 周。[立创商城](https://www.lcsc.com/product-detail/C4153167.html) · [Mouser](https://www.mouser.com/en/ProductDetail/u-blox/MAX-M10S-00B?qs=sGAEpiMZZMu3sxpa5v1qruWiePTuESx6CbUcaFAUPLg%3D) | 封装不同，先确认能否改板、旧机使用 UART 还是 USB，以及授时脉冲的精度和配置要求。新模块提供 UART、I²C 和 TIMEPULSE，原生 USB 不在其接口列表中。[需求原帖](https://forum.digikey.com/t/obsolete-lea-6h-0-001/73354) · [原厂数据表](https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf) |
+| ES 原型号 `LD-CU3536AF` | 加拿大 Mastervox 商品规格和图片铭牌与原型号相符，页面显示**有货，CA$19.99/件**；数量、具体出货日待确认。Candela 同号条目标为 MAGTECH，加州和宾州两仓均为 0 件。[Mastervox 商品页](https://www.mastervox.com/en/new-products/ldcu3536af-led-driver-cc-350ma-3-36v) · [商品铭牌](https://assets.1.commercebuild.com/ad7cb032b5d5109c597ccff4162d0fbf/contents/LDCU3536AF/thumbnail/big_ldcu3536af.jpg) · [Candela](https://www.candelacorp.com/product/LD-CU3536AF) | 优先核对客户旧件铭牌和收货地区。ES 数据表的对应列为 350 mA、3–36 V、额定最大 8 W。[ES 原厂](https://www.esop-power.com/products_detail/58.html) |
+| MEAN WELL 候选 `APC-12-350` | ECAS 商品页显示 **18 件可立即发货**。[ECAS](https://store.ecas.ro/ro/products/mean-well-apc-12-350?variant_id=variant_01KWKK70ZTHWK3V9HB710G6HN7) | 350 mA、9–36 V，尺寸 77 × 40 × 29 mm。原厂规格书注 5 排除欧盟和中国的 LED 灯具用途。须核安装地、用途、灯串电压及安装空间。[原厂规格书](https://www.meanwell.com/Upload/PDF/APC-12/APC-12-SPEC.PDF) |
+| Hatch 候选 `LC12-0350P-120-C` | Super Bright LEDs 显示**有货**，未公布数量。常规订单按美国中部时间工作日 15:00 前通常当天发，FedEx 或零担订单截止 13:00。Candela 两仓当日为 0 件。[Super Bright LEDs](https://www.superbrightleds.com/lc12-0350p-120-c) · [发货规则](https://www.superbrightleds.com/shipping-info) · [Candela](https://www.candelacorp.com/product/LC12-0350P-120-C) | 120 VAC 输入、350 mA、6–32 V 输出，支持相位调光。确认现场电源、负载、尺寸及是否接受调光型号；230 V 市电排除此件。[原厂规格书](https://www.hatchlighting.com/wp-content/uploads/2022/09/LC12-C-Case_Spec-Sheet_09142022.pdf) · [需求原帖](https://forum.digikey.com/t/alternative-for-es-led-driver-ld-cu3536af/73990) |
+
+**两条 DigiKey 原帖的需求确认（北京时间 2026-12-02）**　两条跟进均已发布，逐帖核对了正文与回帖链接。u-blox 已直接联系原发帖人。LED 已联系转述客户需求的 DigiKey 工作人员，尚未直接接触终端客户。两条均待回复，买家需求确认数新增 0。
+
+- **u-blox，23:49:02 发给 Jimmy**：Are you repairing an existing board that needs the LEA-6H-0-001 footprint, or can you revise the PCB for the MAX-M10S-00B? LCSC lists the MAX module in singles. If a redesign is possible, which interface does the board use, and what timing accuracy do you need from the pulse output? [第 4 楼回执](https://forum.digikey.com/t/obsolete-lea-6h-0-001/73354/4)
+- **LED，23:48:13 发给 Brian**：Mastervox in Canada lists the original LD-CU3536AF, and its product photo shows the ES label. Does that label match your customer’s driver? If they still need one, which country would it ship to, how many do they need, and when do they need them? That would help determine whether the original is a practical option. [第 2 楼回执](https://forum.digikey.com/t/alternative-for-es-led-driver-ld-cu3536af/73990/2)
+
 | 后续任务 | 负责人及依赖 | 验收标准 |
 |---|---|---|
 | 2S · Shopify 用途与 agent 身份（A3） | 产品负责人先确认真实场景。向买家展示商品并协助采购可按官方使用指南设计；内部市场监测、持续采集或长期建库需先取得覆盖该用途的许可或另选授权来源。 | 记录适用用途、保留期限与对外归属链接。具备用途依据后，在自有 HTTPS 域名发布兼容的 UCP profile，配置现有 PIGSY_SHOPIFY_UCP_PROFILE；首选 Signed 层，增加请求签名、公钥发布及换钥测试。仅 profile 的匿名调用保留为开发测试。 |

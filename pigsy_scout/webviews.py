@@ -17,6 +17,12 @@ from urllib.parse import quote, urlencode
 from . import workbench
 
 try:
+    from . import demand_pilot  # noqa: F401 - 导入即向主线注册需求线索运营批次路由
+    demand_pilot.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    demand_pilot = None
+
+try:
     from . import product_sources_ui  # noqa: F401 - 导入即向主线注册商品目录查询路由；缺失不影响页面
 except Exception:  # noqa: BLE001 - 可选模块
     product_sources_ui = None
@@ -261,6 +267,7 @@ def render_topbar(active_tab: str = "scouts") -> str:
         ("scouts", "探测流程", "/scouts"),
         ("sources", "数据源", "/sources"),
         ("batches", "批次记录", "/batches"),
+        ("demands", "需求线索", "/demand-pilot"),
     ]
     nav_links = []
     for key, label, href in tabs:

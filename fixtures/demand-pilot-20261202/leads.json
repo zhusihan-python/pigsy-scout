@@ -1,0 +1,342 @@
+{
+  "batch_id": "demand-pilot-20261202",
+  "title": "电子元件需求探测 · 2026-12-02 运营批次",
+  "data_class": "operational",
+  "record_source": "PRODUCT-SOURCES.md（2026-12-02 运营记录及两条复查小节）",
+  "recorded_at": "2026-12-02",
+  "quote_deadline_hours": 72,
+  "leads": [
+    {
+      "lead_id": "st-stm32l433rct6p",
+      "title": "试产缺料 · STM32L433RCT6P",
+      "status": "manual",
+      "posted_at": "2026-11-19",
+      "post_url": "https://community.st.com/stm32-mcus-products-25/concern-over-stock-levels-stm32l433rct6p-169499",
+      "post_summary": "开发者称投入 18 个月的设备因缺 MCU 延误试产板装配，11 月 21 日再次询问供货商，希望尽量保留硬件和固件。11 月 23 日说明板上未使用外部开关电源，可以修改 PCB，但担心试产前更换 MCU 需要重新验证。原帖已标为「已解决」，获选回复建议修改布局；作者未披露是否已改板、是否买到器件、首批用量、收货地或最迟到货日。",
+      "related_urls": [
+        {
+          "label": "原帖与采纳的回复",
+          "url": "https://community.st.com/stm32-mcus-products-25/concern-over-stock-levels-stm32l433rct6p-169499?postid=756268#post756268"
+        },
+        {
+          "label": "ST 社区发帖规则",
+          "url": "https://community.st.com/community-guidelines-160/why-predominantly-ai-generated-posts-and-replies-on-the-st-community-are-not-allowed-127282"
+        }
+      ],
+      "payer_keys": [],
+      "parts": [
+        {
+          "part": "STM32L433RCT6P",
+          "manufacturer": "STMicroelectronics",
+          "role": "原需求料号"
+        },
+        {
+          "part": "STM32L443RCT6",
+          "manufacturer": "STMicroelectronics",
+          "role": "需改板的替代（帖中其他用户提到）"
+        },
+        {
+          "part": "STM32L433RCT6",
+          "manufacturer": "STMicroelectronics",
+          "role": "需改板的替代（尚未获作者选用）"
+        }
+      ],
+      "next_check": "运营人员如在原帖跟进，先问试产是否仍在等带 P 的版本；若仍缺，再确认首批数量、收货国家或地区及最迟到货日，之后向同料号渠道核实可分配数量与出货日。原帖如反馈已解决采购，则关闭该线索。",
+      "receipts": [],
+      "supply_evidence": [
+        {
+          "part": "STM32L433RCT6P",
+          "channel": "ST 商城",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "缺货；原厂旧快照的「有货」标记已过时，未给出可订件数。",
+          "url": "https://estore.st.com/en/stm32l433rct6p-cpn.html"
+        },
+        {
+          "part": "STM32L433RCT6P",
+          "channel": "Mouser 印度站",
+          "basis": "上周索引快照",
+          "observed_at": "2026-12-02",
+          "observation": "现货 0，在订 1,920 件，预计 2027-02-22 到仓；厂家标准供期 52 周。",
+          "url": "https://www.mouser.in/en/ProductDetail/STMicroelectronics/STM32L433RCT6P?qs=5aG0NVq1C4w37CrDvhaloQ%3D%3D"
+        },
+        {
+          "part": "STM32L433RCT6P",
+          "channel": "DigiKey 美国站",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "现货 0，可接受欠单；810 件预计 2026-12-18 到仓，另 150 件预计 2027-12-01 到仓。尚无针对该试产批次的配额或送达日。",
+          "url": "https://www.digikey.com/en/products/detail/stmicroelectronics/STM32L433RCT6P/8257917"
+        },
+        {
+          "part": "STM32L433RCT6P",
+          "channel": "TME 国际站",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "库存 0；列厂家标准供期 13 周。",
+          "url": "https://www.tme.eu/en/details/stm32l433rct6p/st-microcontrollers/stmicroelectronics/"
+        },
+        {
+          "part": "STM32L433RCT6P",
+          "channel": "ODG Electronics",
+          "basis": "两周前卖家页索引",
+          "observed_at": "2026-12-02",
+          "observation": "香港发货、库存 6,004 件、1 件档 US$45.5927；实时商品页停在人机验证。当前可分配数量、批次来源和实际发货日待卖方确认，列为原件询价渠道。",
+          "url": "https://www.origin-ic.com/products/detail/STM32L433RCT6P/5336173"
+        },
+        {
+          "part": "STM32L443RCT6",
+          "channel": "DigiKey 美国站",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "托盘装现货 916 件，1 件档 US$7.35，10 件档 US$5.635/件，可小批量订购。改板与验证仍待作者决定，送达日取决于数量、下单时间和目的地。",
+          "url": "https://www.digikey.com/en/products/detail/stmicroelectronics/STM32L443RCT6/6132760"
+        },
+        {
+          "part": "STM32L433RCT6",
+          "channel": "立创商城",
+          "basis": "上月索引",
+          "observed_at": "2026-12-02",
+          "observation": "索引为 106 件。此型号也须改板，尚未获作者选用。",
+          "url": "https://www.lcsc.com/product-detail/C160656.html"
+        },
+        {
+          "part": "STM32L433RCT6",
+          "channel": "ST 商城目录",
+          "basis": "当日索引",
+          "observed_at": "2026-12-02",
+          "observation": "原厂商城缺货。",
+          "url": "https://estore.st.com/en/products/microcontrollers-microprocessors/stm32-32-bit-arm-174-cortex-174-mcus/stm32-ultra-low-power-mcus/stm32l4-series-page12.html?p=13"
+        }
+      ],
+      "author": "ST 社区原帖作者（未署名，试产设备开发者）",
+      "contact": null
+    },
+    {
+      "lead_id": "ublox-lea-6h-0-001",
+      "title": "停产替代 · u-blox LEA-6H-0-001",
+      "status": "contacted_poster",
+      "posted_at": "2026-11-10",
+      "post_url": "https://forum.digikey.com/t/obsolete-lea-6h-0-001/73354",
+      "post_summary": "用户寻找定位、授时模块，询问替换后硬件与配置需改多少。原帖回复指出封装和接口不同。",
+      "related_urls": [
+        {
+          "label": "需求原帖",
+          "url": "https://forum.digikey.com/t/obsolete-lea-6h-0-001/73354"
+        }
+      ],
+      "payer_keys": [],
+      "parts": [
+        {
+          "part": "LEA-6H-0-001",
+          "manufacturer": "u-blox",
+          "role": "原需求料号（已停产）"
+        },
+        {
+          "part": "MAX-M10S-00B",
+          "manufacturer": "u-blox",
+          "role": "候选替代"
+        }
+      ],
+      "next_check": "等待作者回复。若只接受原板维修，需核实同后缀余货、来源和批次；若允许改板，核对旧机使用 UART 还是 USB，以及授时脉冲的精度和配置要求。",
+      "receipts": [
+        {
+          "receipt_id": "ublox-reply-4",
+          "kind": "poster",
+          "recipient": "Jimmy（DigiKey TechForum 原帖作者）",
+          "sent_at": "2026-12-02T15:49:02Z",
+          "sent_at_local": "2026-12-02 23:49:02（北京时间）",
+          "body": "Are you repairing an existing board that needs the LEA-6H-0-001 footprint, or can you revise the PCB for the MAX-M10S-00B? LCSC lists the MAX module in singles. If a redesign is possible, which interface does the board use, and what timing accuracy do you need from the pulse output?",
+          "url": "https://forum.digikey.com/t/obsolete-lea-6h-0-001/73354/4",
+          "result": "待回复；买家需求确认数新增 0。",
+          "direction": "outbound",
+          "sender": "我方运营账号"
+        }
+      ],
+      "supply_evidence": [
+        {
+          "part": "LEA-6H-0-001",
+          "channel": "原厂早期数据表",
+          "basis": "原厂文档",
+          "observed_at": "2026-12-02",
+          "observation": "核对到完整型号；可交付库存和交期未知，本轮未找到该精确后缀有可核件数和发货日的渠道。",
+          "url": "https://lamss.mit.edu/herons/docs/LEA-6_DataSheet_GPS-G6-HW-09004.pdf#page=2"
+        },
+        {
+          "part": "LEA-6H-0-001",
+          "channel": "u-blox 系列停产通知",
+          "basis": "原厂文档",
+          "observed_at": "2026-12-02",
+          "observation": "LEA-6H 系列最后发货日为 2024-01-31。",
+          "url": "https://www.mouser.com/PCN/u-blox_u_blox6_Modules_EOL_UBX_23001070.pdf"
+        },
+        {
+          "part": "MAX-M10S-00B",
+          "channel": "立创商城",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "C4153167 显示 733 件可发，1 件起订，单件 US$10.8995。",
+          "url": "https://www.lcsc.com/product-detail/C4153167.html"
+        },
+        {
+          "part": "MAX-M10S-00B",
+          "channel": "Mouser 美国站",
+          "basis": "上周索引快照",
+          "observed_at": "2026-12-02",
+          "observation": "0 件，首批在订 14,814 件预计 2027-01-04 到仓；超量厂家供期 18 周。",
+          "url": "https://www.mouser.com/en/ProductDetail/u-blox/MAX-M10S-00B?qs=sGAEpiMZZMu3sxpa5v1qruWiePTuESx6CbUcaFAUPLg%3D"
+        },
+        {
+          "part": "MAX-M10S-00B",
+          "channel": "原厂数据表",
+          "basis": "原厂文档",
+          "observed_at": "2026-12-02",
+          "observation": "提供 UART、I²C 和 TIMEPULSE，原生 USB 不在其接口列表中；封装与原件不同。",
+          "url": "https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf"
+        }
+      ],
+      "author": "Jimmy（DigiKey TechForum 原帖作者）",
+      "contact": "Jimmy（DigiKey TechForum 原帖作者）"
+    },
+    {
+      "lead_id": "led-ld-cu3536af",
+      "title": "客户请求转述 · ES LD-CU3536AF 恒流 LED 驱动器",
+      "status": "contacted_relay",
+      "posted_at": "2026-12-01",
+      "post_url": "https://forum.digikey.com/t/alternative-for-es-led-driver-ld-cu3536af/73990",
+      "post_summary": "DigiKey 工作人员转述客户正在寻找恒流 LED 驱动器的替代品，并给出两个候选。客户身份及需求规模未知。",
+      "related_urls": [
+        {
+          "label": "需求原帖",
+          "url": "https://forum.digikey.com/t/alternative-for-es-led-driver-ld-cu3536af/73990"
+        }
+      ],
+      "payer_keys": [],
+      "parts": [
+        {
+          "part": "LD-CU3536AF",
+          "manufacturer": "ES",
+          "role": "原需求料号"
+        },
+        {
+          "part": "APC-12-350",
+          "manufacturer": "MEAN WELL",
+          "role": "候选替代"
+        },
+        {
+          "part": "LC12-0350P-120-C",
+          "manufacturer": "Hatch",
+          "role": "候选替代"
+        }
+      ],
+      "next_check": "等待转述人回复。需取得原件铭牌、输入电压、灯串工作电压及安装尺寸，才能判断哪个候选合用；尚未直接接触终端客户。",
+      "receipts": [
+        {
+          "receipt_id": "led-reply-2",
+          "kind": "relay",
+          "recipient": "Brian（DigiKey 工作人员，转述客户需求）",
+          "sent_at": "2026-12-02T15:48:13Z",
+          "sent_at_local": "2026-12-02 23:48:13（北京时间）",
+          "body": "Mastervox in Canada lists the original LD-CU3536AF, and its product photo shows the ES label. Does that label match your customer’s driver? If they still need one, which country would it ship to, how many do they need, and when do they need them? That would help determine whether the original is a practical option.",
+          "url": "https://forum.digikey.com/t/alternative-for-es-led-driver-ld-cu3536af/73990/2",
+          "result": "待回复；买家需求确认数新增 0。",
+          "direction": "outbound",
+          "sender": "我方运营账号"
+        }
+      ],
+      "supply_evidence": [
+        {
+          "part": "LD-CU3536AF",
+          "channel": "ES 原厂",
+          "basis": "原厂文档",
+          "observed_at": "2026-12-02",
+          "observation": "有产品页，供量和交期未知；数据表对应列为 350 mA、3–36 V、额定最大 8 W。",
+          "url": "https://www.esop-power.com/products_detail/58.html"
+        },
+        {
+          "part": "LD-CU3536AF",
+          "channel": "Candela",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "同号条目标为 MAGTECH，加州和宾州两仓均为 0 件；品牌对应关系待核。",
+          "url": "https://www.candelacorp.com/product/LD-CU3536AF"
+        },
+        {
+          "part": "LD-CU3536AF",
+          "channel": "Mastervox（加拿大）",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "商品规格和图片铭牌与原型号相符，有货，CA$19.99/件；数量、具体出货日待确认。",
+          "url": "https://www.mastervox.com/en/new-products/ldcu3536af-led-driver-cc-350ma-3-36v"
+        },
+        {
+          "part": "LD-CU3536AF",
+          "channel": "Mastervox 商品铭牌照片",
+          "basis": "商品图片",
+          "observed_at": "2026-12-02",
+          "observation": "照片显示 ES 标签。",
+          "url": "https://assets.1.commercebuild.com/ad7cb032b5d5109c597ccff4162d0fbf/contents/LDCU3536AF/thumbnail/big_ldcu3536af.jpg"
+        },
+        {
+          "part": "APC-12-350",
+          "channel": "ECAS",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "18 件可立即发货；350 mA、9–36 V，尺寸 77 × 40 × 29 mm。",
+          "url": "https://store.ecas.ro/ro/products/mean-well-apc-12-350?variant_id=variant_01KWKK70ZTHWK3V9HB710G6HN7"
+        },
+        {
+          "part": "APC-12-350",
+          "channel": "MEAN WELL 原厂规格书",
+          "basis": "原厂文档",
+          "observed_at": "2026-12-02",
+          "observation": "注 5 排除欧盟和中国的 LED 灯具用途；须核安装地、用途、灯串电压及安装空间。",
+          "url": "https://www.meanwell.com/Upload/PDF/APC-12/APC-12-SPEC.PDF"
+        },
+        {
+          "part": "LC12-0350P-120-C",
+          "channel": "Super Bright LEDs",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "有货，未公布数量。常规订单按美国中部时间工作日 15:00 前通常当天发，FedEx 或零担订单截止 13:00。",
+          "url": "https://www.superbrightleds.com/lc12-0350p-120-c"
+        },
+        {
+          "part": "LC12-0350P-120-C",
+          "channel": "Super Bright LEDs 发货规则",
+          "basis": "渠道政策页",
+          "observed_at": "2026-12-02",
+          "observation": "发货截止时间规则。",
+          "url": "https://www.superbrightleds.com/shipping-info"
+        },
+        {
+          "part": "LC12-0350P-120-C",
+          "channel": "Candela",
+          "basis": "当日实页",
+          "observed_at": "2026-12-02",
+          "observation": "两仓当日为 0 件。",
+          "url": "https://www.candelacorp.com/product/LC12-0350P-120-C"
+        },
+        {
+          "part": "LC12-0350P-120-C",
+          "channel": "DigiKey 候选分销页",
+          "basis": "渠道商品页",
+          "observed_at": "2026-12-02",
+          "observation": "候选分销页面，未取得件数。",
+          "url": "https://www.digikey.com/en/products/detail/hatch-lighting/LC12-0350P-120-C/19188606"
+        },
+        {
+          "part": "LC12-0350P-120-C",
+          "channel": "Hatch 原厂规格书",
+          "basis": "原厂文档",
+          "observed_at": "2026-12-02",
+          "observation": "120 VAC 输入、350 mA、6–32 V 输出，支持相位调光；230 V 市电排除此件。",
+          "url": "https://www.hatchlighting.com/wp-content/uploads/2022/09/LC12-C-Case_Spec-Sheet_09142022.pdf"
+        }
+      ],
+      "author": "Brian（DigiKey 工作人员，转述客户需求）",
+      "contact": "Brian（DigiKey 工作人员，转述客户需求）"
+    }
+  ],
+  "first_discovered_at": "2026-12-02"
+}

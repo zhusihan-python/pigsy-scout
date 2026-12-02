@@ -1,0 +1,99 @@
+{
+  "batch_id": "demand-pilot-20261203",
+  "title": "第二批电子元件采购与指定版本需求",
+  "data_class": "operational",
+  "record_source": "DEMAND-PILOT.md 第二批论坛探测",
+  "recorded_at": "2026-12-03",
+  "quote_deadline_hours": 72,
+  "leads": [
+    {
+      "lead_id": "digikey-73873",
+      "title": "寻找未编程的已停产 NXP MCU",
+      "status": "manual",
+      "posted_at": "2026-11-27",
+      "post_url": "https://forum.digikey.com/t/pn-mc68hc705c9acp-mc705c9acpe/73873",
+      "author": "procurement15（DigiKey TechForum 原帖作者）",
+      "post_summary": "发帖人 procurement15 寻找两款料号之一或厂商推荐的兼容替代，必须可写入现有固件，封装与规格兼容。数量、交货地、日期及付款方未知。",
+      "related_urls": [],
+      "payer_keys": [],
+      "parts": [
+        {
+          "part": "MC68HC705C9ACP",
+          "manufacturer": "NXP / Freescale",
+          "role": "原帖可接受料号之一"
+        },
+        {
+          "part": "MC705C9ACPE",
+          "manufacturer": "NXP / Freescale",
+          "role": "原帖可接受料号之一"
+        }
+      ],
+      "next_check": "核实对应库存批次的封装、空白 OTP 状态、样品可得性与发运日，再判断是否满足现有固件要求。",
+      "receipts": [],
+      "supply_evidence": [
+        {
+          "part": "MC705C9ACPE",
+          "channel": "NXP",
+          "basis": "原厂产品页",
+          "observed_at": "2026-12-03",
+          "observation": "产品已停产。",
+          "url": "https://www.nxp.com/products/68HC705C9A?tab=Package_Quality_Tab"
+        },
+        {
+          "part": "MC705C9ACPE",
+          "channel": "ComSIT",
+          "basis": "当日实页",
+          "observed_at": "2026-12-03",
+          "observation": "卖方列出 Freescale 同号库存 270 件；未取得空白可编程证明、供货保留或确切交期。",
+          "url": "https://parts.com-sit.com/part/132589/freescale-mc705c9acpe"
+        },
+        {
+          "part": "MC68HC705C9ACP",
+          "channel": "Allelco",
+          "basis": "当日实页",
+          "observed_at": "2026-12-03",
+          "observation": "卖方标称 14,750 件可供；尚无可验证批次及未编程证明，交期未知。",
+          "url": "https://www.allelcoelec.com/productdetails/Freescale-NXP-Semiconductors/MC68HC705C9ACP.html"
+        }
+      ]
+    },
+    {
+      "lead_id": "digikey-73984",
+      "title": "指定修订版的 Würth 滑动开关",
+      "status": "manual",
+      "posted_at": "2026-12-01",
+      "post_url": "https://forum.digikey.com/t/question-for-450301014042/73984",
+      "author": "simmikan2022（DigiKey TechForum 原帖作者）",
+      "post_summary": "发帖人 simmikan2022 问能否指定购买 001.003 版、24 VDC / 300 mA 的出货批次。论坛答复指出按相同可订料号出库无法指定版本。尚无数量、收货地或采购单。",
+      "related_urls": [],
+      "payer_keys": [],
+      "parts": [
+        {
+          "part": "450301014042",
+          "manufacturer": "Würth Elektronik",
+          "role": "指定修订 001.003"
+        }
+      ],
+      "next_check": "需取得挂钩具体批次的修订、额定条件与可交付数量，再核交期。",
+      "receipts": [],
+      "supply_evidence": [
+        {
+          "part": "450301014042",
+          "channel": "Würth Elektronik",
+          "basis": "原厂数据表",
+          "observed_at": "2026-12-03",
+          "observation": "修订 001.003 表列 24 VDC / 300 mA。未证明任何在库批次符合该修订。",
+          "url": "https://www.we-online.com/en/components/products/datasheet/450301014042.pdf#page=2"
+        },
+        {
+          "part": "450301014042",
+          "channel": "DigiKey 美国站",
+          "basis": "约两周前索引",
+          "observed_at": "2026-12-03",
+          "observation": "同订购料号列出 7,294 件、厂家标准供期 15 周，目录仍为 12 V / 500 mA。能指定交付 001.003 的数量和时间未知。",
+          "url": "https://www.digikey.com/en/products/detail/w%C3%BCrth-elektronik/450301014042/5209104?s=N4IgjCBcoLQBxVAYygMwIYBsDOBTANCAPZQDaIA7AMwBMIhYF194NAnBS2G4ywKxs2VFgDYwNAAwgAugL5A"
+        }
+      ]
+    }
+  ]
+}
