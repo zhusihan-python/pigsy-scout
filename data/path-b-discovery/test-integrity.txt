@@ -1,0 +1,17 @@
+== test_creator_discovery.py
+  Base: 0 个测试；重复=无；无断言=无；截断名=无
+  OutcomeRuleTests: 6 个测试；重复=无；无断言=无；截断名=无
+  WindowRuleTests: 3 个测试；重复=无；无断言=无；截断名=无
+  ActiveFollowerTests: 3 个测试；重复=无；无断言=无；截断名=无
+  DedupAndInputRuleTests: 6 个测试；重复=无；无断言=无；截断名=无
+== test_creator_discovery_permissions.py
+  FieldPermissionTests: 7 个测试；重复=无；无断言=无；截断名=无
+== test_creator_discovery_workbench.py
+  RunTests: 8 个测试；重复=无；无断言=无；截断名=无
+  SaveRuleTests: 3 个测试；重复=无；无断言=无；截断名=无
+  RegisteredFileTests: 4 个测试；重复=无；无断言=无；截断名=无
+  ReplayIsolationTests: 4 个测试；重复=无；无断言=无；截断名=无
+  ViewTests: 7 个测试；重复=无；无断言=无；截断名=无
+  FileSwapTests: 3 个测试；重复=无；无断言=无；截断名=无
+  FinalRevisionTests: 8 个测试；重复=无；无断言=无；截断名=无
+问题数: 0 | 测试方法总数: 62

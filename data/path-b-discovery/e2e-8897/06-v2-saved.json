@@ -1,0 +1,27 @@
+{
+  "edit": "/scouts/scout-a5a70df375/edit?base=ver-bb8d668536",
+  "kpis": [
+    "累计版本 2",
+    "运行次数 1",
+    "命中账号（本次 / 累计） 5 / 5",
+    "待核实账号（本次 / 累计） 6 / 6",
+    "画像带来的商机 0"
+  ],
+  "notices": [
+    "配置已保存；旧版本保留且未被覆盖。"
+  ],
+  "url": "http://127.0.0.1:8897/scouts/scout-a5a70df375?notice=%E9%85%8D%E7%BD%AE%E5%B7%B2%E4%BF%9D%E5%AD%98%EF%BC%9B%E6%97%A7%E7%89%88%E6%9C%AC%E4%BF%9D%E7%95%99%E4%B8%94%E6%9C%AA%E8%A2%AB%E8%A6%86%E7%9B%96%E3%80%82",
+  "versions": [
+    "采集来源 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=source",
+    "入池去重 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=pooling",
+    "初筛规则 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=screening",
+    "粗排 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=coarse",
+    "精排 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=fine",
+    "验证 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=validation",
+    "实施 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=implementation",
+    "交付 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=delivery",
+    "维护 /scouts/scout-a5a70df375?version=ver-bb8d668536&stage=maintenance",
+    "查看 /scouts/scout-a5a70df375?version=ver-bb8d668536",
+    "查看 /scouts/scout-a5a70df375?version=ver-5e39ad97ab"
+  ]
+}

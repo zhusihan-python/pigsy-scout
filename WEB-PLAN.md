@@ -30,9 +30,9 @@
 
 视觉沿用[探测流程总览](design/scout-overview-v3.png)、[流程编辑](design/scout-editor-v3.png)、[数据源](design/scout-data-sources-v2.png)和[小野猪标志](design/pigsy-scout-boar.png)。三个顶级入口共用同一导航；设计稿中的数字只作示例。
 
-## 待办 · 路径 B 按条件发现博主
+## 路径 B 按条件发现博主
 
-2026-12-03 登记，待开发，对应 A1、A2、A3。当前路径 B 读取授权运营文件，默认提供模拟样本。[数据源选择](pigsy_scout/webviews.py) · [路径 B 连接器约束](pigsy_scout/workbench.py)
+2026-12-03 登记，对应 A1、A2、A3。文件筛选及 Web 流程已通过模拟验收，真实平台联验待授权。路径 B 支持博主发现导出，也保留原有授权需求运营文件入口。[数据源选择](pigsy_scout/webviews.py) · [工作台运行逻辑](pigsy_scout/workbench.py)
 
 入口为「新增或编辑 Scout → 路径 B → 数据源」。运营选择平台、数据来源及筛选条件，预览命中的账号、命中理由和缺失字段，再保存配置。候选博主按平台账号 ID 去重。受众求购或 DIY 证据仍沿用现有需求评估流程；仅命中博主画像时计入发现的账号。
 
@@ -45,6 +45,126 @@
 **实施顺序。** 先用一份获准使用的导出文件验证筛选流程。平台候选为 YouTube、TikTok、Instagram。三个平台均有面向品牌的博主发现入口。逐个平台核对可用账号范围、支持字段、程序化查询或导出权限及允许用途，选第一个具备所需授权的平台做生产联验。[YouTube Creator Partnerships](https://support.google.com/google-ads/answer/16901401?hl=en) · [TikTok One](https://ads.tiktok.com/resources/help/article/how-to-find-creators-who-work-with-tiktok-one?lang=en) · [Instagram Creator Marketplace](https://about.fb.com/news/2024/02/creator-marketplace-for-brands-and-creators-to-collaborate-on-instagram/)
 
 **验收。** 从新建页配置「DIY、博主所在地美国、粉丝 1 万至 10 万、近 30 天增长率至少 5%」，保存并重新打开，预览和正式运行在相同输入下得到相同账号。用命中、边界值、未命中、缺字段和无授权样本核对结果。缺少必选条件值的账号单列待核实，来源不提供的条件在配置时说明。编辑阈值可追溯命中差异；重复运行不增加独立账号或买家确认数。回放和真实来源分别记验收结果。
+
+### 本次实施与复核
+
+**Codex 签收（2026-12-03）。** 本地模拟版本通过。打开[路径 B 新建页](http://127.0.0.1:8897/scouts/new?path_type=creator)可切换来源、设置条件并预览，另有[已保存的示例 Scout](http://127.0.0.1:8897/scouts/scout-a5a70df375)。
+
+| 复核项 | 签收依据 |
+|---|---|
+| 需求（Spec） | DIY、美国、1 万至 10 万粉丝及近 30 天增长率至少 5%。18 行去重为 17 个账号，5 个命中、6 个待核实、6 个排除。浏览器完成新建、切源、预览、保存、重开、运行、改阈值和版本对比。阈值从 5% 到 6% 再回到 5%，当批命中依次为 5、3、5，累计命中保持 5，画像新增商机为 0。[预览](data/path-b-discovery/e2e-8897/02-preview.json) · [收紧阈值](data/path-b-discovery/e2e-8897/07-detail-after-v2.json) · [放宽阈值](data/path-b-discovery/e2e-8897/08-detail-after-v3.json) |
+| 规范与数据流（Standards） | 两项重点返工已复核。跨版本累计账号取历次可见命中并集。撤回用途或用于筛选的字段授权后，历史运行和对比页隐藏可反推出受限字段的账号与结果；重试读取冻结版本并重查当前权限。[浏览器撤权证据](data/path-b-discovery/e2e-8897/13-compare-and-detail-blocked.json) · [恢复记录](data/path-b-discovery/e2e-8897/15-restored.json) |
+| 同修订运行 | GLM-5.4 执行最终全量 698 项，通过，退出码 0。开始和结束的文件清单摘要一致，SHA-256 前缀为 `460ece8770a2`。真实博主导出与平台在线查询按用户选择留待授权。[最终全量日志](data/path-b-discovery/full-regress-final.log) · [文件指纹](data/path-b-discovery/sha256-final.txt) |
+
+计划基线为 `c5709b5`。ZCode 中的 GLM-5.4 实现并执行验证，Codex 复核同一修订的配置、数据流和验收记录。
+
+| 顺序 | 交付内容 | 验收依据 |
+|---|---|---|
+| 1 · 授权文件与筛选 | 读取字段能力及来源，按平台账号去重，分别记录匹配、缺项与排除原因，兼容既有博主运营输入。 | A2、A3。检查区间边界、零基期、缺失授权及活跃粉丝口径。 |
+| 2 · 配置到运行 | 在路径 B 的新增和编辑页设置条件并预览。保存版本后可重开并正式运行，查看当次账号和依据。 | A1、A2。用上方 DIY 场景对比预览与运行，改阈值后核对差异和漏斗计数。 |
+| 3 · 平台联验 | 按允许的用途和字段，选择有可用授权的平台或导出进行实测。记录测试账号覆盖和获取时间。 | A1、A3。模拟、真实授权文件与平台在线调用分别记结论。缺授权时列出所需材料。 |
+
+### 阶段交接 1 · 实现完成，页面取证与全量待续（GLM，2026-12-03，待 Codex 复核）
+
+**设置**：项目 `/Volumes/ExternalSD/projects/pigsy-scout`，模型 GLM-5.4，思考强度低，基线 `main c5709b5`。未提交、未推送、未联系博主。会话按 60% 上限交接，本节由新会话续写。
+
+**完成标准（机械判定）**：① `python3 -m unittest discover -s tests` exit 0；② 隔离实例真实页面完成 新建→切源→预览→保存→重开→运行→改版→重跑 并留 HTML/截图；③ 本节含同修订指纹、可访问链接与生产阻塞说明。
+
+**已改动**（均为工作区，未提交）
+- 新增 `pigsy_scout/creator_discovery.py`：合规导出文件解析、字段能力 × 来源权限脱敏、筛选评估、`平台:账号ID` 去重。
+- 新增 `pigsy_scout/creator_discovery_ui.py`：筛选条件区块、原生预览端点（`POST /scouts/preview-creator`、`/scouts/<id>/preview-creator`，整份表单提交，按钮用 `formaction`）、演示入口 `GET /creator-discovery`（顶部导航「路径 B · 发现博主」）。
+- `workbench.py`：新连接器 `creator_discovery`（接入方式 `creator_export_file`）、随库模拟源 `creator-discovery-simulated`、保存校验、采集前字段权限阻断、单次读取后冻结**脱敏**输入、历史运行读取时按当前授权重新投影、画像统计。
+- `webviews.py` / `web.py` / `webfollow.py` / `config.py` / `webstatic/app.js`：路径 B 表单接入、数据源字段权限登记、回放默认来源排除、W4 不把画像命中计入商机、切源脚本。
+- 样本 `fixtures/creator-discovery/simulated-youtube.json`（18 条模拟账号，含重复 1 条；全部为夹具构造）。
+
+**已定口径（多轮 review 合并）**：增长窗口天数须等于起止间隔且以导出观察日为锚；来源直接报告的净增（可为负）可单独筛，增长率须有允许留存的可比快照两端且期初 > 0，来源报告的 rate_pct 不绕过；`comparable` 缺省按不可比；禁止留存的快照原数不冻结；活跃粉丝只认 `followers_only is True` 且 `deduplicated is True`，互动账号数走替代指标；待核实不计命中；受众性别分布只列示、权限独立；错误与日志不回显字段值；只能读数据源登记的文件；显式回放在任何持久化前拒绝 operational；预览与运行同一评估时点；重试不重读导出、按冻结输入 ∩ 当前授权再脱敏；`delay` 后重读数据源；撤权后历史运行详情重新投影；画像带来的商机为 0（发现数只认命中）。
+
+**平台官方核实（find-docs，子代理读官方页；未做任何登录或凭据操作）**
+- YouTube Creator Partnerships（Google Ads 内，活跃账户可用，联系方式功能需分配与验证）：[功能与筛选项](https://support.google.com/google-ads/answer/16901401?hl=en)、[准入](https://support.google.com/google-ads/answer/15471603?hl=en)；程序化仅 Google Ads API `ContentCreatorInsightsService.GenerateCreatorInsights`（Beta、白名单、需数据合规审计）：[文档](https://developers.google.com/google-ads/api/docs/insights/creator-insights)。**列表导出：官方文档未见（待核）**。
+- TikTok One Creator Marketplace（需企业认证）：[找博主与字段](https://ads.tiktok.com/resources/help/article/how-to-find-creators-who-work-with-tiktok-one?lang=en)；TikTok One API `GET /open_api/v1.3/tto/tcm/creator/discover/`（需开发者应用与合作伙伴经理审批）：[文档](https://business-api.tiktok.com/portal/docs?id=1825017307843585)；导出仅项目报表：[说明](https://ads.tiktok.com/resources/help/article/about-tiktok-one-campaign-reporting?lang=en)；数据只能用于 TikTok One 产品：[条款](https://ads.tiktok.com/resources/article/tiktok-one-terms-of-service?lang=en)。**博主检索结果导出：未见文档（待核）**。
+- Instagram creator marketplace（Meta Business Suite，需支持地区与已验证商业资产）：[功能](https://www.facebook.com/business/help/409900697639125)、[资格](https://www.facebook.com/business/help/27735909062705411)、[使用限制](https://www.facebook.com/business/help/488723392994445)；Creator Discovery API `GET /{ig-user-id}/creator_marketplace_creators`（权限需高级访问审核）：[文档](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/creator-marketplace.md)。**导出仅见 CSV 上传，导出能力待核**。
+- 以上子代理报告中的链接由其读取官方页得出，我未逐条复开；标「待核」的三项导出能力在新会话复核前不得作为生产依据。
+
+**生产阻塞**：三个工作台库（只读查询来源名，未读 config_json 与密钥）均无 YouTube / TikTok / Instagram 数据源，项目内无平台导出文件，环境变量无相关凭据名。真实联验所需：平台品牌账号与企业认证、API 应用审批（白名单 / 合作伙伴经理 / 高级访问）、各字段（尤其本人披露的国籍性别、受众性别分布）允许用于筛选与留存的授权记录。当前只有模拟回放，不代表任何真实平台导出。
+
+**已验证**
+- 专项回归 62 项通过（`python3 -m unittest tests.test_creator_discovery tests.test_creator_discovery_permissions tests.test_creator_discovery_workbench` → `Ran 62 tests … OK`），分三个文件、每方法一个独立断言点；AST 检查无重复方法名、无无断言测试、无截断名：[收据](data/path-b-discovery/test-integrity.txt)。
+- 上一轮全量曾因回放默认来源把新连接器算作采购来源而 3 项失败，已在 `web.py` 修正。修正后的全量在会话结束时跑完：`python3 -m unittest discover -s tests` → exit 0，`Ran 692 tests in 300.350s OK`，0 失败 0 错误（[日志](data/path-b-discovery/full-regress.log)、[退出码](data/path-b-discovery/full-regress.exit)）。该轮启动于 `app.js` 切源脚本与筛选控件标注补丁**之前**，这两处改动只有专项回归与 JS 语法检查覆盖，新会话须再跑一次全量。
+
+**待做（新会话按序）**
+1. 重跑全量并存证（覆盖切源脚本补丁）：`python3 -m unittest discover -s tests > data/path-b-discovery/full-regress.log 2>&1; echo "exit=$?" > data/path-b-discovery/full-regress.exit`。
+2. 启动隔离实例（8893 已被另一 Python 进程占用，**勿动 8892**）：`python3 -m pigsy_scout web --port 8897 --replay --workbench-db data/path-b-discovery/workbench.sqlite`，从 `/scouts/new?path_type=creator` 普通入口操作（不经 preset）：选中「博主发现导出（模拟样本）」→ 切到「博主授权运营输入」再切回，核对筛选控件与权限提示随来源变化、已填名称与条件保留 → 预览 → 保存 → 重开 → 运行 → 改阈值存新版本 → 重跑与版本对比。需真实浏览器截图加只读 DOM 状态作证据（`app.js` 的切源脚本只做了语法检查，**尚未在浏览器里验证**）。
+3. 在数据源页把模拟源的「受众性别分布」勾选为授权后重跑，核对详情页显示分布；撤回后核对历史运行不再显示。
+4. 重算同修订指纹（`data/path-b-discovery/sha256-session1.txt` 为阶段指纹，总指纹前缀 `d4d3aa1eba10e83e`；后续再改文件须重算），写最终交付记录替换本小节的「待做」。
+5. 已知小项：`_fmt_rate` 对浮点会显示 `5.0001%`（可接受，未改）；演示页的预填入口 `preset=diy-us` 只指向随库模拟源。
+
+**下一条命令**：`cd /Volumes/ExternalSD/projects/pigsy-scout && cat data/path-b-discovery/full-regress.exit; tail -4 data/path-b-discovery/full-regress.log`
+
+> 上方「待做」已由阶段交接 2 全部完成。`full-regress.log` / `full-regress.exit` 已被后续一次全量覆盖（698 项、1 个旧测试 error），不再是上节「已验证」所述的 692 项结果；最终结果以 `full-regress-final.*` 为准。
+
+### 阶段交接 2 · 最终浏览器验收与两项关键复核（GLM，2026-12-03，模拟范围已签收）
+
+**设置**：项目 `/Volumes/ExternalSD/projects/pigsy-scout`，分支 `main`，基线 `c5709b5`，模型 GLM-5.4，思考强度低。全部改动在工作区，**未提交、未推送、未外联、未读密钥、未自动创建博主商机**。8892 / 8893 两个既有实例全程未动。
+
+**完成标准（机械判定）与结果**
+
+| 标准 | 结果 |
+|---|---|
+| 最终修订 `python3 -m unittest discover -s tests` 退出码 0 | **通过**：`Ran 698 tests in 305.084s OK`，exit `0`。UTC `2026-12-02T18:45:46Z` 开始、`18:50:52Z` 结束，期间零实现修改（起止指纹 `diff_rc=0`）。[日志](data/path-b-discovery/full-regress-final.log) · [退出码](data/path-b-discovery/full-regress-final.exit) · [开始](data/path-b-discovery/full-regress-final.start.txt) · [结束](data/path-b-discovery/full-regress-final.end.txt) · [修订核对](data/path-b-discovery/sha256-final-revcheck.txt) |
+| 专项回归 | `tests.test_creator_discovery` + `…_permissions` + `…_workbench` + `tests.test_webviews`：`Ran 86 tests … OK`，exit 0（[日志](data/path-b-discovery/targeted-regress.log)，早于最后一次只动测试的修订）。路径 B 专项 67 项（上一阶段 62 + 本阶段 5） |
+| 同修订指纹 | 41 个文件逐一列名（[清单](data/path-b-discovery/final-files.txt)），非空（[sha256-final.txt](data/path-b-discovery/sha256-final.txt)），总指纹 `460ece8770a2bcf638003eaa1af1d7ee216c55d14aa800bfe7fb0794383e336f`。前缀与 Codex 在全量运行中实取的六个值一致：core `01c67849`、workbench `c40e89ee`、UI `1e183641`、webviews `337f88bd`、JS `0d0fe697`、test_workbench `025b1ed9` |
+| 隔离实例真实浏览器全链路 | **通过**，见下表。证据 50 个文件在 `data/path-b-discovery/e2e-8897/` |
+
+**指纹与日志的如实说明**
+- 中途四次全量因修订变化或被我主动停止，均不作依据。其中 UTC `18:38:25–18:43:37` 的一次（[日志](data/path-b-discovery/full-regress.log)，exit `1`）是 `Ran 698 … FAILED (errors=1)`，失败项为旧测试 `test_webviews.py` 的 `test_custom_source_prefill_uses_selected_endpoint_not_builtin_fixture`：断言把 `data-endpoint` 紧跟 `data-source-kind` 的属性顺序写死，单独跑和按模块跑都通过，只在全量顺序下出错。**该次不是通过**。
+- 那一次的起始指纹文件为空（zsh 下未加引号的变量不分词，`shasum` 收到一个不存在的路径）。起始指纹未留证；修订由 Codex 在运行中实取的六个前缀确认，并由最终一次的完整起止指纹复核。
+- 修复只动测试：先取选中的 `<option>` 标签，再按属性读取 `data-source-kind`（仍断言为 `replay_file`）与 `data-endpoint`，保留「预填必须等于所选来源端点」的原意。产品代码未改，8897 上的服务与已取证的浏览器收据仍是同一份产品修订。失败的顺序依赖根因未单独定位——确信度**中**。
+
+**可访问入口（服务运行中，隔离库 `data/path-b-discovery/workbench-8897.sqlite`，`--replay`）**
+
+| 入口 | 链接 |
+|---|---|
+| 正常入口 | [新建 Scout（路径 B）](http://127.0.0.1:8897/scouts/new?path_type=creator) · [Scout 列表](http://127.0.0.1:8897/scouts) · [数据源页](http://127.0.0.1:8897/sources/creator-discovery-simulated) |
+| 演示入口 | [路径 B · 发现博主](http://127.0.0.1:8897/creator-discovery)（顶部导航「路径 B · 发现博主」） |
+| 已运行 Scout | [路径B DIY 美国博主发现验收](http://127.0.0.1:8897/scouts/scout-a5a70df375)（v1 / v2 / v3，5 次成功运行） · [路径B 传统受众需求（兼容）](http://127.0.0.1:8897/scouts/scout-5ed856fad5) |
+| 结果 | [v1 · 5%](http://127.0.0.1:8897/runs/run-ff22860c82) · [v2 · 6%](http://127.0.0.1:8897/runs/run-a286d5083f) · [v3 · 降回 5%](http://127.0.0.1:8897/runs/run-7afdf059ac) · [对比 5%→6%](http://127.0.0.1:8897/runs/compare?run_a=run-ff22860c82&run_b=run-a286d5083f) · [对比 6%→5%](http://127.0.0.1:8897/runs/compare?run_a=run-a286d5083f&run_b=run-7afdf059ac) · [账号详情](http://127.0.0.1:8897/runs/run-7afdf059ac/items/youtube%3AUC-hit-01) · [传统运行](http://127.0.0.1:8897/runs/run-f7e9153077) |
+| 重启 | `python3 -m pigsy_scout web --port 8897 --replay --workbench-db data/path-b-discovery/workbench-8897.sqlite`（[日志](data/path-b-discovery/server-8897.log)） |
+
+**浏览器实测**（ZCode 内置浏览器，原生表单提交；从 `/scouts/new?path_type=creator` 普通入口手工填写，**未经 preset**）
+
+| 步骤 | 读数 | 证据（`e2e-8897/`） |
+|---|---|---|
+| 切源 | 选「博主发现导出（模拟样本）」→「博主授权运营输入」→ 切回。切走时筛选控件与预览按钮全部禁用、来源提示显示、字段提示隐藏；切回后即时恢复，已填名称与 DIY / US / 1 万–10 万 / 5% 全部保留 | `01-switch-source-state.json` · `01-new-switch-back.png` |
+| 预览 | 导出内 18 条，去重后 17，重复 1；**命中 5 / 待核实 6 / 排除 6**；表单值保留 | `02-preview.html/.json/.png` |
+| 保存 → 重开 | 保存不触发采集；重开编辑页各条件与提交值一致 | `03-saved-detail.*` · `04-reopened-edit.*` |
+| 正式运行 v1 | 已完成；通过 5 / 待核实 6 / 淘汰 6，与预览相同输入得到相同账号 | `05-run-v1.*` |
+| 改阈值 6% → v2 重跑 | 通过 3 / 待核实 6 / 淘汰 8；详情「命中账号（本次 / 累计）3 / 5」 | `06-v2-saved.json` · `07-run-v2-6pct.*` · `07-detail-after-v2.json` |
+| 反向降回 5% → v3 重跑 | 通过 5 / 待核实 6 / 淘汰 6；「5 / 5」「6 / 6」，两个边界账号在两处均计入历次命中 | `08-run-v3-5pct.*` · `08-detail-after-v3.*` |
+| 版本对比 | 5%→6%：2 条结论变化（`UC-edge-low`、`UC-edge-high` 通过→淘汰），`passed 5→3`；6%→5% 反向对称 | `09-*` · `10-*` |
+| 去重 | 同配置再跑一次：仍 5 / 6 / 6，累计命中与待核实不变 | `16-dedup-rerun.json` |
+| 画像商机与确认 | 画像带来的商机 0；仅画像 Scout 存在时总览面板发现商机 0、有效 0、通过验证 0（模拟口径） | `16-overview-simulated.html` |
+| 受众性别分布 | 授权后重跑，账号详情显示「女 62% / 男 35% / 其他 / 未说明 3%」；撤回后同一运行显示「未知」。此前未授权时的旧运行保持「未知」 | `11-*` · `12-*` · `13-item-after-revoke-audience_gender.html` |
+| 筛选字段撤回 | 撤回「博主所在地」后，三次历史运行均返回授权阻断摘要，0 行，页面不含账号名与账号键；账号详情页 404；对比页返回阻断摘要、无配置与条目表；Scout 详情计数显示「—」 | `13-history-blocked.*` · `13-compare-blocked.html` |
+| 用途撤回 | 恢复地区、撤回 `creator_scouting` 后同样全部阻断 | `14-purpose-withdrawn.*` |
+| 恢复 | 勾回用途后历史明细恢复 17 行 | `15-restored.json` · `18-final-discovery-detail.*` |
+| 传统受众需求路径 | 切到「博主授权运营输入」，筛选区块禁用；保存、启用、运行完成，读 `fixtures/m2/simulated-creator-base.json`，通过 4 / 待核实 1 / 阻断 1，无画像结论区块，该 Scout「发现商机 6」 | `17-legacy-*` |
+
+**模拟源的当前状态（已恢复）**：与初始一致——类别、博主所在地、受众主要地区、粉丝数、粉丝增长、活跃粉丝、替代指标 7 项勾选；国籍、性别、受众性别分布 3 项未勾选；用途 `creator_scouting` 允许。取证中只改动过受众性别分布、博主所在地与用途三项，均已复原。
+
+**本阶段实际改动（相对阶段交接 1）**
+- `workbench.py`：`_scout_profile_stats` 区分「本次」（最近一次可见成功运行）与「累计」（历次按平台 + 账号 ID 并集）；历次命中优先，累计待核实、累计排除与之不重叠，累计命中数与 `_scout_discovered_count` 同源。`_decode_run` 不再镜像 `items_json` 等原始列。历史运行读取时：用途或数据源被撤回、或参与本次筛选的字段被撤回，整次运行返回授权阻断摘要（不列账号、姓名、命中与筛选条件，归档原件保留在库）；仅展示类字段撤回只移除该字段。`compare_runs` 遇受影响运行返回阻断摘要。`get_run_item` 对阻断运行报错。
+- `creator_discovery_ui.py` / `webviews.py` / `app.js`：阻断摘要与「本次 / 累计」的呈现；切源提示始终渲染、由脚本切换显隐；顶部导航加入「路径 B · 发现博主」并挂载预览与演示路由。
+- 浏览器取证中发现并修复的缺陷（均有回归）：① `creator_discovery_ui.register()` 从未被调用，预览端点与演示入口 404；② 演示入口 GET 处理器参数个数不符，500；③ 演示页 `<p>` 未闭合；④ 数据源详情页（授权与撤回的操作入口）在无表单回显时 500；⑤ 新建页把发现类来源的路径预填进「运营输入文件」框，切到另一来源再保存被拒。
+- 测试：`test_creator_discovery_workbench.py` 新增 5 项（反向降阈值、正向升阈值、累计不重叠、撤权阻断与对比阻断、路由挂载）；`test_webviews.py` 新增真实 HTTP GET 回归 1 项并修正上述顺序写死的断言。
+
+**边界与遗留（未实现，按约定只记录）**
+- 全部为**模拟回放**（`data_class=simulated`，夹具构造），不代表任何真实平台导出；真实联验仍受限于阶段交接 1 所列的授权缺口。
+- Scout 首次成功运行之前，详情页显示通用「发现商机 0」而不是画像计数条（此时没有可统计的运行）。
+- 版本对比的「配置项变化」把整个筛选条件字典原样打印，可读性差，未改。
+- 受众性别分布在授权之前产生的运行不会补显示，需授权后重跑——这是冻结口径的既定行为。
+- 平台官方深链沿用阶段交接 1（由子代理读取官方页得出，本阶段未复开、未外联）。**三家的博主检索结果导出能力均未见可证官方文档，记为待核**，不得作为生产依据。
+
+**初见审查**。多疑的读者会问：(1) 「累计命中取并集，会不会把后来被排除的账号也算命中？」——会，这是「历次命中」的定义，与发现数一致；本次计数另列，两者不混。(2) 「撤回一个筛选字段就阻断整次历史运行，是否过度？」——否则 `filters` 加逐账号结论可以反推出该字段的取值，这是需求指定的口径；只撤回展示类字段不受影响。(3) 「顺序依赖的失败没有定位根因，修测试算不算掩盖？」——断言改为按属性读取后仍严格要求选中来源是 `replay_file` 且端点正确，原意未弱化；根因未定位已如实标注。(4) 「698 项通过是否覆盖浏览器里的五个缺陷？」——①②③④ 有真实 HTTP 与渲染回归，⑤ 有预填断言，但没有端到端的「切源后保存」自动化用例，只有本次浏览器取证——确信度**中**。
 
 ## 实施顺序与验收
 

@@ -27,6 +27,13 @@ try:
 except Exception:  # noqa: BLE001 - 可选模块
     product_sources_ui = None
 
+from . import creator_discovery
+try:
+    from . import creator_discovery_ui  # noqa: F401 - 导入即向主线注册预览与演示路由
+    creator_discovery_ui.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    creator_discovery_ui = None
+
 
 PATH_LABELS = {
     "procurement": "跨境小批量采购（路径 A）",
@@ -56,6 +63,7 @@ ACCESS_MODE_LABELS = {
     "api": "公开接口",
     "replay_file": "录制回放包",
     "operator_file": "授权运营文件",
+    "creator_export_file": "博主发现合规导出",
     "rss": "RSS 订阅（待适配）",
     "web": "网页抓取（待适配）",
 }
@@ -268,6 +276,7 @@ def render_topbar(active_tab: str = "scouts") -> str:
         ("sources", "数据源", "/sources"),
         ("batches", "批次记录", "/batches"),
         ("demands", "需求线索", "/demand-pilot"),
+        ("creator-discovery", "路径 B · 发现博主", "/creator-discovery"),
     ]
     nav_links = []
     for key, label, href in tabs:
@@ -424,6 +433,14 @@ def parse_source_form(form: dict, *, existing_source: dict | None = None) -> dic
         if not allowed_purposes:
             allowed_purposes = ["forum_scouting"]
 
+    # 博主发现导出：平台与字段权限是数据源登记的一部分（勾选 = 运营记录的授权，未勾选一律 not_granted）
+    if "discovery_fields_present" in form:
+        config["platform"] = _form_str(form, "discovery_platform", "").strip().lower()
+        granted = set(_form_list(form, "field_permissions"))
+        config["field_permissions"] = {
+            f: ("granted" if f in granted else "not_granted") for f in creator_discovery.PERMISSION_FIELDS
+        }
+
     create_kwargs = {
         "name": name,
         "connector": connector,
@@ -449,6 +466,8 @@ def parse_source_form(form: dict, *, existing_source: dict | None = None) -> dic
         "rate_limit_per_hour": rate_limit,
         "endpoint_or_path": endpoint_or_path,
     }
+    if "discovery_fields_present" in form:
+        update_kwargs["config"] = config
     return {"create": create_kwargs, "update": update_kwargs, "config": config}
 
 
@@ -543,6 +562,11 @@ def parse_scout_form(form: dict, *, existing_config: dict | None = None) -> dict
                 screen_cfg["min_amount"] = float(raw_min)
             except ValueError:
                 raise workbench.WorkbenchError("最低金额门槛必须是数字") from None
+
+    # 路径 B 按条件发现博主：仅当表单带该区块时写入；无筛选的历史版本不受影响
+    discovery_raw = creator_discovery_ui.parse_filter_form(form)
+    if discovery_raw is not None:
+        screen_cfg["creator_discovery"] = discovery_raw
 
     # 4. 粗排
     coarse_cfg = dict(base.get("coarse") or {})
@@ -963,8 +987,13 @@ def render_scout_editor(
     form_values: dict | None = None,
     notice: str = "",
     error: str = "",
+    discovery_preview: dict | None = None,
+    preset: str = "",
 ) -> str:
-    """新增或编辑 Scout 的 9 阶段配置页（对齐 design/scout-editor-v3.png）。"""
+    """新增或编辑 Scout 的 9 阶段配置页（对齐 design/scout-editor-v3.png）。
+
+    discovery_preview：路径 B「预览命中账号」的结果（与运行同一评估逻辑）；preset：演示入口的预填场景。
+    """
 
     is_edit = scout is not None
     active_stage = stage if stage in STAGE_ORDER else "source"
@@ -984,8 +1013,8 @@ def render_scout_editor(
     else:
         compatible_sources = [
             s for s in sources
-            if (effective_path == "creator" and s["connector"] == "operator")
-            or (effective_path == "procurement" and s["connector"] != "operator")
+            if (effective_path == "creator" and s["connector"] in workbench.cfg_mod.CREATOR_CONNECTORS)
+            or (effective_path == "procurement" and s["connector"] not in workbench.cfg_mod.CREATOR_CONNECTORS)
         ]
         # 采购路径默认优先 Find a Tender（论坛数据源排在后面），避免新建采购 Scout 误打论坛实时接口
         compatible_sources.sort(key=lambda s: 1 if _is_forum_source(s) else 0)
@@ -1016,6 +1045,11 @@ def render_scout_editor(
                 or base_cfg["source"].get("source_id")
             )
 
+    # 演示入口：预填 DIY / 美国 / 1 万–10 万 / 近 30 天增长率 ≥ 5%，并固定评估时点（预览与运行同时点）
+    if version is None and not form_values and preset == creator_discovery_ui.DEMO_PRESET:
+        base_cfg["screening"]["creator_discovery"] = json.loads(json.dumps(creator_discovery_ui.DEMO_FILTERS))
+        base_cfg["screening"]["evaluated_at"] = "2026-12-03T00:00:00Z"
+
     # 如果有校验失败回显，优先叠加表单值
     if form_values:
         try:
@@ -1038,14 +1072,23 @@ def render_scout_editor(
     selected_is_forum = _is_forum_source(selected_source)
     # 文件型来源用其实际端点预填；其他来源留空（留空即继承来源端点）
     selected_endpoint = (selected_source or {}).get("endpoint_or_path") or ""
-    if not selected_source or selected_source.get("access_mode") not in ("replay_file", "operator_file"):
+    if not selected_source or selected_source.get("access_mode") not in workbench.FILE_ACCESS_MODES:
         selected_endpoint = ""
     if version is None and not form_values:
         replay_default = selected_endpoint if (selected_source or {}).get("access_mode") == "replay_file" else ""
+        # 博主发现导出不预填到「运营输入文件」框：切到其他来源时不得带着上一来源的路径提交；留空由服务端回退到所选来源端点
         operator_default = selected_endpoint if (selected_source or {}).get("access_mode") == "operator_file" else ""
     else:
         replay_default = src_cfg.get("replay_file", "")
         operator_default = src_cfg.get("operator_file", "")
+
+    cd_filters = (cfg.get("screening") or {}).get("creator_discovery") or creator_discovery.default_filters()
+    discovery_filter_box = creator_discovery_ui.render_filter_box(
+        cd_filters, selected_source,
+        preview_action=(f'/scouts/{scout["scout_id"]}/preview-creator' if is_edit else "/scouts/preview-creator"),
+        preview_result=discovery_preview,
+        is_discovery_source=effective_path == "creator",
+    )
 
     action_url = f'/scouts/{scout["scout_id"]}/versions' if is_edit else "/scouts"
     cancel_url = f'/scouts/{scout["scout_id"]}' if is_edit else "/scouts"
@@ -1075,9 +1118,14 @@ def render_scout_editor(
         # 论坛来源带上自己的默认关键词：切换来源时页面脚本据此更新输入框（见 app.js）
         fkw_default = (s.get("config") or {}).get("keywords")
         fkw_attr = f' data-forum-keywords="{e(", ".join(fkw_default))}"' if _is_forum_source(s) and isinstance(fkw_default, list) else ""
+        # 博主发现导出：把数据源登记的可筛选字段带给页面脚本，切换来源时同步筛选控件与权限提示
+        cd_attr = ""
+        if s["connector"] == creator_discovery_ui.cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+            granted = [f for f, ok in creator_discovery_ui.source_permissions(s).items() if ok]
+            cd_attr = f' data-discovery="1" data-cd-perms="{e(",".join(granted))}"'
         src_options.append(
             f'<option value="{e(s["source_id"])}" data-source-kind="{e(src_kind)}" '
-            f'data-endpoint="{e(s["endpoint_or_path"])}"{fkw_attr}{sel}>{e(label)}</option>'
+            f'data-endpoint="{e(s["endpoint_or_path"])}"{fkw_attr}{cd_attr}{sel}>{e(label)}</option>'
         )
 
     # 用途下拉
@@ -1179,7 +1227,8 @@ def render_scout_editor(
             '<div class="field field-full"><label for="f-op-file">运营输入文件路径（项目工作区内）</label>'
             f'<input id="f-op-file" type="text" name="source_operator_file" value="{e(operator_default)}" data-endpoint-field="operator_file" placeholder="留空则使用所选数据源的文件路径">'
             '<div class="hint">例如 <code>fixtures/m2/simulated-creator-base.json</code>；文件须带逐条授权出处记录。</div></div>'
-            "</div></div>"
+            "</div>"
+            f"{discovery_filter_box}</div>"
         )
     panel_source += (
         '<div class="field" style="margin-top:14px"><label for="f-manual-note">人工核查 / 合规备注</label>'
@@ -1453,15 +1502,34 @@ def render_scout_detail(
         )
     eff_cnt = (scout_metrics or {}).get("effective")
     val_cnt = (scout_metrics or {}).get("validated")
-    summary_bar = (
-        '<div class="mini-kpis">'
-        f'<div class="mini-kpi"><span>累计版本</span><strong>{len(versions)}</strong></div>'
-        f'<div class="mini-kpi"><span>运行次数</span><strong>{len(scout["runs"])}</strong></div>'
-        f'<div class="mini-kpi"><span>发现商机</span><strong>{num_or_dash(disc_cnt)}</strong></div>'
-        f'<div class="mini-kpi"><span>有效商机</span><strong>{num_or_dash(eff_cnt)}</strong></div>'
-        f'<div class="mini-kpi"><span>通过验证</span><strong>{num_or_dash(val_cnt)}</strong></div>'
-        "</div>"
-    )
+    profile = next((s.get("profile_stats") for s in wb.list_scouts() if s["scout_id"] == scout_id), None)
+    if profile:  # 按条件发现博主：命中只是账号，画像带来的商机为 0；区分本次与累计
+        latest = profile.get("latest") or {}
+        if profile.get("auth_blocked"):
+            hit_text = "—"
+            verify_text = "—"
+        else:
+            hit_text = f'{num_or_dash(latest.get("hit"))} / {num_or_dash(profile.get("hit"))}'
+            verify_text = f'{num_or_dash(latest.get("verify"))} / {num_or_dash(profile.get("verify"))}'
+        summary_bar = (
+            '<div class="mini-kpis">'
+            f'<div class="mini-kpi"><span>累计版本</span><strong>{len(versions)}</strong></div>'
+            f'<div class="mini-kpi"><span>运行次数</span><strong>{len(scout["runs"])}</strong></div>'
+            f'<div class="mini-kpi"><span>命中账号（本次 / 累计）</span><strong>{hit_text}</strong></div>'
+            f'<div class="mini-kpi"><span>待核实账号（本次 / 累计）</span><strong>{verify_text}</strong></div>'
+            f'<div class="mini-kpi"><span>画像带来的商机</span><strong>{profile["opportunities"]}</strong></div>'
+            "</div>"
+        )
+    else:
+        summary_bar = (
+            '<div class="mini-kpis">'
+            f'<div class="mini-kpi"><span>累计版本</span><strong>{len(versions)}</strong></div>'
+            f'<div class="mini-kpi"><span>运行次数</span><strong>{len(scout["runs"])}</strong></div>'
+            f'<div class="mini-kpi"><span>发现商机</span><strong>{num_or_dash(disc_cnt)}</strong></div>'
+            f'<div class="mini-kpi"><span>有效商机</span><strong>{num_or_dash(eff_cnt)}</strong></div>'
+            f'<div class="mini-kpi"><span>通过验证</span><strong>{num_or_dash(val_cnt)}</strong></div>'
+            "</div>"
+        )
 
     # 手动运行与计划运行卡片
     ver_opts = []
@@ -1623,6 +1691,8 @@ def _render_readonly_stages(cfg: dict, source_obj: dict | None, active_stage: st
             ("排除关键词", e(screen.get("exclude_keywords") or "—")),
             ("最低金额门槛", num_or_dash(screen.get("min_amount"))),
             ("博主授权门禁", "已启用" if screen.get("creator_auth_gate") else "未启用"),
+            ("导出平台", e((screen.get("creator_discovery") or {}).get("platform") or "—")),
+            *creator_discovery_ui.filters_summary(screen.get("creator_discovery")),
         ]),
         "coarse": kv_list([
             ("粗排通过阈值", e(coarse.get("coarse_pass_min", "—"))),
@@ -1812,6 +1882,7 @@ def _render_create_source_card(wb: workbench.WorkbenchStore, *, form_values: dic
         ("api", "api · 公开接口 / 论坛 API"),
         ("replay_file", "replay_file · 录制回放文件"),
         ("operator_file", "operator_file · 博主授权运营文件"),
+        ("creator_export_file", "creator_export_file · 博主发现合规导出文件"),
     ):
         sel = " selected" if mv == cur_mode else ""
         mode_opts.append(f'<option value="{mv}"{sel}>{e(ml)}</option>')
@@ -1840,6 +1911,8 @@ def _render_create_source_card(wb: workbench.WorkbenchStore, *, form_values: dic
         sel = " selected" if fm == cur_fmode else ""
         fmode_opts.append(f'<option value="{fm}"{sel}>{e(fl)}</option>')
 
+    discovery_box = creator_discovery_ui.render_source_permission_box(
+        connector=cur_conn, form_values=form_values, existing=None)
     return (
         '<section class="card" id="new-source-form">'
         '<div class="card-head"><h2>新增数据源</h2><span class="sub">按字段填写，无需手写 JSON</span></div>'
@@ -1891,6 +1964,7 @@ def _render_create_source_card(wb: workbench.WorkbenchStore, *, form_values: dic
         '<div class="field field-full"><label for="ns-freplay">合成回放目录（选填，仅离线回放用）</label>'
         f'<input id="ns-freplay" type="text" name="forum_replay_dir" value="{e(_form_str(form_values, "forum_replay_dir"))}" placeholder="例如 fixtures/forum-synthetic"></div>'
         "</div></div>"
+        f"{discovery_box}"
         '<div class="form-actions">'
         '<a class="btn btn-ghost" href="/sources">取消</a>'
         '<button type="submit" class="btn btn-primary">保存数据源</button>'
@@ -2048,6 +2122,7 @@ def render_source_detail(
         f'<textarea id="es-note" name="auth_note" rows="3">{e(_form_str(form_values, "auth_note", source["auth_note"]))}</textarea></div>'
         "</div>"
         f"{forum_readonly_info}"
+        f"{creator_discovery_ui.render_source_permission_box(connector=source['connector'], form_values=form_values, existing=source)}"
         '<div class="form-actions"><button type="submit" class="btn btn-primary">保存配置</button></div>'
         "</form></section>"
     )
@@ -2333,6 +2408,8 @@ def render_run_detail(
     if run.get("error_message"):
         cls = "notice-warn" if run["status"] == "blocked" else "notice-bad"
         err_tip = f'<div class="notice {cls}"><strong>{"阻断原因" if run["status"] == "blocked" else "运行错误"}：</strong>{e(run["error_message"])}</div>'
+    if summ.get("auth_blocked"):
+        err_tip += f'<div class="notice notice-warn" id="run-auth-blocked"><strong>授权阻断摘要：</strong>{e(summ.get("auth_block_reason") or "数据源授权已撤回")}</div>'
 
     window_text = (
         f'{when(run.get("window_from"))} 至 {when(run.get("window_to"))}'
@@ -2431,12 +2508,17 @@ def render_run_detail(
             "</tr>"
         )
 
+    empty_items_msg = (
+        '<p class="sub">授权已阻断：不列出账号、姓名或命中明细（归档原件保留在数据库中，不对外展示）。</p>'
+        if summ.get("auth_blocked")
+        else '<p class="sub">当前条件下没有匹配的当批明细条目。</p>'
+    )
     items_body = (
         '<table><thead><tr><th>标的 / 候选</th><th>采购方 / 博主</th><th>截止 / 依据</th>'
         '<th>结论</th><th>筛选理由</th><th class="num">证据</th><th>操作</th></tr></thead>'
         f'<tbody>{"".join(item_rows)}</tbody></table>'
         if item_rows
-        else '<p class="sub">当前条件下没有匹配的当批明细条目。</p>'
+        else empty_items_msg
     )
 
     items_card = (
@@ -2451,7 +2533,8 @@ def render_run_detail(
         f"{items_body}</section>"
     )
 
-    body = head + in_progress_tip + err_tip + stats_strip + meta_card + compare_card + items_card
+    body = (head + in_progress_tip + err_tip + stats_strip + meta_card + compare_card + items_card
+            + creator_discovery_ui.render_run_block(run))
     return render_page(f"运行 {run_id}", body, active_tab="batches", notice=notice, error=error)
 
 
@@ -2491,60 +2574,66 @@ def render_run_compare(
         ver_b = wb.get_version(run_b["version_id"])
         diff = workbench.compare_runs(run_a, run_b, ver_a, ver_b)
 
-        cfg_rows = "".join(
-            f'<tr><td>{e(d["label"])}</td><td class="mono">{e(d["before"])}</td><td class="mono">{e(d["after"])}</td></tr>'
-            for d in diff["config_changes"]
-        ) or '<tr><td colspan="3" class="sub">两次运行的配置完全一致。</td></tr>'
-
-        deltas = diff["metric_deltas"]
-        delta_strip = (
-            '<div class="mini-kpis">'
-            + "".join(
-                f'<div class="mini-kpi"><span>{e(OUTCOME_LABELS.get(k, k))}</span>'
-                f'<strong>{deltas[k][0]} → {deltas[k][1]}</strong></div>'
-                for k in ("passed", "verify", "rejected", "blocked")
-                if k in deltas
+        if diff.get("auth_blocked"):
+            result_html = (
+                '<div class="notice notice-warn" id="compare-auth-blocked">'
+                f'<strong>授权阻断（批次对比已隐藏）：</strong>{e(diff["explanation"])}</div>'
             )
-            + "</div>"
-        )
+        else:
+            cfg_rows = "".join(
+                f'<tr><td>{e(d["label"])}</td><td class="mono">{e(d["before"])}</td><td class="mono">{e(d["after"])}</td></tr>'
+                for d in diff["config_changes"]
+            ) or '<tr><td colspan="3" class="sub">两次运行的配置完全一致。</td></tr>'
 
-        chg_rows = "".join(
-            f'<tr><td><strong>{e(it["title"])}</strong><div class="sub mono">{e(it["item_key"])}</div></td>'
-            f'<td>{outcome_badge(it["before_outcome"])} → {outcome_badge(it["after_outcome"])}</td>'
-            f'<td class="wrap"><div class="sub">前：{e(it["before_reason"])}</div><div>后：{e(it["after_reason"])}</div></td></tr>'
-            for it in diff["changed_items"]
-        ) or '<tr><td colspan="3" class="sub">无状态或理由变化的条目。</td></tr>'
+            deltas = diff["metric_deltas"]
+            delta_strip = (
+                '<div class="mini-kpis">'
+                + "".join(
+                    f'<div class="mini-kpi"><span>{e(OUTCOME_LABELS.get(k, k))}</span>'
+                    f'<strong>{deltas[k][0]} → {deltas[k][1]}</strong></div>'
+                    for k in ("passed", "verify", "rejected", "blocked")
+                    if k in deltas
+                )
+                + "</div>"
+            )
 
-        add_rows = "".join(
-            f'<tr><td>{e(it.get("title"))}</td><td class="mono">{e(it.get("item_key"))}</td><td>{outcome_badge(it.get("final_outcome"))}</td></tr>'
-            for it in diff["added_items"]
-        ) or '<tr><td colspan="3" class="sub">无新增条目。</td></tr>'
+            chg_rows = "".join(
+                f'<tr><td><strong>{e(it["title"])}</strong><div class="sub mono">{e(it["item_key"])}</div></td>'
+                f'<td>{outcome_badge(it["before_outcome"])} → {outcome_badge(it["after_outcome"])}</td>'
+                f'<td class="wrap"><div class="sub">前：{e(it["before_reason"])}</div><div>后：{e(it["after_reason"])}</div></td></tr>'
+                for it in diff["changed_items"]
+            ) or '<tr><td colspan="3" class="sub">无状态或理由变化的条目。</td></tr>'
 
-        rem_rows = "".join(
-            f'<tr><td>{e(it.get("title"))}</td><td class="mono">{e(it.get("item_key"))}</td><td>{outcome_badge(it.get("final_outcome"))}</td></tr>'
-            for it in diff["removed_items"]
-        ) or '<tr><td colspan="3" class="sub">无减少条目。</td></tr>'
+            add_rows = "".join(
+                f'<tr><td>{e(it.get("title"))}</td><td class="mono">{e(it.get("item_key"))}</td><td>{outcome_badge(it.get("final_outcome"))}</td></tr>'
+                for it in diff["added_items"]
+            ) or '<tr><td colspan="3" class="sub">无新增条目。</td></tr>'
 
-        result_html = (
-            f'<div class="notice notice-ok"><strong>差异解释：</strong>{e(diff["explanation"])}</div>'
-            f"{delta_strip}"
-            '<section class="card"><div class="card-head"><h2>配置项变化</h2>'
-            f'<span class="sub">{e(ver_a["version_tag"])} → {e(ver_b["version_tag"])}</span></div>'
-            '<table><thead><tr><th>配置项</th><th>旧值（A）</th><th>新值（B）</th></tr></thead>'
-            f'<tbody>{cfg_rows}</tbody></table></section>'
-            '<section class="card"><div class="card-head"><h2>结论或理由变化明细</h2>'
-            f'<span class="sub">共 {len(diff["changed_items"])} 条</span></div>'
-            '<table><thead><tr><th>条目</th><th>结论变化</th><th>理由对照</th></tr></thead>'
-            f'<tbody>{chg_rows}</tbody></table></section>'
-            '<div class="grid-2">'
-            '<section class="card"><div class="card-head"><h2>B 中新增条目</h2>'
-            f'<span class="sub">{len(diff["added_items"])} 条</span></div>'
-            f'<table><thead><tr><th>标题</th><th>键</th><th>结论</th></tr></thead><tbody>{add_rows}</tbody></table></section>'
-            '<section class="card"><div class="card-head"><h2>B 中减少条目</h2>'
-            f'<span class="sub">{len(diff["removed_items"])} 条</span></div>'
-            f'<table><thead><tr><th>标题</th><th>键</th><th>原结论</th></tr></thead><tbody>{rem_rows}</tbody></table></section>'
-            "</div>"
-        )
+            rem_rows = "".join(
+                f'<tr><td>{e(it.get("title"))}</td><td class="mono">{e(it.get("item_key"))}</td><td>{outcome_badge(it.get("final_outcome"))}</td></tr>'
+                for it in diff["removed_items"]
+            ) or '<tr><td colspan="3" class="sub">无减少条目。</td></tr>'
+
+            result_html = (
+                f'<div class="notice notice-ok"><strong>差异解释：</strong>{e(diff["explanation"])}</div>'
+                f"{delta_strip}"
+                '<section class="card"><div class="card-head"><h2>配置项变化</h2>'
+                f'<span class="sub">{e(ver_a["version_tag"])} → {e(ver_b["version_tag"])}</span></div>'
+                '<table><thead><tr><th>配置项</th><th>旧值（A）</th><th>新值（B）</th></tr></thead>'
+                f'<tbody>{cfg_rows}</tbody></table></section>'
+                '<section class="card"><div class="card-head"><h2>结论或理由变化明细</h2>'
+                f'<span class="sub">共 {len(diff["changed_items"])} 条</span></div>'
+                '<table><thead><tr><th>条目</th><th>结论变化</th><th>理由对照</th></tr></thead>'
+                f'<tbody>{chg_rows}</tbody></table></section>'
+                '<div class="grid-2">'
+                '<section class="card"><div class="card-head"><h2>B 中新增条目</h2>'
+                f'<span class="sub">{len(diff["added_items"])} 条</span></div>'
+                f'<table><thead><tr><th>标题</th><th>键</th><th>结论</th></tr></thead><tbody>{add_rows}</tbody></table></section>'
+                '<section class="card"><div class="card-head"><h2>B 中减少条目</h2>'
+                f'<span class="sub">{len(diff["removed_items"])} 条</span></div>'
+                f'<table><thead><tr><th>标题</th><th>键</th><th>原结论</th></tr></thead><tbody>{rem_rows}</tbody></table></section>'
+                "</div>"
+            )
 
     head = (
         '<div class="page-head">'
@@ -2657,7 +2746,7 @@ def render_run_item_detail(
     )
 
     slots = assess_html + verify_html + followup_html
-    body = head + info_card + evidence_section + slots
+    body = head + info_card + creator_discovery_ui.render_item_block(run, item) + evidence_section + slots
     # 收益评估区块依赖独立样式表（由收益模块按 GET /static/webassess.css 提供）；
     # 用 <link> 引入以满足 CSP style-src 'self'，不放开内联样式。无收益区块时不加载。
     extra_head = ""

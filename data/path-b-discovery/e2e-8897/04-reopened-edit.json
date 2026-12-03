@@ -1,0 +1,14 @@
+{
+  "category": "diy",
+  "days": "30",
+  "enabled": true,
+  "fmax": "100000",
+  "fmin": "10000",
+  "growthOn": true,
+  "h1": "编辑 Scout",
+  "location": "US",
+  "name": "路径B DIY 美国博主发现验收",
+  "platform": "youtube",
+  "rate": "5.0",
+  "source": "creator-discovery-simulated"
+}

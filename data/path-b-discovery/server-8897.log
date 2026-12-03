@@ -1,0 +1,3 @@
+Pigsy Scout Web · http://127.0.0.1:8897/scouts
+监听：仅 127.0.0.1（本机回环） · 工作台可写（独立库 /Volumes/ExternalSD/projects/pigsy-scout/data/path-b-discovery/workbench-8897.sqlite） · 历史批次只读
+数据：回放样本 · 演示批次 · /Volumes/ExternalSD/projects/pigsy-scout/fixtures/web-demo

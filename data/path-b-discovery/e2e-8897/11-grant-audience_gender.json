@@ -1,0 +1,51 @@
+{
+  "itemBefore": {
+    "block": "账号画像逐项核对 仅命中博主画像：不是需求商机，不进入收益评估与买家确认 受众性别分布 未知 缺口（待核实） — 条件 结果 依据 博主类别 满足 类别命中 diy 博主所在地 满足 博主所在地 US 命中 粉丝数 满足 粉丝 50,000 在区间 10,000–100000（含两端） 粉丝净增 / 增长率 满足 净增 +10,000（按可比快照计算）；增长率 25%（按可比快照计算）；增长率 25% 达到下限 5%",
+    "title": "@sim_diy_workbench · youtube · 命中"
+  },
+  "f0": {
+    "notice": [],
+    "perms": [
+      "category:on",
+      "creator_location:on",
+      "audience_region:on",
+      "creator_nationality:off",
+      "creator_gender:off",
+      "followers:on",
+      "follower_growth:on",
+      "active_followers:on",
+      "alt_metrics:on",
+      "audience_gender:off"
+    ],
+    "purposes": [
+      "procurement_scouting:off",
+      "creator_scouting:on",
+      "forum_scouting:off",
+      "commercial_outreach:off"
+    ]
+  },
+  "f1": {
+    "notice": [
+      "数据源配置已保存。"
+    ],
+    "perms": [
+      "category:on",
+      "creator_location:on",
+      "audience_region:on",
+      "creator_nationality:off",
+      "creator_gender:off",
+      "followers:on",
+      "follower_growth:on",
+      "active_followers:on",
+      "alt_metrics:on",
+      "audience_gender:on"
+    ],
+    "purposes": [
+      "procurement_scouting:off",
+      "creator_scouting:on",
+      "forum_scouting:off",
+      "commercial_outreach:off"
+    ]
+  },
+  "url": "http://127.0.0.1:8897/sources/creator-discovery-simulated?notice=%E6%95%B0%E6%8D%AE%E6%BA%90%E9%85%8D%E7%BD%AE%E5%B7%B2%E4%BF%9D%E5%AD%98%E3%80%82"
+}

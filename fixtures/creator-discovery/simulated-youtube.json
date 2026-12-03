@@ -1,0 +1,865 @@
+{
+ "data_class": "simulated",
+ "platform": "youtube",
+ "export": {
+  "source": "模拟：YouTube 品牌发现工具导出（运营构造，非真实平台导出）",
+  "exported_at": "2026-11-30T00:00:00Z",
+  "ref": "sim-export-2026-11-30",
+  "note": "模拟数据：账号、昵称、指标均为验收夹具构造，不对应任何真实博主或平台授权。"
+ },
+ "fields": {
+  "category": {
+   "provided": true,
+   "basis": "platform_label",
+   "source": "模拟：平台内容标签"
+  },
+  "creator_location": {
+   "provided": true,
+   "basis": "platform_statistic",
+   "source": "模拟：平台账号所在地"
+  },
+  "audience_region": {
+   "provided": true,
+   "basis": "platform_statistic",
+   "source": "模拟：平台受众地区分布"
+  },
+  "creator_nationality": {
+   "provided": true,
+   "basis": "self_disclosed",
+   "source": "模拟：本人主页自述"
+  },
+  "creator_gender": {
+   "provided": true,
+   "basis": "self_disclosed",
+   "source": "模拟：本人主页自述"
+  },
+  "followers": {
+   "provided": true,
+   "basis": "platform_statistic",
+   "source": "模拟：平台粉丝数"
+  },
+  "follower_growth": {
+   "provided": true,
+   "basis": "platform_statistic",
+   "source": "模拟：平台粉丝快照"
+  },
+  "active_followers": {
+   "provided": true,
+   "basis": "platform_statistic",
+   "source": "模拟：平台活跃粉丝"
+  },
+  "alt_metrics": {
+   "provided": true,
+   "basis": "platform_statistic",
+   "source": "模拟：平台互动指标"
+  },
+  "audience_gender": {
+   "provided": true,
+   "basis": "platform_statistic",
+   "source": "模拟：平台受众性别分布"
+  }
+ },
+ "note": "模拟导出：用于 DIY / 美国 / 1 万–10 万 / 近 30 天增长率至少 5% 的验收场景。",
+ "accounts": [
+  {
+   "account_id": "UC-hit-01",
+   "handle": "@sim_diy_workbench",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": {
+    "female": 0.62,
+    "male": 0.35,
+    "other": 0.03
+   }
+  },
+  {
+   "account_id": "UC-edge-low",
+   "handle": "@sim_edge_low",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 10000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 10000,
+     "end_followers": 10500,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": {
+    "female": 0.62,
+    "male": 0.35,
+    "other": 0.03
+   }
+  },
+  {
+   "account_id": "UC-edge-high",
+   "handle": "@sim_edge_high",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 100000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 95238,
+     "end_followers": 100000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": {
+    "female": 0.62,
+    "male": 0.35,
+    "other": 0.03
+   }
+  },
+  {
+   "account_id": "UC-rate-below",
+   "handle": "@sim_rate_below",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 48000,
+     "end_followers": 50300,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-rate-499",
+   "handle": "@sim_rate_499",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 41999,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-too-big",
+   "handle": "@sim_too_big",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 150000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 140000,
+     "end_followers": 150000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-gaming",
+   "handle": "@sim_gaming",
+   "category": [
+    "gaming"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-canada",
+   "handle": "@sim_canada",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "CA",
+   "audience_region": "CA",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-zero-base",
+   "handle": "@sim_zero_base",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 0,
+     "end_followers": 2000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列",
+     "rate_pct": 8.0
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-missing-end",
+   "handle": "@sim_missing_end",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 48000,
+     "end_followers": null,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列",
+     "net_add": 2300
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-no-loc",
+   "handle": "@sim_no_loc",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": null,
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-neg-growth",
+   "handle": "@sim_neg_growth",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 52000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列",
+     "net_add": -2000
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-hit-01",
+   "handle": "@sim_diy_workbench_dup",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": {
+    "female": 0.62,
+    "male": 0.35,
+    "other": 0.03
+   }
+  },
+  {
+   "account_id": "UC-tentative",
+   "handle": "@sim_tentative",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "tentative",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-na-window",
+   "handle": "@sim_na_window",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "not_allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列",
+     "net_add": -100
+    }
+   ],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-active-not-dedup",
+   "handle": "@sim_active_not_dedup",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 900,
+    "window_days": 30,
+    "action": "点赞",
+    "followers_only": false,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-active-only-alt",
+   "handle": "@sim_active_only_alt",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [
+    {
+     "days": 30,
+     "start_at": "2026-10-31T00:00:00Z",
+     "end_at": "2026-11-30T00:00:00Z",
+     "start_followers": 40000,
+     "end_followers": 50000,
+     "basis": "reported",
+     "retention": "allowed",
+     "comparable": true,
+     "source": "模拟：平台导出「粉丝快照」列"
+    }
+   ],
+   "active_followers": {
+    "count": 900,
+    "window_days": 30,
+    "action": "点赞",
+    "followers_only": "true",
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟"
+   },
+   "alt_metrics": {
+    "interacting_accounts_total": {
+     "value": 4200,
+     "unit": "count",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟"
+    }
+   },
+   "audience_gender": null
+  },
+  {
+   "account_id": "UC-no-growth",
+   "handle": "@sim_no_growth",
+   "category": [
+    "DIY"
+   ],
+   "creator_location": "US",
+   "audience_region": "US",
+   "creator_nationality": "US",
+   "creator_gender": "female",
+   "followers": 50000,
+   "growth_windows": [],
+   "active_followers": {
+    "count": 1500,
+    "window_days": 30,
+    "action": "评论、点赞或收藏",
+    "followers_only": true,
+    "deduplicated": true,
+    "basis": "reported",
+    "source": "模拟：平台导出「活跃粉丝」列"
+   },
+   "alt_metrics": {
+    "engagement_rate": {
+     "value": 0.031,
+     "unit": "ratio",
+     "window_days": 30,
+     "basis": "reported",
+     "source": "模拟：平台导出「互动率」列"
+    }
+   },
+   "audience_gender": null
+  }
+ ]
+}

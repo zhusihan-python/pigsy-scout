@@ -98,7 +98,35 @@
           }
         }
       };
-      sourceSelect.addEventListener("change", syncEndpoints);
+      // 路径 B 按条件发现博主：切换数据源时同步筛选控件的可用状态与权限提示。
+      // 只改 disabled / hidden，不改写任何已填写的名称或条件；无脚本时按服务端渲染的初始状态提交，服务端仍会校验。
+      var syncCreatorDiscovery = function () {
+        var box = editor.querySelector("#creator-discovery-box");
+        if (!box) return;
+        var opt = sourceSelect.selectedOptions[0];
+        var isExport = !!opt && opt.getAttribute("data-discovery") === "1";
+        var perms = (opt && opt.getAttribute("data-cd-perms") || "").split(",");
+        var allowed = function (field) { return isExport && field !== "" && perms.indexOf(field) !== -1; };
+        box.querySelectorAll("[data-cd-field]").forEach(function (el) {
+          var field = el.getAttribute("data-cd-field");
+          el.disabled = !isExport || (field !== "" && perms.indexOf(field) === -1);
+        });
+        var preview = box.querySelector('button[name="cd_preview"]');
+        if (preview) preview.disabled = !isExport;
+        var notice = box.querySelector("[data-cd-notice]");
+        if (notice) notice.hidden = isExport;
+        box.querySelectorAll("[data-cd-note]").forEach(function (el) {
+          el.hidden = !isExport || allowed(el.getAttribute("data-cd-note"));
+        });
+        box.querySelectorAll("em[data-cd-status]").forEach(function (el) {
+          var field = el.getAttribute("data-cd-status");
+          el.textContent = allowed(field)
+            ? "已授权，可用于筛选"
+            : (isExport ? "数据源未授权用于筛选" : "当前数据源不提供博主筛选");
+        });
+      };
+      sourceSelect.addEventListener("change", syncCreatorDiscovery);
+      syncCreatorDiscovery();
     }
   }
 })();

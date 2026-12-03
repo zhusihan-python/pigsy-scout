@@ -1,0 +1,62 @@
+{
+  "demo": {
+    "url": "http://127.0.0.1:8897/creator-discovery",
+    "title": "路径 B · 按条件发现博主 · Pigsy Scout",
+    "presetHref": "/scouts/new?path_type=creator&source_id=creator-discovery-simulated&preset=diy-us",
+    "navActive": "/creator-discovery"
+  },
+  "s0": {
+    "catDisabled": false,
+    "catNoteHidden": true,
+    "catStatus": "已授权，可用于筛选",
+    "category": "DIY",
+    "fmax": "100000",
+    "fmin": "10000",
+    "growthOn": true,
+    "location": "US",
+    "name": "路径B DIY 美国博主发现验收",
+    "natDisabled": true,
+    "natNoteHidden": false,
+    "natStatus": "数据源未授权用于筛选",
+    "noticeHidden": true,
+    "previewDisabled": false,
+    "rate": "5",
+    "sourceId": "creator-discovery-simulated"
+  },
+  "s1": {
+    "catDisabled": true,
+    "catNoteHidden": true,
+    "catStatus": "当前数据源不提供博主筛选",
+    "category": "DIY",
+    "fmax": "100000",
+    "fmin": "10000",
+    "growthOn": true,
+    "location": "US",
+    "name": "路径B DIY 美国博主发现验收",
+    "natDisabled": true,
+    "natNoteHidden": true,
+    "natStatus": "当前数据源不提供博主筛选",
+    "noticeHidden": false,
+    "previewDisabled": true,
+    "rate": "5",
+    "sourceId": "creator-operator-file"
+  },
+  "s2": {
+    "catDisabled": false,
+    "catNoteHidden": true,
+    "catStatus": "已授权，可用于筛选",
+    "category": "DIY",
+    "fmax": "100000",
+    "fmin": "10000",
+    "growthOn": true,
+    "location": "US",
+    "name": "路径B DIY 美国博主发现验收",
+    "natDisabled": true,
+    "natNoteHidden": false,
+    "natStatus": "数据源未授权用于筛选",
+    "noticeHidden": true,
+    "previewDisabled": false,
+    "rate": "5",
+    "sourceId": "creator-discovery-simulated"
+  }
+}

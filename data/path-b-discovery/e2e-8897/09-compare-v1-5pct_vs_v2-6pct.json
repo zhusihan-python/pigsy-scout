@@ -1,0 +1,16 @@
+{
+  "cfg": [
+    "初筛规则 · 博主筛选条件 {'enabled': True, 'platform': 'youtube', 'category': ['diy'], 'creator_location': ['US'], 'audience_region': [], 'creator_nationality': [], 'creator_gender': [], 'followers_min': 10000, 'followers_max': 100000, 'growth_enabled': True, 'growth_window_days': 30, 'growth_min_net': None, 'growth_min_rate_pct': 5.0, 'active_enabled': False, 'active_min': None, 'alt_enabled': False, 'alt_metric': '', 'alt_min': None} {'enabled': True, 'platform': 'youtube', 'category': ['diy'], 'creator_location': ['US'], 'audience_region': [], 'creator_nationality': [], 'creator_gender': [], 'followers_min': 10000, 'followers_max': 100000, 'growth_enabled': True, 'growth_window_days': 30, 'growth_min_net': None, 'growth_min_rate_pct': 6.0, 'active_enabled': False, 'active_min': None, 'alt_enabled': False, 'alt_metric': '', 'alt_min': None}"
+  ],
+  "changed": [
+    "@sim_edge_high · youtube · 排除 youtube:UC-edge-high 通过 → 淘汰 前：[博主类别·满足] 类别命中 diy；[博主所在地·满足] 博主所在地 US 命中；[粉丝数·满足] 粉丝 100,000 在区间 10,000–100000（含两端）；[粉丝净增 / 增长率·满足] 净增 +4,762（按可比快照计算）；增长率 5.0001%（按可比快照计算）；增长率 5.0001% 达到下限 5% 后：[博主类别·满足] 类别命中 diy；[博主所在地·满足] 博主所在地 US 命中；[粉丝数·满足] 粉丝 100,000 在区间 10,000–100000（含两端）；[粉丝净增 / 增长率·不满足] 净增 +4,762（按可比快照计算）；增长率 5.0001%（按可比快照计算）；增长率 5.0001% 低于下限 6%",
+    "@sim_edge_low · youtube · 排除 youtube:UC-edge-low 通过 → 淘汰 前：[博主类别·满足] 类别命中 diy；[博主所在地·满足] 博主所在地 US 命中；[粉丝数·满足] 粉丝 10,000 在区间 10,000–100000（含两端）；[粉丝净增 / 增长率·满足] 净增 +500（按可比快照计算）；增长率 5%（按可比快照计算）；增长率 5% 达到下限 5% 后：[博主类别·满足] 类别命中 diy；[博主所在地·满足] 博主所在地 US 命中；[粉丝数·满足] 粉丝 10,000 在区间 10,000–100000（含两端）；[粉丝净增 / 增长率·不满足] 净增 +500（按可比快照计算）；增长率 5%（按可比快照计算）；增长率 5% 低于下限 6%"
+  ],
+  "deltas": [
+    "passed 5 → 3",
+    "待核实 6 → 6",
+    "rejected 6 → 8",
+    "阻断 0 → 0"
+  ],
+  "explanation": "差异解释：配置变更驱动：初筛规则 · 博主筛选条件（{'enabled': True, 'platform': 'youtube', 'category': ['diy'], 'creator_location': ['US'], 'audience_region': [], 'creator_nationality': [], 'creator_gender': [], 'followers_min': 10000, 'followers_max': 100000, 'growth_enabled': True, 'growth_window_days': 30, 'growth_min_net': None, 'growth_min_rate_pct': 5.0, 'active_enabled': False, 'active_min': None, 'alt_enabled': False, 'alt_metric': '', 'alt_min': None} → {'enabled': True, 'platform': 'youtube', 'category': ['diy'], 'creator_location': ['US'], 'audience_region': [], 'creator_nationality': [], 'creator_gender': [], 'followers_min': 10000, 'followers_max': 100000, 'growth_enabled': True, 'growth_window_days': 30, 'growth_min_net': None, 'growth_min_rate_pct': 6.0, 'active_enabled': False, 'active_min': None, 'alt_enabled': False, 'alt_metric': '', 'alt_min': None}）。结论变化 2 条，新增 0 条，减少 0 条；另有 10 条结论不变但理由补充。"
+}

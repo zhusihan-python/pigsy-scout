@@ -442,7 +442,10 @@ class WebViewsUnitTests(unittest.TestCase):
             assert_balanced_html(self, html)
             sel = re.search(r'<option value="([^"]+)"[^>]*selected', html).group(1)
             value = html_lib.unescape(re.search(r'id="f-replay-file"[^>]*value="([^"]*)"', html).group(1))
-            endpoint = html_lib.unescape(re.search(r'<option value="%s" data-source-kind="replay_file" data-endpoint="([^"]*)"' % sel, html).group(1))
+            # 按属性读取选中来源的标签，不依赖属性出现顺序（data-endpoint 可能紧跟 data-source-kind，也可能被其他属性隔开）
+            tag = re.search(r'<option value="%s"[^>]*>' % sel, html).group(0)
+            self.assertEqual(re.search(r'data-source-kind="([^"]*)"', tag).group(1), "replay_file")
+            endpoint = html_lib.unescape(re.search(r'data-endpoint="([^"]*)"', tag).group(1))
             self.assertEqual(value, expected if expected else endpoint)
             self.assertNotIn("fixtures/fts-2026-11-30.json", value)
         self.assertIn("fixtures/fts-2026-11-30.json", str(builtin))  # 对照：内置路径确实存在但未被预填
@@ -832,6 +835,30 @@ class MainlineMountedTests(unittest.TestCase):
                 exc.close()
         with resp:
             return resp.status, resp.read().decode("utf-8"), resp.url
+
+    def test_creator_discovery_demo_page_and_nav_over_real_http(self):
+        # 真实进程路由：GET 扩展处理器按 (app, groups, query, form) 四参调用；演示页曾 404（未注册）与 500（参数个数不符）
+        status, html, _ = self._get("/creator-discovery")
+        self.assertEqual(status, 200)
+        assert_balanced_html(self, html)
+        self.assertIn("生产接入受阻", html)
+        self.assertIn('class="tab is-active" href="/creator-discovery"', html)
+        match = re.search(r'href="(/scouts/new\?path_type=creator[^"]*preset=diy-us[^"]*)"', html)
+        self.assertIsNotNone(match, "演示页应给出预填新建入口")
+        entry_status, entry_html, _ = self._get(match.group(1).replace("&", "&"))
+        self.assertEqual(entry_status, 200)
+        self.assertIn('id="creator-discovery-box"', entry_html)
+        self.assertIn('formaction="/scouts/preview-creator"', entry_html)  # 原生表单提交的预览入口
+        list_status, list_html, _ = self._get("/scouts")
+        self.assertEqual(list_status, 200)
+        self.assertIn('href="/creator-discovery"', list_html)  # 顶部导航在普通页面同样可达
+        # 数据源详情页（授权 / 撤回的入口；无表单回显时 form_values 为 None）曾 500
+        src_status, src_html, _ = self._get("/sources/creator-discovery-simulated")
+        self.assertEqual(src_status, 200)
+        assert_balanced_html(self, src_html)
+        self.assertIn('id="discovery-source-box"', src_html)
+        self.assertIn('name="field_permissions" value="audience_gender"', src_html)
+        self.assertIn('name="field_permissions" value="creator_location" checked', src_html)
 
     def test_mainline_delegates_to_webviews_and_w1_unchanged(self):
         # 首页：由 webviews.render_overview 渲染（含五项 KPI 与新增按钮），顶栏含野猪标志与三项导航

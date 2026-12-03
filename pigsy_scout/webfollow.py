@@ -1510,6 +1510,8 @@ class FollowStore:
                     continue
                 if not run_allowed(r):
                     continue  # 授权未通过的历史成功运行不计入首页发现/有效/通过
+                if r["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+                    continue  # 仅命中博主画像的账号：不计入需求商机，也不产生买家确认
                 run_ts = r.get("finished_at") or r.get("observed_at") or r["created_at"]
                 if _parse_utc(run_ts) > as_of_dt:
                     continue
@@ -1897,6 +1899,8 @@ class FollowStore:
         for r in all_runs:
             if r["status"] != "succeeded":
                 continue
+            if r["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+                continue  # 按条件发现博主的账号画像不是需求商机，不进入批次复盘与两个指标
             if normalize_data_class(r["data_class"]) != dc:
                 continue
             if run_ids is not None and r["run_id"] not in run_ids:

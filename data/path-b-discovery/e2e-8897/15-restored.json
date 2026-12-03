@@ -1,0 +1,29 @@
+{
+  "restored": {
+    "notice": [
+      "数据源配置已保存。"
+    ],
+    "perms": [
+      "category",
+      "creator_location",
+      "audience_region",
+      "followers",
+      "follower_growth",
+      "active_followers",
+      "alt_metrics"
+    ],
+    "purposes": [
+      "creator_scouting"
+    ]
+  },
+  "afterRestore": {
+    "v1": {
+      "hasHandle": true,
+      "rows": 17
+    },
+    "v3b": {
+      "hasHandle": true,
+      "rows": 17
+    }
+  }
+}

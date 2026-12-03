@@ -1048,15 +1048,15 @@ class App:
             if not wb_mod.source_is_recorded(s):
                 continue
             if path_type == "forum":
-                if s["connector"] in (find_tender.CONNECTOR, "operator"):
+                if s["connector"] in (find_tender.CONNECTOR, *wb_mod.cfg_mod.CREATOR_CONNECTORS):
                     continue
                 # 同一连接器内沿用同一规则：优先通用样本，不用某个站点的专用样本作默认
                 return self._first_recorded_source_of_connector(s["connector"])
             elif path_type == "creator":
-                if s["connector"] != "operator":
+                if s["connector"] not in wb_mod.cfg_mod.CREATOR_CONNECTORS:
                     continue
             else:
-                if s["connector"] == "operator" or views._is_forum_source(s):
+                if s["connector"] in wb_mod.cfg_mod.CREATOR_CONNECTORS or views._is_forum_source(s):
                     continue
             return s["source_id"]
         return None
@@ -1090,6 +1090,7 @@ class App:
                 return views.render_scout_editor(
                     wb, path_type=pt, source_id=first(query, "source_id") or self._default_source_for(pt),
                     stage=first(query, "stage", "source"), notice=notice, error=error,
+                    preset=first(query, "preset", ""),
                 )
             if path == "/runs/compare":
                 return views.render_run_compare(

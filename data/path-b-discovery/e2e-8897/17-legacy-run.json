@@ -1,0 +1,22 @@
+{
+  "discoveryBlock": false,
+  "inputRef": "fixtures/m2/simulated-creator-base.json",
+  "kpis": [
+    "解析 / 抓取 6",
+    "新增入池 0",
+    "去重复用 6",
+    "通过 4",
+    "待核实 1",
+    "淘汰 / 阻断 0 / 1"
+  ],
+  "rows": [
+    "通过",
+    "通过",
+    "通过",
+    "通过",
+    "待核实",
+    "阻断"
+  ],
+  "status": "已完成",
+  "url": "http://127.0.0.1:8897/runs/run-f7e9153077"
+}

@@ -1,0 +1,87 @@
+{
+  "kpis": [
+    "解析 / 抓取 18",
+    "新增入池 0",
+    "去重复用 17",
+    "通过 3",
+    "待核实 6",
+    "淘汰 / 阻断 8 / 0"
+  ],
+  "rows": [
+    {
+      "key": "youtube:UC-hit-01",
+      "o": "通过"
+    },
+    {
+      "key": "youtube:UC-edge-low",
+      "o": "淘汰"
+    },
+    {
+      "key": "youtube:UC-edge-high",
+      "o": "淘汰"
+    },
+    {
+      "key": "youtube:UC-rate-below",
+      "o": "淘汰"
+    },
+    {
+      "key": "youtube:UC-rate-499",
+      "o": "淘汰"
+    },
+    {
+      "key": "youtube:UC-too-big",
+      "o": "淘汰"
+    },
+    {
+      "key": "youtube:UC-gaming",
+      "o": "淘汰"
+    },
+    {
+      "key": "youtube:UC-canada",
+      "o": "淘汰"
+    },
+    {
+      "key": "youtube:UC-zero-base",
+      "o": "待核实"
+    },
+    {
+      "key": "youtube:UC-missing-end",
+      "o": "待核实"
+    },
+    {
+      "key": "youtube:UC-no-loc",
+      "o": "待核实"
+    },
+    {
+      "key": "youtube:UC-neg-growth",
+      "o": "淘汰"
+    },
+    {
+      "key": "youtube:UC-tentative",
+      "o": "待核实"
+    },
+    {
+      "key": "youtube:UC-na-window",
+      "o": "待核实"
+    },
+    {
+      "key": "youtube:UC-active-not-dedup",
+      "o": "通过"
+    },
+    {
+      "key": "youtube:UC-active-only-alt",
+      "o": "通过"
+    },
+    {
+      "key": "youtube:UC-no-growth",
+      "o": "待核实"
+    }
+  ],
+  "status": "已完成",
+  "url": "http://127.0.0.1:8897/runs/run-a286d5083f",
+  "ver": [
+    "已完成",
+    "模拟运营样本",
+    "scout-a5a70df375-v2"
+  ]
+}

@@ -37,7 +37,7 @@ import uuid
 from zoneinfo import ZoneInfo
 
 from . import config as cfg_mod
-from . import creator, find_tender, harvest, ocds, ranking, rules, store as pool_store
+from . import creator, creator_discovery as discovery, find_tender, harvest, ocds, ranking, rules, store as pool_store
 
 
 WORKBENCH_SCHEMA = """
@@ -139,6 +139,9 @@ CREATE INDEX IF NOT EXISTS source_requests_by_source
     ON source_requests (source_id, requested_at DESC);
 """
 
+# 本地文件型接入方式：路径校验、输入原件冻结与重试都按来源文件处理
+FILE_ACCESS_MODES = ("replay_file", "operator_file", discovery.ACCESS_MODE)
+
 USAGE_POLICIES = ("allowed", "forbidden", "missing_auth")
 USAGE_POLICY_LABELS = {
     "allowed": "已授权 · 允许采集",
@@ -158,6 +161,7 @@ INGEST_CHANNEL_LABELS = {
     "find_tender_api": "Find a Tender 官方公开接口（实时）",
     "find_tender_replay": "Find a Tender 录制来源包（回放）",
     "creator_operator_file": "博主授权运营输入文件",
+    "creator_discovery_export": "博主发现合规导出文件（按条件筛选）",
     "blocked_before_fetch": "采集前阻断（未取数）",
 }
 
@@ -439,6 +443,24 @@ def default_sources() -> list[dict]:
             "created_at": now,
             "updated_at": now,
         },
+        {
+            "source_id": "creator-discovery-simulated",
+            "name": "博主发现导出（模拟样本）",
+            "connector": cfg_mod.CREATOR_DISCOVERY_CONNECTOR,
+            "access_mode": discovery.ACCESS_MODE,
+            "description": "平台品牌发现工具合规导出的模拟样本（路径 B · 按条件发现博主）",
+            "data_scope": "YouTube 账号画像：类别、所在地、受众地区、粉丝与增长快照；全部为运营构造的模拟账号",
+            "auth_subject": "模拟样本（无真实平台授权，不代表任何平台导出）",
+            "allowed_purposes": ["creator_scouting"],
+            "usage_policy": "allowed",
+            "auth_note": "模拟数据：账号、指标与授权记录均为验收夹具构造，不对应任何真实博主；真实平台导出须另行登记授权与字段权限。",
+            "rate_limit_per_hour": 120,
+            "endpoint_or_path": discovery.BUNDLED_SIMULATED_EXPORT,
+            "config": discovery.DEFAULT_SOURCE_CONFIG,
+            "status": "ready",
+            "created_at": now,
+            "updated_at": now,
+        },
     ]
 
 
@@ -531,7 +553,7 @@ def source_is_recorded(source: dict) -> bool:
 
     spec = CONNECTORS.get(source.get("connector") or "")
     if spec is None:
-        return source.get("access_mode") in ("replay_file", "operator_file")  # 未注册：只认本地文件
+        return source.get("access_mode") in FILE_ACCESS_MODES  # 未注册：只认本地文件
     if source.get("access_mode") in spec["recorded_access_modes"]:
         return True
     connector = source.get("connector")
@@ -541,7 +563,7 @@ def source_is_recorded(source: dict) -> bool:
     # 表示读本地录制目录（论坛合成样本即此情形，且只有论坛实现了目录回放）。
     if connector == find_tender.CONNECTOR:
         return source.get("access_mode") == "replay_file"
-    if connector == cfg_mod.OPERATOR_CONNECTOR:
+    if connector in cfg_mod.CREATOR_CONNECTORS:
         return True
     key = spec.get("recorded_config_key") or ("replay_dir" if source.get("access_mode") == "api" else None)
     if key:
@@ -698,10 +720,10 @@ def _validate_scout_config(path_type: str, source: dict, config: dict, project_d
     if access_mode not in spec["access_modes"]:
         raise WorkbenchError(f"数据源「{source['name']}」的接入方式 {access_mode} 与连接器 {connector} 不匹配")
 
-    if path_type == "creator" and connector != cfg_mod.OPERATOR_CONNECTOR:
-        raise WorkbenchError("博主定制路径（路径 B）须选择 connector=operator 的博主运营输入数据源")
-    if path_type == "procurement" and connector == cfg_mod.OPERATOR_CONNECTOR:
-        raise WorkbenchError("采购探测路径（路径 A）不能使用仅用于博主评估的 operator 数据源")
+    if path_type == "creator" and connector not in cfg_mod.CREATOR_CONNECTORS:
+        raise WorkbenchError("博主定制路径（路径 B）须选择博主运营输入或博主发现导出数据源")
+    if path_type == "procurement" and connector in cfg_mod.CREATOR_CONNECTORS:
+        raise WorkbenchError("采购探测路径（路径 A）不能使用仅用于博主评估的数据源")
 
     base = default_scout_config(path_type if path_type in ("procurement", "creator") else "procurement", source["source_id"])
     merged = json.loads(json.dumps(base))
@@ -748,8 +770,25 @@ def _validate_scout_config(path_type: str, source: dict, config: dict, project_d
         src_cfg["operator_file"] = op_file  # 解析后写回版本：运行与预览读同一个文件
         merged["fine"]["model_id"] = ranking.CREATOR_MODEL_ID
         merged["fine"]["inputs_file"] = op_file
+    elif connector == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+        op_file = str(src_cfg.get("operator_file") or "").strip()
+        _require_source_file(project_dir, source, op_file, extra_roots, "operator_file")
+        src_cfg["operator_file"] = source["endpoint_or_path"]  # 解析后写回版本：运行与预览读同一个文件
+        merged["fine"]["model_id"] = ranking.CREATOR_MODEL_ID
     elif spec["validate"] is not None:
         spec["validate"](source, merged, project_dir)
+
+    # 路径 B 按条件发现博主：筛选条件只认数据源登记的权限（不在此打开文件）；无筛选的历史配置不受影响
+    if path_type == "creator":
+        raw_filters = merged["screening"].get("creator_discovery")
+        if raw_filters or connector == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+            filters = _normalize_discovery_filters(raw_filters)
+            if (discovery.used_fields(filters) or filters["platform"]) and connector != cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+                raise WorkbenchError("博主筛选条件仅适用于「博主发现导出」类数据源；受众求购 / DIY 运营输入不按画像筛选。")
+            blocked = discovery.filter_permission(source, filters)
+            if blocked is not None:
+                raise WorkbenchError(blocked["reason"])
+            merged["screening"]["creator_discovery"] = filters
 
     screen_cfg = merged["screening"]
     screen_cfg["tender_deadline_enabled"] = bool(screen_cfg.get("tender_deadline_enabled", path_type == "procurement"))
@@ -945,6 +984,162 @@ def _preview_operator(wb: "WorkbenchStore", source: dict, *, file_override: str 
         "shown": len(items),
         "items": items,
         "note": inputs["note"],
+    }
+
+
+def _scout_file_input(src_cfg: dict, source: dict) -> str:
+    """Scout 配置里的文件路径：回放包 / 运营输入取各自字段，博主发现导出固定跟随来源文件。"""
+
+    if source.get("access_mode") == discovery.ACCESS_MODE:
+        return source.get("endpoint_or_path") or ""
+    if source.get("access_mode") == "replay_file":
+        return src_cfg.get("replay_file") or ""
+    return src_cfg.get("operator_file") or ""
+
+
+def _normalize_discovery_filters(raw) -> dict:
+    try:
+        return discovery.normalize_filters(raw)
+    except discovery.DiscoveryError as exc:
+        raise WorkbenchError(str(exc)) from None
+
+
+def _discovery_permission(source: dict, config: dict) -> dict | None:
+    """采集前的字段权限核对：只读数据源登记，不打开文件。通过返回 None。"""
+
+    filters = _normalize_discovery_filters((config.get("screening") or {}).get("creator_discovery"))
+    blocked = discovery.filter_permission(source, filters)
+    if blocked is not None:
+        blocked["checked_at"] = utc_now()
+    return blocked
+
+
+def check_discovery_platform(source: dict, doc: dict) -> None:
+    """导出文件声明的平台必须等于数据源登记的平台；未登记平台的数据源不能用于按条件发现。"""
+
+    registered = str((source.get("config") or {}).get("platform") or "").strip().lower()
+    if not registered:
+        raise WorkbenchError(f"数据源「{source['name']}」未登记导出平台，不能用于按条件发现博主。")
+    if doc["platform"] != registered:
+        raise WorkbenchError(
+            f"导出文件声明的平台 {doc['platform']} 与数据源「{source['name']}」登记的平台 {registered} 不一致，已拒绝读取。"
+        )
+
+
+def _assert_discovery_input(project_dir: Path, source: dict, input_ref: str, extra_roots=()) -> None:
+    """博主发现导出只能读取数据源登记的那个文件：覆盖路径或重试都不能借该来源的授权读项目内其他文件。"""
+
+    try:
+        given = resolve_project_file(project_dir, input_ref, extra_roots)
+        registered = resolve_project_file(project_dir, source["endpoint_or_path"], extra_roots)
+    except WorkbenchError:
+        raise WorkbenchError("博主发现导出的输入路径无效：只能使用数据源登记的导出文件。") from None
+    if given != registered:
+        raise WorkbenchError(
+            f"博主发现导出只能读取数据源登记的文件（{source['endpoint_or_path']}），已拒绝读取 {input_ref}。"
+        )
+
+
+def _freeze_discovery_text(source: dict, raw_text: str) -> str:
+    """博主发现导出只冻结**脱敏后**的内容：未授权字段的值、禁止留存的快照原数都不进入冻结输入。"""
+
+    doc = discovery.parse_export(raw_text)
+    check_discovery_platform(source, doc)
+    doc["source_ref"] = {"source_id": source["source_id"], "file": source["endpoint_or_path"], "platform": doc["platform"]}
+    redacted = discovery.redact(doc, (source.get("config") or {}).get("field_permissions"))
+    return discovery.redacted_text(redacted)[0]
+
+
+def _load_frozen_discovery_doc(wb: "WorkbenchStore", run_row: dict, source: dict) -> tuple[dict, dict]:
+    """运行与重试只读冻结的脱敏输入并核对 sha256；不重读磁盘文件，避免越权补全或被替换。"""
+
+    expected = run_row["input_sha256"]
+    with wb._conn() as conn:
+        row = conn.execute("SELECT raw_text FROM frozen_inputs WHERE sha256 = ?", (expected,)).fetchone()
+    if row is None:
+        raise WorkbenchError(f"未找到冻结的博主发现导出输入（sha256 {expected[:12]}），拒绝用当前磁盘文件替代")
+    if text_sha256(row[0]) != expected:
+        raise WorkbenchError("冻结的博主发现导出输入 sha256 校验失败，拒绝读取")
+    doc = json.loads(row[0])
+    # 冻结内容必须就是本数据源登记的那份导出：不能借本来源的权限评估为别的来源冻结的输入
+    ref = doc.get("source_ref") or {}
+    if ref.get("source_id") != run_row["source_id"] or ref.get("file") != source["endpoint_or_path"]:
+        raise WorkbenchError("冻结的博主发现导出来源引用与本次运行的数据源不一致，拒绝读取")
+    return doc, {"status": "frozen_redacted", "expected_sha256": expected, "note": "已按冻结的脱敏导出复现"}
+
+
+def _read_discovery_source_text(wb: "WorkbenchStore", source: dict, file_override: str | None = None) -> tuple[str, str, dict]:
+    """**只读一次**数据源登记的导出文件：返回 (相对路径, 文件文本, 解析结果) 并核对平台。
+
+    同一份文本同时用于回放分类、字段权限脱敏与冻结输入，避免先查分类、再读文件时文件已被替换。
+    file_override 指向其他文件时直接拒绝，不打开。
+    """
+
+    rel = source["endpoint_or_path"]
+    if file_override:
+        _assert_discovery_input(wb.project_dir, source, file_override, wb.extra_roots)
+    resolved = resolve_project_file(wb.project_dir, rel, wb.extra_roots)
+    try:
+        text = resolved.read_text(encoding="utf-8")
+        doc = discovery.parse_export(text)
+    except discovery.DiscoveryError as exc:
+        raise WorkbenchError(str(exc)) from None
+    check_discovery_platform(source, doc)
+    return rel, text, doc
+
+
+def _read_discovery_source_file(wb: "WorkbenchStore", source: dict, file_override: str | None = None) -> tuple[str, dict]:
+    rel, _, doc = _read_discovery_source_text(wb, source, file_override)
+    return rel, doc
+
+
+def _discovery_as_of(evaluated_at: str | None) -> datetime:
+    """预览的评估时点与正式运行同源：版本配置显式指定则用它，否则取当前 UTC（运行时冻结）。"""
+
+    text = (evaluated_at or "").strip()
+    return rules.parse_evaluated_at(text) if text else datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def _preview_creator_discovery(
+    wb: "WorkbenchStore", source: dict, *, file_override: str | None = None, filters: dict | None = None,
+    evaluated_at: str | None = None, **kwargs
+) -> dict:
+    """与正式运行共用同一份 parse_export → redact → evaluate_accounts 和同一评估时点；预览不写库。"""
+
+    rel, doc = _read_discovery_source_file(wb, source, file_override)
+    block = wb.replay_block(source, inputs_data_class=doc["data_class"])
+    if block is not None:
+        raise _PreviewBlocked(block)
+    cfg = _normalize_discovery_filters(filters)
+    if cfg["platform"] and cfg["platform"] != doc["platform"]:
+        raise WorkbenchError(f"筛选平台 {cfg['platform']} 与导出文件的平台 {doc['platform']} 不一致")
+    redacted = discovery.redact(doc, (source.get("config") or {}).get("field_permissions"))
+    result = discovery.evaluate_accounts(redacted, cfg, _discovery_as_of(evaluated_at))
+    data_class = doc["data_class"]
+    return {
+        "data_class": data_class,
+        "data_class_label": DATA_CLASS_LABELS.get(data_class, data_class),
+        "channel": INGEST_CHANNEL_LABELS["creator_discovery_export"],
+        "source_ref": f"{rel} (sha256:{doc['sha256'][:12]})",
+        "total": result["total"],
+        "shown": len(result["accounts"]),
+        "items": [
+            {
+                "id": acc["account_key"],
+                "ocid": acc["platform"],
+                "title": f"{acc['handle']}（{acc['platform']}）· {discovery.OUTCOME_LABELS[acc['outcome']]}",
+                "buyer": acc["account_id"],
+                "published_at": data_class,
+                "deadline": "；".join(acc["gaps"])[:80] or "—",
+                "amount": discovery.OUTCOME_LABELS[acc["outcome"]],
+                "url": "",
+                "status": acc["reason"][:160],
+            }
+            for acc in result["accounts"][:10]
+        ],
+        "note": (doc["note"] or "") + " 预览与正式运行使用同一筛选逻辑；预览不写库。",
+        "discovery": result,
+        "evaluated_at_mode": "configured" if (evaluated_at or "").strip() else "runtime_frozen",
     }
 
 
@@ -1555,6 +1750,111 @@ def _run_operator_creator(
     return summary, items, frozen_evidence_keys
 
 
+def _run_creator_discovery(
+    wb: "WorkbenchStore",
+    *,
+    run_row: dict,
+    source: dict,
+    version: dict,
+    pool_db: Path,
+    fetch_fn=None,
+    after_pool_commit_hook=None,
+) -> tuple[dict, list[dict], list[dict]]:
+    """按条件发现博主：只评估冻结的脱敏导出。命中画像只是发现的账号，不是需求商机，也不产生买家确认。"""
+
+    rate = wb.acquire_rate_limit(source["source_id"], source["rate_limit_per_hour"], run_row["trigger_kind"])
+    if not rate["allowed"]:
+        raise _RateLimitBlocked(rate)
+
+    config = version["config"]
+    filters = _normalize_discovery_filters((config.get("screening") or {}).get("creator_discovery"))
+    doc, input_verification = _load_frozen_discovery_doc(wb, run_row, source)
+    check_discovery_platform(source, doc)
+    # 冻结时授权 ∩ 当前来源授权：重试或撤权后，只展示的字段也不返回曾授权的旧值
+    doc = discovery.reapply_permissions(doc, (source.get("config") or {}).get("field_permissions"))
+    # 显式 --replay：operational 导出与运营输入同等对待，在任何评估之前阻断
+    op_block = wb.replay_block(source, inputs_data_class=doc["data_class"])
+    if op_block is not None:
+        raise _AuthRevoked(op_block)
+    result = discovery.evaluate_accounts(
+        doc, filters, rules.parse_evaluated_at(run_row["evaluated_at"])
+    )
+
+    items: list[dict] = []
+    for acc in result["accounts"]:
+        final_outcome = discovery.OUTCOME_TO_RUN[acc["outcome"]]
+        items.append(
+            {
+                "item_key": acc["account_key"],
+                "ocid": acc["account_key"],
+                "round_id": acc["platform"],
+                "lot_id": "discovery",
+                "title": f"{acc['handle']} · {acc['platform']} · {discovery.OUTCOME_LABELS[acc['outcome']]}",
+                "buyer_id": acc["account_id"],
+                "buyer": acc["handle"],
+                "notice_url": "",
+                "deadline_raw": "",
+                "rule_outcome": final_outcome,
+                "extra_outcome": final_outcome,
+                "final_outcome": final_outcome,
+                "reason_code": f"profile_{acc['outcome']}",
+                "reason": acc["reason"],
+                "coarse_score": None,
+                "model_mid_net": None,
+                "currency": "",
+                "evidence_count": 0,
+                "batch_release_ids": [],
+                "basis_release_ids": [],
+                "release_ids": [],
+                # 仅命中博主画像：W3/W4 不把它当作需求商机或买家确认
+                "profile_only": True,
+                "audience_gender": acc["audience_gender"],
+                "checks": acc["checks"],
+                "gaps": acc["gaps"],
+                "matched_values": acc["values"],
+            }
+        )
+
+    summary = {
+        "path_type": "creator_discovery",
+        "profile_only": True,
+        "data_class": doc["data_class"],
+        "inputs_sha256": run_row["input_sha256"],
+        "export": doc["export"],
+        "inputs_note": doc["note"],
+        "input_verification": input_verification,
+        "platform": doc["platform"],
+        "filters": result["filters"],
+        "field_access": result["field_access"],
+        "parsed": result["total"],
+        "inserted": 0,
+        "existing": len(items),
+        "batch_processes": len(items),
+        "batch_evidence": 0,
+        "processes_total": len(items),
+        "evidence_total": 0,
+        "evaluated_items": len(items),
+        "accounts_total": result["total"],
+        "unique_accounts": result["unique_accounts"],
+        "duplicates": result["duplicates"],
+        "anchor_date": result["anchor_date"],
+        "as_of": result["as_of"],
+        "discovered_accounts": len(result["hit_keys"]),
+        "discovered_keys": result["hit_keys"],
+        "passed": result["counts"][discovery.HIT],
+        "rejected": result["counts"][discovery.EXCLUDED],
+        "verify": result["counts"][discovery.UNKNOWN],
+        "blocked": 0,
+        "evaluated_at": run_row["evaluated_at"],
+        "evaluated_at_mode": run_row["evaluated_at_mode"],
+        "observed_at": run_row["observed_at"],
+        "input_ref": run_row["input_ref"],
+        "note": "按条件发现博主只产出账号画像结论；命中不等于需求商机，不增加买家确认。受众求购 / DIY 候选仍走博主运营输入流程。",
+    }
+    # 不冻结证据键：账号画像不进入 W3 收益评估与 W4 商机漏斗
+    return summary, items, []
+
+
 class _RateLimitBlocked(Exception):
     def __init__(self, rate: dict):
         super().__init__(rate["reason"])
@@ -1598,6 +1898,16 @@ register_connector(
     manages_own_rate_limit=True,
 )
 
+register_connector(
+    cfg_mod.CREATOR_DISCOVERY_CONNECTOR,
+    label="博主发现合规导出（路径 B · 按条件发现）",
+    access_modes=(discovery.ACCESS_MODE,),
+    preview_fn=_preview_creator_discovery,
+    run_fn=_run_creator_discovery,
+    default_purpose="creator_scouting",
+    manages_own_rate_limit=True,
+)
+
 
 # ---------------------------------------------------------------- 版本差异解释
 
@@ -1614,6 +1924,7 @@ def _config_diff(cfg_a: dict, cfg_b: dict) -> list[dict]:
         ("source", "max_window_minutes", "采集来源 · 最大窗口（分钟）"),
         ("source", "replay_file", "采集来源 · 回放文件"),
         ("source", "operator_file", "采集来源 · 运营输入文件"),
+        ("screening", "creator_discovery", "初筛规则 · 博主筛选条件"),
         ("screening", "tender_deadline_enabled", "初筛规则 · 截止时间硬规则"),
         ("screening", "evaluated_at", "初筛规则 · 评估时点"),
         ("screening", "title_keywords", "初筛规则 · 标题关键词"),
@@ -1634,6 +1945,39 @@ def _config_diff(cfg_a: dict, cfg_b: dict) -> list[dict]:
 
 def compare_runs(run_a: dict, run_b: dict, ver_a: dict, ver_b: dict) -> dict:
     """对比两次运行（通常为旧版本 vs 新版本）并解释结果变化原因。"""
+
+    blocked_ids = [
+        r["run_id"]
+        for r in (run_a, run_b)
+        if (r.get("summary") or {}).get("auth_blocked")
+    ]
+    if blocked_ids:
+        reasons = [
+            (r.get("summary") or {}).get("auth_block_reason")
+            for r in (run_a, run_b)
+            if (r.get("summary") or {}).get("auth_blocked")
+        ]
+        detail = next((x for x in reasons if x), "数据源用途或参与筛选的字段权限已撤回")
+        explanation = (
+            f"授权阻断：运行 {', '.join(blocked_ids)} 受权限撤回影响，对比返回阻断摘要，"
+            f"不列出账号、姓名或命中变化明细。{detail}"
+        )
+        return {
+            "run_a": run_a,
+            "run_b": run_b,
+            "version_a": ver_a,
+            "version_b": ver_b,
+            "auth_blocked": True,
+            "auth_block_reason": explanation,
+            "blocked_run_ids": blocked_ids,
+            "config_changes": [],
+            "metric_deltas": {},
+            "changed_items": [],
+            "reason_only_changes": [],
+            "added_items": [],
+            "removed_items": [],
+            "explanation": explanation,
+        }
 
     cfg_changes = _config_diff(ver_a["config"], ver_b["config"])
     map_a = {it["item_key"]: it for it in run_a["items"]}
@@ -1693,6 +2037,7 @@ def compare_runs(run_a: dict, run_b: dict, ver_a: dict, ver_b: dict) -> dict:
         "run_b": run_b,
         "version_a": ver_a,
         "version_b": ver_b,
+        "auth_blocked": False,
         "config_changes": cfg_changes,
         "metric_deltas": metric_deltas,
         "changed_items": changed_items,
@@ -1864,7 +2209,11 @@ class WorkbenchStore:
 
         if not self.replay_only:
             return None
-        if source.get("connector") == cfg_mod.OPERATOR_CONNECTOR and source.get("access_mode") == "operator_file":
+        is_creator_input = (source.get("connector") == cfg_mod.OPERATOR_CONNECTOR
+                            and source.get("access_mode") == "operator_file") or (
+            source.get("connector") == cfg_mod.CREATOR_DISCOVERY_CONNECTOR
+            and source.get("access_mode") == discovery.ACCESS_MODE)
+        if is_creator_input:
             if inputs_data_class == "operational":
                 return {
                     "allowed": False,
@@ -2009,7 +2358,7 @@ class WorkbenchStore:
         endpoint_or_path = (endpoint_or_path or "").strip()
         if not endpoint_or_path:
             raise WorkbenchError("接口地址或文件路径不能为空")
-        if access_mode in ("replay_file", "operator_file"):
+        if access_mode in FILE_ACCESS_MODES:
             resolve_project_file(self.project_dir, endpoint_or_path, self.extra_roots)
 
         sid = source_id or new_id("src")
@@ -2047,7 +2396,8 @@ class WorkbenchStore:
         auth_note: str | None = None,
         rate_limit_per_hour: int | None = None,
         endpoint_or_path: str | None = None,
-    ) -> dict:
+        config: dict | None = None,
+    ):
         with self._conn(write=True) as conn:
             current = self._get_source_in(conn, source_id)
             new_name = current["name"] if name is None else name.strip()
@@ -2062,7 +2412,7 @@ class WorkbenchStore:
             new_endpoint = current["endpoint_or_path"] if endpoint_or_path is None else endpoint_or_path.strip()
             if not new_endpoint:
                 raise WorkbenchError("接口地址或文件路径不能为空")
-            if current["access_mode"] in ("replay_file", "operator_file"):
+            if current["access_mode"] in FILE_ACCESS_MODES:
                 resolve_project_file(self.project_dir, new_endpoint, self.extra_roots)
             new_purposes = current["allowed_purposes"] if allowed_purposes is None else list(allowed_purposes)
 
@@ -2088,6 +2438,9 @@ class WorkbenchStore:
                     source_id,
                 ),
             )
+            if config is not None:
+                conn.execute("UPDATE sources SET config_json = ? WHERE source_id = ?",
+                             (json.dumps(config, ensure_ascii=False), source_id))
         return self.get_source(source_id)
 
     def acquire_rate_limit(self, source_id: str, limit_per_hour: int, trigger_kind: str) -> dict:
@@ -2182,6 +2535,43 @@ class WorkbenchStore:
             return {"ok": False, "auth": exc.block, "rate_limit": rate, "preview": None}
         return {"ok": True, "auth": auth, "rate_limit": rate, "preview": preview}
 
+    def preview_creator_discovery(
+        self, source_id: str, filters: dict | None, *, purpose: str | None = None, evaluated_at: str | None = None
+    ) -> dict:
+        """新增 / 编辑 Scout 表单的原生预览：授权检查 → 回放前置拒绝 → 与运行同一套评估；不写库。
+
+        显式 --replay 下 operational 导出在限流占位等任何写入之前拒绝。
+        """
+
+        source = self.get_source(source_id)
+        if source["connector"] != cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+            raise WorkbenchError(f"数据源「{source['name']}」不是博主发现导出，无法按条件预览")
+        effective_purpose = purpose or (source["allowed_purposes"] or [""])[0]
+        auth = check_source_authorization(source, effective_purpose)
+        if not auth["allowed"]:
+            return {"ok": False, "auth": auth, "rate_limit": None, "preview": None}
+        field_block = _discovery_permission(source, {"screening": {"creator_discovery": filters}})
+        if field_block is not None:
+            return {"ok": False, "auth": field_block, "rate_limit": None, "preview": None}
+        if self.replay_only:
+            try:
+                _, pre_doc = _read_discovery_source_file(self, source)
+            except _PreviewBlocked:
+                raise
+            pre_block = self.replay_block(source, inputs_data_class=pre_doc["data_class"])
+            if pre_block is not None:
+                return {"ok": False, "auth": pre_block, "rate_limit": None, "preview": None}
+        rate = self.acquire_rate_limit(source_id, source["rate_limit_per_hour"], "preview")
+        if not rate["allowed"]:
+            return {"ok": False, "auth": auth, "rate_limit": rate, "preview": None}
+        try:
+            preview = _preview_creator_discovery(self, source, filters=filters, evaluated_at=evaluated_at)
+        except _PreviewBlocked as exc:
+            return {"ok": False, "auth": exc.block, "rate_limit": rate, "preview": None}
+        except discovery.DiscoveryError as exc:
+            raise WorkbenchError(str(exc)) from None
+        return {"ok": True, "auth": auth, "rate_limit": rate, "preview": preview}
+
     # ---------------- Scout 与版本化管理
 
     def _decode_version(self, row) -> dict:
@@ -2216,20 +2606,93 @@ class WorkbenchStore:
             sc["runs"] = self.list_runs(scout_id=sc["scout_id"], limit=5)
             sc["last_run"] = sc["runs"][0] if sc["runs"] else None
             sc["discovered_count"] = self._scout_discovered_count(sc["scout_id"])
+            sc["profile_stats"] = self._scout_profile_stats(sc["scout_id"])
             scouts.append(sc)
         return scouts
 
     def _scout_discovered_count(self, scout_id: str) -> int:
         with self._conn() as conn:
             rows = conn.execute(
-                "SELECT items_json FROM runs WHERE scout_id = ? AND status = 'succeeded'",
+                "SELECT * FROM runs WHERE scout_id = ? AND status = 'succeeded' ORDER BY created_at ASC, rowid ASC",
                 (scout_id,),
             ).fetchall()
         keys = set()
         for row in rows:
-            for it in json.loads(row[0]):
+            run = self._decode_run(row)
+            for it in run["items"]:
+                if it.get("profile_only") and it.get("final_outcome") != "pass":
+                    continue  # 按条件发现博主：只有命中画像的账号计入发现数，待核实与排除不计
                 keys.add(it["item_key"])
         return len(keys)
+
+    def _scout_profile_stats(self, scout_id: str) -> dict | None:
+        """按条件发现博主的 Scout 统计：区分本次（最近一次可见成功运行）与历次累计去重。
+
+        累计口径按平台 + 账号 ID 取并集且不重叠：历次命中优先（与 _scout_discovered_count 一致），
+        从未命中但待核实计入累计待核实，其余计入累计排除。命中画像不是需求商机，商机数恒为 0。
+        """
+
+        with self._conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM runs
+                WHERE scout_id = ? AND status = 'succeeded' AND connector = ?
+                ORDER BY created_at ASC, rowid ASC
+                """,
+                (scout_id, cfg_mod.CREATOR_DISCOVERY_CONNECTOR),
+            ).fetchall()
+        if not rows:
+            return None
+        decoded = [self._decode_run(r) for r in rows]
+        visible = [r for r in decoded if not (r.get("summary") or {}).get("auth_blocked")]
+        blocked = [r for r in decoded if (r.get("summary") or {}).get("auth_blocked")]
+        if not visible:
+            reason = (blocked[-1].get("summary") or {}).get("auth_block_reason") or "授权已撤回"
+            return {
+                "hit": None,
+                "verify": None,
+                "excluded": None,
+                "opportunities": 0,
+                "latest": {"hit": None, "verify": None, "excluded": None, "run_id": None, "version_tag": None},
+                "auth_blocked": True,
+                "auth_block_reason": reason,
+                "blocked_runs": len(blocked),
+            }
+        hit_keys: set[str] = set()
+        verify_all: set[str] = set()
+        excluded_all: set[str] = set()
+        for run in visible:
+            for it in run["items"]:
+                if not it.get("profile_only"):
+                    continue
+                key = it["item_key"]
+                outcome = it.get("final_outcome")
+                if outcome == "pass":
+                    hit_keys.add(key)
+                elif outcome == "verify":
+                    verify_all.add(key)
+                elif outcome == "reject":
+                    excluded_all.add(key)
+        verify_keys = verify_all - hit_keys
+        excluded_keys = excluded_all - hit_keys - verify_keys
+
+        last = visible[-1]
+        last_items = [it for it in last["items"] if it.get("profile_only")]
+        return {
+            "hit": len(hit_keys),
+            "verify": len(verify_keys),
+            "excluded": len(excluded_keys),
+            "opportunities": 0,
+            "latest": {
+                "hit": sum(1 for it in last_items if it.get("final_outcome") == "pass"),
+                "verify": sum(1 for it in last_items if it.get("final_outcome") == "verify"),
+                "excluded": sum(1 for it in last_items if it.get("final_outcome") == "reject"),
+                "run_id": last["run_id"],
+                "version_tag": last["version_tag"],
+            },
+            "auth_blocked": False,
+            "blocked_runs": len(blocked),
+        }
 
     def get_scout(self, scout_id: str) -> dict:
         with self._conn() as conn:
@@ -2406,11 +2869,119 @@ class WorkbenchStore:
 
     def _decode_run(self, row) -> dict:
         d = dict(row)
-        d["auth_check"] = json.loads(d["auth_check_json"])
-        d["evidence_keys"] = json.loads(d["evidence_keys_json"])
-        d["summary"] = json.loads(d["summary_json"])
-        d["items"] = json.loads(d["items_json"])
+        d["auth_check"] = json.loads(d.pop("auth_check_json"))
+        d["evidence_keys"] = json.loads(d.pop("evidence_keys_json"))
+        d["summary"] = json.loads(d.pop("summary_json"))
+        d["items"] = json.loads(d.pop("items_json"))
+        if d["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR and d["status"] == "succeeded":
+            self._project_discovery_run(d)
         return d
+
+    def _project_discovery_run(self, run: dict) -> None:
+        """按条件发现博主的历史运行：每次读取都按**当前**数据源授权重新投影。
+
+        - 撤回整个用途或数据源已删除：返回授权阻断摘要，不列账号/姓名/命中明细（归档原件留库不删）。
+        - 参与本次筛选的字段权限被撤回：为避免从 filters + 逐账号命中反推该字段，整次历史运行同样返回授权阻断摘要。
+        - 仅展示类或未参与本次筛选的字段（如受众性别分布）被撤回：仅移除该字段展示值，保留其余明细。
+        """
+
+        granted: set[str] = set()
+        try:
+            source = self.get_source(run["source_id"])
+            purpose = (run["auth_check"] or {}).get("purpose")
+            source_ok = check_source_authorization(source, purpose)["allowed"]
+            granted = {
+                f
+                for f, v in ((source.get("config") or {}).get("field_permissions") or {}).items()
+                if v == discovery.GRANTED
+            }
+        except WorkbenchError:
+            source_ok = False
+
+        summ = run.get("summary") if isinstance(run.get("summary"), dict) else {}
+        filters = summ.get("filters") if isinstance(summ.get("filters"), dict) else None
+        used_filter_fields: set[str] = set(discovery.used_fields(filters)) if filters else set()
+        for item in run["items"]:
+            for chk in item.get("checks") or []:
+                field = chk.get("field")
+                if field:
+                    used_filter_fields.add(field)
+        revoked_filter_fields = sorted(f for f in used_filter_fields if f not in granted)
+
+        if not source_ok or revoked_filter_fields:
+            if not source_ok:
+                reason = (
+                    "数据源已删除或用途授权已撤回：受影响历史批次返回授权阻断摘要，"
+                    "不列出账号、姓名或命中明细（归档原件保留在数据库中，不对外展示）。"
+                )
+            else:
+                labels = "、".join(discovery.FIELD_LABELS.get(f, f) for f in revoked_filter_fields)
+                reason = (
+                    f"参与本次筛选的字段授权已撤回（{labels}）：为避免从筛选条件与逐账号命中反推撤权字段，"
+                    "受影响历史批次返回授权阻断摘要，不列出账号、姓名或命中明细（归档原件保留在数据库中，不对外展示）。"
+                )
+            run["items"] = []
+            run["summary"] = {
+                "path_type": "creator_discovery",
+                "profile_only": True,
+                "auth_blocked": True,
+                "auth_block_reason": reason,
+                "revoked_fields": revoked_filter_fields,
+                "projected_at_read": reason,
+                "data_class": summ.get("data_class", run.get("data_class")),
+                "inputs_sha256": summ.get("inputs_sha256", run.get("input_sha256")),
+                "export": summ.get("export"),
+                "input_verification": summ.get("input_verification"),
+                "platform": summ.get("platform"),
+                "filters": None,
+                "field_access": {},
+                "parsed": None,
+                "inserted": None,
+                "existing": None,
+                "evaluated_items": 0,
+                "accounts_total": None,
+                "unique_accounts": None,
+                "duplicates": None,
+                "anchor_date": summ.get("anchor_date"),
+                "as_of": summ.get("as_of"),
+                "discovered_accounts": None,
+                "discovered_keys": [],
+                "passed": None,
+                "rejected": None,
+                "verify": None,
+                "blocked": None,
+                "evaluated_at": summ.get("evaluated_at", run.get("evaluated_at")),
+                "evaluated_at_mode": summ.get("evaluated_at_mode", run.get("evaluated_at_mode")),
+                "observed_at": summ.get("observed_at", run.get("observed_at")),
+                "input_ref": summ.get("input_ref", run.get("input_ref")),
+                "note": reason,
+            }
+            return
+
+        key_fields = {"growth_window": discovery.GROWTH, "active_followers": discovery.ACTIVE, "alt_metric": discovery.ALT}
+        hidden = False
+        for item in run["items"]:
+            if not item.get("profile_only"):
+                continue
+            if item.get("audience_gender") is not None and discovery.AUDIENCE_GENDER not in granted:
+                item["audience_gender"] = None  # 展示字段授权被撤回：不再返回曾授权的旧值
+                hidden = True
+            values = item.get("matched_values")
+            if isinstance(values, dict):
+                for key in list(values):
+                    if key_fields.get(key, key) not in granted:
+                        values.pop(key)
+                        hidden = True
+        if isinstance(summ.get("field_access"), dict):
+            for field, info in summ["field_access"].items():
+                if isinstance(info, dict) and info.get("usable") and field not in granted:
+                    info["usable"] = False
+                    info["status"] = discovery.NOT_GRANTED
+                    info["label"] = "授权已撤回，不再显示"
+                    hidden = True
+        if hidden and isinstance(run.get("summary"), dict):
+            run["summary"]["projected_at_read"] = "已按当前数据源授权重新投影；撤权字段不再显示"
+
 
     def list_runs(self, *, scout_id: str | None = None, limit: int = 50) -> list[dict]:
         with self._conn() as conn:
@@ -2534,6 +3105,10 @@ class WorkbenchStore:
         """供 W3/W4 与商机详情只读复用：返回真实 Scout/版本、该条最终筛选、buyer_id 与冻结证据。"""
 
         run_row = self.get_run(run_id)
+        if (run_row.get("summary") or {}).get("auth_blocked"):
+            raise WorkbenchError(
+                f"运行 {run_id} 因授权已撤回已被阻断，找不到可查看条目：{item_key}"
+            )
         item = next((it for it in run_row["items"] if it["item_key"] == item_key), None)
         if item is None:
             raise WorkbenchError(f"运行 {run_id} 中找不到条目：{item_key}")
@@ -2690,6 +3265,11 @@ class WorkbenchStore:
             # 关键：采集前授权检查必须先于任何本地文件打开、stat 或网络请求！
             purpose = src_cfg.get("purpose") or spec["default_purpose"]
             auth = check_source_authorization(source, purpose)
+            if auth["allowed"] and source["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+                # 启用的筛选字段必须仍在数据源授权范围内：先于打开导出文件核对
+                field_block = _discovery_permission(source, ver["config"])
+                if field_block is not None:
+                    auth = field_block
             if auth["allowed"]:
                 replay_blocked = self.replay_block(source)
                 if replay_blocked is not None:
@@ -2710,16 +3290,25 @@ class WorkbenchStore:
                     "checked_at": utc_now(),
                 }
 
+            discovery_text = None
+            if (auth["allowed"] and source["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR
+                    and self.replay_only and expected_input_sha256 is None):
+                # 重试带冻结指纹：不打开现有导出（文件可能已移走或轮替），只认冻结输入与当前授权
+                # 显式 --replay：operational 导出在冻结输入、入队等任何持久化之前拒绝。
+                # 这一次读到的文本同时用于下面的脱敏与冻结，不再二次读文件（防文件轮替）。
+                _, discovery_text, pre_doc = _read_discovery_source_text(self, source)
+                pre_block = self.replay_block(source, inputs_data_class=pre_doc["data_class"])
+                if pre_block is not None:
+                    pre_block["checked_at"] = utc_now()
+                    auth = pre_block
             input_ref = None
             input_sha256 = expected_input_sha256
             window_mode = window_mode_override or "file"
 
             if not auth["allowed"]:
                 blocked_immediately = True
-                if source["access_mode"] in ("replay_file", "operator_file"):
-                    fallback_path = (
-                        src_cfg.get("replay_file") if source["access_mode"] == "replay_file" else src_cfg.get("operator_file")
-                    )
+                if source["access_mode"] in FILE_ACCESS_MODES:
+                    fallback_path = _scout_file_input(src_cfg, source)
                     input_ref = (input_override or "").strip() or fallback_path or source["endpoint_or_path"]
                     window_mode = "file"
                 else:
@@ -2751,17 +3340,23 @@ class WorkbenchStore:
                     (now, f"授权阻断：{auth['status']}", source["source_id"]),
                 )
             else:
-                if source["access_mode"] in ("replay_file", "operator_file"):
+                if source["access_mode"] in FILE_ACCESS_MODES:
                     window_mode = "file"
-                    fallback_path = (
-                        src_cfg.get("replay_file") if source["access_mode"] == "replay_file" else src_cfg.get("operator_file")
-                    )
+                    fallback_path = _scout_file_input(src_cfg, source)
                     input_ref = (input_override or "").strip() or fallback_path or source["endpoint_or_path"]
                     resolved = resolve_project_file(self.project_dir, input_ref, self.extra_roots)
+                    if source["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+                        # 只能读数据源登记的导出文件：覆盖路径/重试不得借该来源授权读其他文件
+                        _assert_discovery_input(self.project_dir, source, input_ref, self.extra_roots)
                     if expected_input_sha256 is None:
                         if not resolved.is_file():
                             raise WorkbenchError(f"输入文件不存在：{input_ref}")
-                        raw_text = resolved.read_text(encoding="utf-8")
+                        raw_text = discovery_text if discovery_text is not None else resolved.read_text(encoding="utf-8")
+                        if source["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+                            try:
+                                raw_text = _freeze_discovery_text(source, raw_text)  # 只冻结脱敏后的导出
+                            except discovery.DiscoveryError as exc:
+                                raise WorkbenchError(str(exc)) from None
                         input_sha256 = self._freeze_input_text(conn, raw_text)
                 elif source["connector"] == find_tender.CONNECTOR and source["access_mode"] == "api":
                     max_window = int(src_cfg.get("max_window_minutes", 480))
@@ -2846,7 +3441,7 @@ class WorkbenchStore:
             window_mode_override=prev["window_mode"],
             window_from=prev["window_from"],
             window_to=prev["window_to"],
-            input_override=prev["input_ref"] if prev["access_mode"] in ("replay_file", "operator_file") else None,
+            input_override=prev["input_ref"] if prev["access_mode"] in FILE_ACCESS_MODES else None,
             expected_input_sha256=prev["input_sha256"],
             evaluated_at=prev["evaluated_at"],
             evaluated_at_mode=prev["evaluated_at_mode"],
@@ -2886,9 +3481,15 @@ class WorkbenchStore:
             if delay_seconds > 0:
                 time.sleep(delay_seconds)
 
-            # 执行前再次确认授权（防止排队期间数据源策略被切换为禁止）
+            # 执行前重读最新数据源，再确认授权（防止排队期间策略、用途范围或字段授权被改动）
+            source = self.get_source(run_row["source_id"])
+            spec = get_connector(source["connector"])
             purpose = ver["config"]["source"].get("purpose") or spec["default_purpose"]
             auth = check_source_authorization(source, purpose)
+            if auth["allowed"] and source["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
+                field_block = _discovery_permission(source, ver["config"])
+                if field_block is not None:
+                    raise _AuthRevoked(field_block)  # 排队期间字段权限被撤回：留下阻断记录
             if auth["allowed"]:
                 auth = self.replay_block(source) or auth
             if not auth["allowed"]:
