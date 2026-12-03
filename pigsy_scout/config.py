@@ -12,7 +12,9 @@ from .ranking import CREATOR_MODEL_ID, DIMENSIONS, MODEL_IDS
 OPERATOR_CONNECTOR = "operator"  # 运营输入文件的来源标识：没有公告来源，不入池
 # 路径 B 按条件发现博主：只读平台品牌发现工具的合规导出文件，不调用平台接口
 CREATOR_DISCOVERY_CONNECTOR = "creator_discovery"
-CREATOR_CONNECTORS = (OPERATOR_CONNECTOR, CREATOR_DISCOVERY_CONNECTOR)  # 路径 B 可用的连接器
+# 路径 B YouTube 公开只读查询：仅调用官方 YouTube Data API v3
+YOUTUBE_PUBLIC_CONNECTOR = "youtube_public_api"
+CREATOR_CONNECTORS = (OPERATOR_CONNECTOR, CREATOR_DISCOVERY_CONNECTOR, YOUTUBE_PUBLIC_CONNECTOR)  # 路径 B 可用的连接器
 
 
 class ConfigError(Exception):

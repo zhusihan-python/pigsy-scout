@@ -33,6 +33,21 @@ class FollowError(Exception):
     """W4/W5 验证、指标复盘或交接操作错误。"""
 
 
+_PROFILE_ONLY_CONNECTORS = (
+    cfg_mod.CREATOR_DISCOVERY_CONNECTOR,
+    cfg_mod.YOUTUBE_PUBLIC_CONNECTOR,
+)
+
+
+def _is_profile_only_run(run_row: dict) -> bool:
+    """判定运行是否属于仅命中博主画像（profile_only）：不入需求商机漏斗，也不进入核心比率批次。"""
+
+    if run_row.get("connector") in _PROFILE_ONLY_CONNECTORS:
+        return True
+    summary = run_row.get("summary")
+    return isinstance(summary, dict) and bool(summary.get("profile_only"))
+
+
 DATA_CLASSES = ("operational", "simulated")
 DATA_CLASS_LABELS = {
     "operational": "运营数据",
@@ -674,6 +689,8 @@ class FollowStore:
         evidence_rows = bundle["evidence"]
         if run_row["status"] != "succeeded":
             raise FollowError(f"运行 {run_id} 状态为 {run_row['status']}，仅已完成的运行可打开商机验证任务")
+        if _is_profile_only_run(run_row) or item.get("profile_only"):
+            raise FollowError("仅命中博主画像的候选（profile_only）不是需求商机，不能打开询价或 Demo 验证任务")
 
         version = self.workbench.get_version(run_row["version_id"])
         ver_cfg = version.get("config") or {}
@@ -1200,7 +1217,7 @@ class FollowStore:
             mode = src.get("access_mode")
             if mode == "replay_file":
                 classes.add("simulated")
-            elif mode == "api":
+            elif mode in ("api", "youtube_data_api"):
                 classes.add("operational")
         return classes
 
@@ -1510,12 +1527,14 @@ class FollowStore:
                     continue
                 if not run_allowed(r):
                     continue  # 授权未通过的历史成功运行不计入首页发现/有效/通过
-                if r["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
-                    continue  # 仅命中博主画像的账号：不计入需求商机，也不产生买家确认
+                if _is_profile_only_run(r):
+                    continue  # 仅命中博主画像的账号（含导出筛选与 YouTube 等 profile_only）：不计入需求商机，也不产生买家确认
                 run_ts = r.get("finished_at") or r.get("observed_at") or r["created_at"]
                 if _parse_utc(run_ts) > as_of_dt:
                     continue
                 for item in r.get("items") or []:
+                    if item.get("profile_only"):
+                        continue
                     canon = canonical_opportunity(r, item, merge_groups=merge_groups)
                     pooled_at = _fmt_utc(self._run_item_first_observed(r, item))
                     lk = canon["lead_key"]
@@ -1899,8 +1918,8 @@ class FollowStore:
         for r in all_runs:
             if r["status"] != "succeeded":
                 continue
-            if r["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
-                continue  # 按条件发现博主的账号画像不是需求商机，不进入批次复盘与两个指标
+            if _is_profile_only_run(r):
+                continue  # 仅命中博主画像的账号（含导出筛选与 YouTube 等 profile_only）不是需求商机，不进入批次复盘与两个指标
             if normalize_data_class(r["data_class"]) != dc:
                 continue
             if run_ids is not None and r["run_id"] not in run_ids:
@@ -1928,6 +1947,8 @@ class FollowStore:
                 if _parse_utc(run_obs) > cutoff_dt:
                     continue
                 for item in r.get("items") or []:
+                    if item.get("profile_only"):
+                        continue
                     # 由 loader 按条目自己读冻结证据：读取异常即缺项并跳过，不按原 SHA 回退
                     cand, _ = self._load_creator_candidate_for_run(r, item["item_key"])
                     if cand is None:
@@ -1984,6 +2005,8 @@ class FollowStore:
                     ],
                 )
             for item in r.get("items") or []:
+                if item.get("profile_only"):
+                    continue
                 c_key = (item["ocid"], item.get("round_id") or "*", item.get("lot_id") or "*")
                 if c_key not in seen_cands:
                     seen_cands.add(c_key)

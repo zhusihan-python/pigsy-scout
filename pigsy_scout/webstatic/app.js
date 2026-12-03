@@ -101,9 +101,30 @@
       // 路径 B 按条件发现博主：切换数据源时同步筛选控件的可用状态与权限提示。
       // 只改 disabled / hidden，不改写任何已填写的名称或条件；无脚本时按服务端渲染的初始状态提交，服务端仍会校验。
       var syncCreatorDiscovery = function () {
+        var opt = sourceSelect.selectedOptions[0];
+        var isYoutube = !!opt && opt.getAttribute("data-youtube-public") === "1";
+        var opInput = editor.querySelector('input[name="source_operator_file"]');
+        if (opInput) {
+          if (isYoutube) {
+            opInput.disabled = true;
+          } else {
+            opInput.disabled = false;
+            var ep = (opt && opt.getAttribute("data-endpoint")) || "";
+            if (ep && (!opInput.value || opInput.value.indexOf("https://www.googleapis.com/youtube/v3") === 0)) {
+              opInput.value = ep;
+            }
+          }
+        }
+        var ytBox = editor.querySelector("#youtube-discovery-box");
+        if (ytBox) {
+          ytBox.hidden = !isYoutube;
+          ytBox.querySelectorAll("input, select, textarea, button").forEach(function (el) {
+            el.disabled = !isYoutube;
+          });
+        }
         var box = editor.querySelector("#creator-discovery-box");
         if (!box) return;
-        var opt = sourceSelect.selectedOptions[0];
+        box.hidden = isYoutube;
         var isExport = !!opt && opt.getAttribute("data-discovery") === "1";
         var perms = (opt && opt.getAttribute("data-cd-perms") || "").split(",");
         var allowed = function (field) { return isExport && field !== "" && perms.indexOf(field) !== -1; };

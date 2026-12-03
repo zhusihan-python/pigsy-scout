@@ -38,6 +38,7 @@ from zoneinfo import ZoneInfo
 
 from . import config as cfg_mod
 from . import creator, creator_discovery as discovery, find_tender, harvest, ocds, ranking, rules, store as pool_store
+from . import youtube_discovery as yt_discovery
 
 
 WORKBENCH_SCHEMA = """
@@ -137,6 +138,34 @@ CREATE TABLE IF NOT EXISTS source_requests (
 
 CREATE INDEX IF NOT EXISTS source_requests_by_source
     ON source_requests (source_id, requested_at DESC);
+
+CREATE TABLE IF NOT EXISTS youtube_snapshots (
+    snapshot_id       TEXT PRIMARY KEY,
+    scout_id          TEXT NOT NULL,
+    source_id         TEXT NOT NULL,
+    query_params_json TEXT NOT NULL,
+    queried_at        TEXT NOT NULL,
+    expires_at        TEXT NOT NULL,
+    videos_total      INTEGER NOT NULL,
+    unique_channels   INTEGER NOT NULL,
+    payload_json      TEXT,
+    payload_sha256    TEXT NOT NULL,
+    purged_at         TEXT
+);
+
+CREATE INDEX IF NOT EXISTS youtube_snapshots_by_scout
+    ON youtube_snapshots (scout_id, queried_at DESC);
+
+CREATE TABLE IF NOT EXISTS creator_review_marks (
+    scout_id    TEXT NOT NULL,
+    account_key TEXT NOT NULL,
+    mark_status TEXT NOT NULL,
+    reason      TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    updated_by  TEXT NOT NULL,
+    source_id   TEXT,
+    PRIMARY KEY (scout_id, account_key)
+);
 """
 
 # 本地文件型接入方式：路径校验、输入原件冻结与重试都按来源文件处理
@@ -162,7 +191,9 @@ INGEST_CHANNEL_LABELS = {
     "find_tender_replay": "Find a Tender 录制来源包（回放）",
     "creator_operator_file": "博主授权运营输入文件",
     "creator_discovery_export": "博主发现合规导出文件（按条件筛选）",
+    "youtube_public_api": "YouTube Data API v3（公开只读）",
     "blocked_before_fetch": "采集前阻断（未取数）",
+    "blocked_mid_fetch": "采集中途阻断（已发部分请求）",
 }
 
 DATA_CLASS_LABELS = {
@@ -461,6 +492,24 @@ def default_sources() -> list[dict]:
             "created_at": now,
             "updated_at": now,
         },
+        {
+            "source_id": "youtube-public-api",
+            "name": "YouTube Data API v3（公开只读）",
+            "connector": cfg_mod.YOUTUBE_PUBLIC_CONNECTOR,
+            "access_mode": yt_discovery.ACCESS_MODE,
+            "description": "YouTube 官方公开视频搜索与频道信息查询（路径 B · 关键词、频道公开国家、公开订阅数）",
+            "data_scope": "YouTube 公开视频搜索（search.list）与公开频道信息（channels.list：国家、公开订阅数）；不映射为博主居住地或内容类别",
+            "auth_subject": "Google Cloud 项目 YouTube Data API v3 服务端只读密钥（仅服务端受信配置）",
+            "allowed_purposes": ["creator_scouting"],
+            "usage_policy": "allowed",
+            "auth_note": "仅向官方 https://www.googleapis.com/youtube/v3 发只读 HTTPS GET（禁重定向）；API 数据按 30 天期限自动清理，运营标记属于本地数据。",
+            "rate_limit_per_hour": 60,
+            "endpoint_or_path": yt_discovery.OFFICIAL_BASE_URL,
+            "config": {"platform": "youtube"},
+            "status": "ready",
+            "created_at": now,
+            "updated_at": now,
+        },
     ]
 
 
@@ -551,14 +600,17 @@ def source_is_recorded(source: dict) -> bool:
     - 其他未注册能力的 api 来源：一律按实时处理。
     """
 
-    spec = CONNECTORS.get(source.get("connector") or "")
+    connector = source.get("connector")
+    if connector == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+        return False
+    spec = CONNECTORS.get(connector or "")
     if spec is None:
         return source.get("access_mode") in FILE_ACCESS_MODES  # 未注册：只认本地文件
     if source.get("access_mode") in spec["recorded_access_modes"]:
         return True
-    connector = source.get("connector")
     # 内置连接器由引擎固定、不读来源自带字段：
-    #   find_tender 的 api 一定是实时（夹带 replay_dir 不放行）；operator 一定是本地文件。
+    #   find_tender 的 api 一定是实时（夹带 replay_dir 不放行）；operator 一定是本地文件；
+    #   youtube_public_api 永远实时（已在上方直接返回 False）。
     # 扩展连接器（如论坛）优先用它注册时声明的 recorded_config_key；未声明时约定 config.replay_dir
     # 表示读本地录制目录（论坛合成样本即此情形，且只有论坛实现了目录回放）。
     if connector == find_tender.CONNECTOR:
@@ -706,6 +758,31 @@ def _require_source_file(project_dir, source: dict, given: str, extra_roots, fie
         )
 
 
+_YOUTUBE_ALLOWED_CONFIG_KEYS = frozenset({"platform"})
+
+
+def _sanitize_youtube_source(endpoint_or_path: str | None, config: dict | None) -> tuple[str, dict]:
+    """统一校验 YouTube 公开只读数据源的固定端点与受限配置（创建与编辑共用）。"""
+
+    ep = (endpoint_or_path or "").strip()
+    if ep and ep != yt_discovery.OFFICIAL_BASE_URL:
+        raise WorkbenchError(
+            f"YouTube 公开只读连接器仅允许官方端点 {yt_discovery.OFFICIAL_BASE_URL}，禁止指定任意端点或凭据路径"
+        )
+    if config is not None and not isinstance(config, dict):
+        raise WorkbenchError("YouTube 数据源配置必须是对象")
+    raw_cfg = dict(config or {})
+    disallowed = sorted(k for k in raw_cfg if k not in _YOUTUBE_ALLOWED_CONFIG_KEYS)
+    if disallowed:
+        raise WorkbenchError(
+            f"YouTube 公开只读连接器禁止在来源配置中设置受限项：{', '.join(disallowed)}"
+        )
+    plat = str(raw_cfg.get("platform") or "youtube").strip().lower()
+    if plat != "youtube":
+        raise WorkbenchError(f"YouTube 公开只读连接器仅支持 platform=youtube，不支持：{plat}")
+    return yt_discovery.OFFICIAL_BASE_URL, {"platform": "youtube"}
+
+
 def _validate_scout_config(path_type: str, source: dict, config: dict, project_dir: Path, extra_roots=(), conn=None) -> dict:
     """校验 Scout 配置与所选数据源的实际连接器能力一致，返回规范化后的 config。
 
@@ -775,11 +852,27 @@ def _validate_scout_config(path_type: str, source: dict, config: dict, project_d
         _require_source_file(project_dir, source, op_file, extra_roots, "operator_file")
         src_cfg["operator_file"] = source["endpoint_or_path"]  # 解析后写回版本：运行与预览读同一个文件
         merged["fine"]["model_id"] = ranking.CREATOR_MODEL_ID
+    elif connector == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+        # 严格禁止表单或配置自定义端点或凭据路径，始终固定官方 YouTube Data API v3 端点
+        src_cfg["endpoint_or_path"] = yt_discovery.OFFICIAL_BASE_URL
+        src_cfg.pop("api_key", None)
+        src_cfg.pop("api_key_file", None)
+        src_cfg.pop("credential_file", None)
+        merged["fine"]["model_id"] = ranking.CREATOR_MODEL_ID
     elif spec["validate"] is not None:
         spec["validate"](source, merged, project_dir)
 
+    # 路径 B YouTube 公开只读查询：校验关键词、频道公开国家、订阅数上下限
+    if path_type == "creator" and connector == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+        raw_yt = merged["screening"].get("youtube_discovery")
+        try:
+            merged["screening"]["youtube_discovery"] = yt_discovery.normalize_filters(raw_yt, require_query=True)
+        except yt_discovery.YouTubeConfigError as exc:
+            raise WorkbenchError(str(exc)) from None
+        merged["screening"].pop("creator_discovery", None)
     # 路径 B 按条件发现博主：筛选条件只认数据源登记的权限（不在此打开文件）；无筛选的历史配置不受影响
-    if path_type == "creator":
+    elif path_type == "creator":
+        merged["screening"].pop("youtube_discovery", None)
         raw_filters = merged["screening"].get("creator_discovery")
         if raw_filters or connector == cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
             filters = _normalize_discovery_filters(raw_filters)
@@ -1909,6 +2002,310 @@ register_connector(
 )
 
 
+def _make_youtube_before_request(wb: "WorkbenchStore", source_id: str, purpose: str, trigger_kind: str):
+    """每次真实 YouTube HTTP GET 前重查来源/用途权限、回放门禁并原子扣减 1 次限流配额。"""
+
+    def _before_request(_endpoint: str, _url: str) -> None:
+        current = wb.get_source(source_id)
+        auth_now = check_source_authorization(current, purpose)
+        if auth_now["allowed"]:
+            auth_now = wb.replay_block(current) or auth_now
+        if not auth_now["allowed"]:
+            raise _AuthRevoked(auth_now)
+        rate = wb.acquire_rate_limit(source_id, current["rate_limit_per_hour"], trigger_kind)
+        if not rate["allowed"]:
+            raise _RateLimitBlocked(rate)
+
+    return _before_request
+
+
+def _validate_youtube_snapshot_row(
+    snap_row: dict | None,
+    *,
+    snapshot_id: str,
+    scout_id: str,
+    source_id: str,
+    query_params: dict,
+    expected_sha256: str | None = None,
+    now: str | None = None,
+) -> dict:
+    """校验显式或历史锁定的 YouTube 快照：归属、来源、查询参数/页数、TTL 与哈希必须全部一致。"""
+
+    if snap_row is None:
+        raise WorkbenchError(
+            f"指定的 YouTube 快照不存在：{snapshot_id}，不能回退联网，请点击「重新查询 YouTube」。"
+        )
+    if snap_row.get("scout_id") != scout_id:
+        raise WorkbenchError(
+            f"YouTube 快照 {snapshot_id} 不属于当前 Scout，拒绝跨 Scout 复用，请点击「重新查询 YouTube」。"
+        )
+    if snap_row.get("source_id") != source_id:
+        raise WorkbenchError(
+            f"YouTube 快照 {snapshot_id} 绑定来源与当前数据源不一致，拒绝复用，请点击「重新查询 YouTube」。"
+        )
+    if snap_row.get("purged_at") or snap_row.get("payload") is None:
+        raise WorkbenchError(
+            f"指定的 YouTube 快照已到期清理：{snapshot_id}，不能回退联网，请点击「重新查询 YouTube」。"
+        )
+    if yt_discovery.is_expired(snap_row.get("expires_at"), now):
+        raise WorkbenchError(
+            f"指定的 YouTube 快照已超过保留期限：{snapshot_id}，不能回退联网，请点击「重新查询 YouTube」。"
+        )
+    payload = snap_row["payload"]
+    computed_sha = yt_discovery.snapshot_sha256(payload)
+    stored_sha = snap_row.get("payload_sha256") or ""
+    if computed_sha != stored_sha:
+        raise WorkbenchError(
+            f"YouTube 快照 {snapshot_id} 哈希校验失败（内容已变更或损坏），拒绝复用或回退联网，请点击「重新查询 YouTube」。"
+        )
+    if expected_sha256 and (stored_sha != expected_sha256 or computed_sha != expected_sha256):
+        raise WorkbenchError(
+            f"YouTube 快照 {snapshot_id} 与原运行锁定哈希不一致，拒绝复用或回退联网，请点击「重新查询 YouTube」。"
+        )
+    if yt_discovery.is_expired(payload.get("expires_at"), now):
+        raise WorkbenchError(
+            f"指定的 YouTube 快照内容已超过保留期限：{snapshot_id}，不能回退联网，请点击「重新查询 YouTube」。"
+        )
+    snap_qp = snap_row.get("query_params") or {}
+    payload_qp = payload.get("query_params") or {}
+    if snap_qp != query_params or payload_qp != query_params:
+        raise WorkbenchError(
+            f"YouTube 快照 {snapshot_id} 的查询关键词或页数与当前配置不一致，拒绝复用旧快照，请点击「重新查询 YouTube」。"
+        )
+    return payload
+
+
+def _preview_youtube_discovery(
+    wb: "WorkbenchStore",
+    source: dict,
+    *,
+    filters: dict | None = None,
+    purpose: str | None = None,
+    fetch_fn=None,
+    **_unused,
+) -> dict:
+    """预览 YouTube Data API v3 公开只读查询（逐次真实 GET 校验权限与限流，不入池、不写运行记录）。"""
+
+    try:
+        norm = yt_discovery.normalize_filters(filters, require_query=True)
+    except yt_discovery.YouTubeConfigError as exc:
+        raise WorkbenchError(
+            f"{exc}。请前往「新增 Scout → 路径 B」选择本来源后填写关键词并预览。"
+        ) from None
+    effective_purpose = purpose or "creator_scouting"
+    before_request = _make_youtube_before_request(wb, source["source_id"], effective_purpose, "preview")
+    snapshot = yt_discovery.fetch_youtube_public(
+        norm,
+        key_file=wb.youtube_api_key_file,
+        opener=wb.youtube_opener,
+        before_request=before_request,
+    )
+    result = yt_discovery.evaluate_snapshot(snapshot, norm)
+    return {
+        "source_id": source["source_id"],
+        "connector": source["connector"],
+        "access_mode": source["access_mode"],
+        "channel": INGEST_CHANNEL_LABELS["youtube_public_api"],
+        "data_class": "operational",
+        "path_type": "youtube_discovery",
+        "snapshot": snapshot,
+        "snapshot_sha256": yt_discovery.snapshot_sha256(snapshot),
+        "result": result,
+    }
+
+
+def _run_youtube_discovery(
+    wb: "WorkbenchStore",
+    *,
+    run_row: dict,
+    source: dict,
+    version: dict,
+    pool_db: Path,
+    fetch_fn=None,
+    after_pool_commit_hook=None,
+) -> tuple[dict, list[dict], list[dict]]:
+    """运行 YouTube 公开只读查询：支持复用绑定快照（零扣费）或逐请求鉴权/限流重新查询 YouTube。"""
+
+    wb.purge_expired_youtube_data()
+    config = version["config"]
+    filters = yt_discovery.normalize_filters((config.get("screening") or {}).get("youtube_discovery"), require_query=True)
+    purpose = (config.get("source") or {}).get("purpose") or "creator_scouting"
+    input_ref = str(run_row.get("input_ref") or "").strip()
+    expected_sha = (run_row.get("input_sha256") or "").strip() or None
+
+    force_requery = input_ref == "yt-requery"
+    explicit_snap_id = input_ref[len("yt-snap:"):].strip() if input_ref.startswith("yt-snap:") else None
+
+    snapshot = None
+    snapshot_id = None
+    snap_hash = None
+    reused_snapshot = False
+    query_params = yt_discovery.canonical_query_params(filters)
+
+    if explicit_snap_id:
+        snap_row = wb.get_youtube_snapshot(explicit_snap_id)
+        snapshot = _validate_youtube_snapshot_row(
+            snap_row,
+            snapshot_id=explicit_snap_id,
+            scout_id=run_row["scout_id"],
+            source_id=source["source_id"],
+            query_params=query_params,
+            expected_sha256=expected_sha,
+        )
+        snapshot_id = snap_row["snapshot_id"]
+        snap_hash = snap_row["payload_sha256"]
+        reused_snapshot = True
+        wb.bind_run_youtube_snapshot(run_row["run_id"], snapshot_id, snap_hash)
+    elif not force_requery:
+        snap_row = wb.find_reusable_youtube_snapshot(
+            run_row["scout_id"],
+            query_params,
+            source_id=source["source_id"],
+        )
+        if snap_row is not None and snap_row.get("payload") is not None:
+            snapshot = snap_row["payload"]
+            snapshot_id = snap_row["snapshot_id"]
+            snap_hash = snap_row["payload_sha256"]
+            reused_snapshot = True
+            wb.bind_run_youtube_snapshot(run_row["run_id"], snapshot_id, snap_hash)
+
+    if snapshot is None:
+        gate = _make_youtube_before_request(wb, source["source_id"], purpose, run_row["trigger_kind"])
+        performed = {"search_list": 0, "channels_list": 0}
+
+        def before_request(endpoint: str, _url: str) -> None:
+            gate(endpoint, _url)  # 限流或撤权在此抛出：此时尚未发出该次请求
+            performed["search_list" if endpoint == "search" else "channels_list"] += 1
+
+        try:
+            snapshot = yt_discovery.fetch_youtube_public(
+                filters,
+                key_file=wb.youtube_api_key_file,
+                opener=wb.youtube_opener,
+                before_request=before_request,
+            )
+        except yt_discovery.YouTubeError as exc:
+            raise WorkbenchError(str(exc)) from None
+        except (_RateLimitBlocked, _AuthRevoked) as exc:
+            # 分页取数中途被限流或撤权：说明已发请求数与未保存状态，不记成"零取数"
+            sent = performed["search_list"] + performed["channels_list"]
+            if sent:
+                stop_note = (
+                    f"本次已成功发出 {sent} 次 YouTube 请求（search.list {performed['search_list']}、"
+                    f"channels.list {performed['channels_list']}）后中途停止；"
+                    "未保存部分结果，也不会用不完整数据生成名单。"
+                )
+                if isinstance(exc, _RateLimitBlocked):
+                    exc.rate = {**exc.rate, "partial_stop": dict(performed), "reason": f"{exc.rate['reason']}；{stop_note}"}
+                else:
+                    exc.auth = {**exc.auth, "partial_stop": dict(performed), "reason": f"{exc.auth['reason']}；{stop_note}"}
+            raise
+        saved = wb.save_youtube_snapshot(
+            scout_id=run_row["scout_id"],
+            source_id=source["source_id"],
+            snapshot=snapshot,
+            run_id=run_row["run_id"],
+        )
+        snapshot_id = saved["snapshot_id"]
+        snap_hash = saved["payload_sha256"]
+        reused_snapshot = False
+
+    if after_pool_commit_hook is not None:
+        after_pool_commit_hook(run_row["run_id"])
+
+    if not snap_hash:
+        snap_hash = yt_discovery.snapshot_sha256(snapshot)
+    result = yt_discovery.evaluate_snapshot(snapshot, filters)
+
+    items: list[dict] = []
+    for acc in result["accounts"]:
+        final_outcome = discovery.OUTCOME_TO_RUN[acc["outcome"]]
+        items.append(
+            {
+                "item_key": acc["account_key"],
+                "ocid": acc["account_key"],
+                "round_id": "youtube",
+                "lot_id": "youtube_discovery",
+                "title": f"{acc['display_name']} ({acc['handle']}) · {discovery.OUTCOME_LABELS[acc['outcome']]}",
+                "buyer_id": acc["account_id"],
+                "buyer": acc["handle"],
+                "notice_url": acc["profile_url"],
+                "deadline_raw": "",
+                "rule_outcome": final_outcome,
+                "extra_outcome": final_outcome,
+                "final_outcome": final_outcome,
+                "reason_code": f"youtube_{acc['outcome']}",
+                "reason": acc["reason"],
+                "coarse_score": None,
+                "model_mid_net": None,
+                "currency": "",
+                "evidence_count": len(acc["matched_videos"]),
+                "batch_release_ids": [],
+                "basis_release_ids": [],
+                "release_ids": [],
+                "profile_only": True,
+                "checks": acc["checks"],
+                "gaps": acc["gaps"],
+                "matched_values": acc["values"],
+                "matched_videos": acc["matched_videos"],
+                "display_name": acc["display_name"],
+                "profile_url": acc["profile_url"],
+            }
+        )
+
+    summary = {
+        "path_type": "youtube_discovery",
+        "profile_only": True,
+        "data_class": "operational",
+        "platform": "youtube",
+        "snapshot_id": snapshot_id,
+        "snapshot_sha256": snap_hash,
+        "reused_snapshot": reused_snapshot,
+        "queried_at": result["queried_at"],
+        "expires_at": result["expires_at"],
+        "api_calls": result["api_calls"],
+        "filters": result["filters"],
+        "videos_total": result["videos_total"],
+        "unique_channels": result["unique_channels"],
+        "duplicate_video_hits": result["duplicate_video_hits"],
+        "breakdown": result["breakdown"],
+        "parsed": result["unique_channels"],
+        "inserted": 0,
+        "existing": len(items),
+        "batch_processes": len(items),
+        "batch_evidence": 0,
+        "processes_total": len(items),
+        "evidence_total": 0,
+        "evaluated_items": len(items),
+        "accounts_total": result["unique_channels"],
+        "unique_accounts": result["unique_channels"],
+        "duplicates": result["duplicate_video_hits"],
+        "discovered_accounts": len(result["hit_keys"]),
+        "discovered_keys": result["hit_keys"],
+        "passed": result["counts"][discovery.HIT],
+        "rejected": result["counts"][discovery.EXCLUDED],
+        "verify": result["counts"][discovery.UNKNOWN],
+        "blocked": 0,
+        "evaluated_at": run_row["evaluated_at"],
+        "evaluated_at_mode": run_row["evaluated_at_mode"],
+        "observed_at": run_row["observed_at"],
+    }
+    return summary, items, []
+
+
+register_connector(
+    cfg_mod.YOUTUBE_PUBLIC_CONNECTOR,
+    label="YouTube Data API v3（路径 B · 公开只读查询）",
+    access_modes=(yt_discovery.ACCESS_MODE,),
+    preview_fn=_preview_youtube_discovery,
+    run_fn=_run_youtube_discovery,
+    default_purpose="creator_scouting",
+    manages_own_rate_limit=True,
+    rate_limit_per_request=True,
+    recorded_access_modes=(),
+)
+
+
 # ---------------------------------------------------------------- 版本差异解释
 
 
@@ -1925,6 +2322,7 @@ def _config_diff(cfg_a: dict, cfg_b: dict) -> list[dict]:
         ("source", "replay_file", "采集来源 · 回放文件"),
         ("source", "operator_file", "采集来源 · 运营输入文件"),
         ("screening", "creator_discovery", "初筛规则 · 博主筛选条件"),
+        ("screening", "youtube_discovery", "初筛规则 · YouTube 查询与筛选条件"),
         ("screening", "tender_deadline_enabled", "初筛规则 · 截止时间硬规则"),
         ("screening", "evaluated_at", "初筛规则 · 评估时点"),
         ("screening", "title_keywords", "初筛规则 · 标题关键词"),
@@ -1972,6 +2370,41 @@ def compare_runs(run_a: dict, run_b: dict, ver_a: dict, ver_b: dict) -> dict:
             "blocked_run_ids": blocked_ids,
             "config_changes": [],
             "metric_deltas": {},
+            "changed_items": [],
+            "reason_only_changes": [],
+            "added_items": [],
+            "removed_items": [],
+            "explanation": explanation,
+        }
+
+    # YouTube 到期清理后 items 已清空：不能把"名单不可得"误报成全员新增/减少，只保留汇总并标明不可比
+    roster_unavailable = [
+        r["run_id"]
+        for r in (run_a, run_b)
+        if (r.get("summary") or {}).get("youtube_data_expired")
+        or (r.get("summary") or {}).get("youtube_data_purged_at")
+    ]
+    if roster_unavailable:
+        summary_a, summary_b = run_a["summary"], run_b["summary"]
+        explanation = (
+            f"名单不可比：运行 {', '.join(roster_unavailable)} 的 YouTube API 原始数据已到期清理，"
+            "账号名单与逐项明细不再可用，仅保留计数汇总；不计算新增、减少或结论变化。请重新查询 YouTube 后再对比。"
+        )
+        return {
+            "run_a": run_a,
+            "run_b": run_b,
+            "version_a": ver_a,
+            "version_b": ver_b,
+            "auth_blocked": False,
+            "roster_unavailable": True,
+            "unavailable_run_ids": roster_unavailable,
+            "config_changes": _config_diff(ver_a["config"], ver_b["config"]),
+            "metric_deltas": {
+                "passed": (summary_a.get("passed"), summary_b.get("passed")),
+                "rejected": (summary_a.get("rejected"), summary_b.get("rejected")),
+                "verify": (summary_a.get("verify"), summary_b.get("verify")),
+                "blocked": (summary_a.get("blocked"), summary_b.get("blocked")),
+            },
             "changed_items": [],
             "reason_only_changes": [],
             "added_items": [],
@@ -2062,10 +2495,30 @@ class WorkbenchStore:
     绝不把第一个活动实例的在途任务误判为中断。
     """
 
-    def __init__(self, db_path, project_dir, *, extra_roots=(), claim_writer: bool = True, replay_only: bool = False):
+    def __init__(
+        self,
+        db_path,
+        project_dir,
+        *,
+        extra_roots=(),
+        claim_writer: bool = True,
+        replay_only: bool = False,
+        youtube_api_key_file: str | None = None,
+        youtube_opener=None,
+        youtube_purge_interval_seconds: float | None = None,
+    ):
         # replay_only：仅由显式 --replay 设置（自动回退历史样本不设）。此模式下本服务承诺不请求真实外网：
         # 新建默认选录制源；预览、保存后的运行、定时与既有版本的真实来源一律在联网前阻断并说明原因。
         self.replay_only = bool(replay_only)
+        self.youtube_api_key_file = youtube_api_key_file
+        self.youtube_opener = youtube_opener
+        if youtube_purge_interval_seconds is None:
+            raw_interval = (os.environ.get("PIGSY_YOUTUBE_PURGE_INTERVAL_SECONDS") or "").strip()
+            try:
+                youtube_purge_interval_seconds = float(raw_interval) if raw_interval else 3600.0
+            except ValueError:
+                youtube_purge_interval_seconds = 3600.0
+        self.youtube_purge_interval_seconds = float(youtube_purge_interval_seconds)
         self.db_path = Path(db_path).resolve()
         self.project_dir = Path(project_dir).resolve()
         self.extra_roots = tuple(Path(r).resolve() for r in extra_roots)
@@ -2077,9 +2530,33 @@ class WorkbenchStore:
         self._init_lock = threading.Lock()
         self._active_threads: dict[str, threading.Thread] = {}
         self._threads_lock = threading.Lock()
+        self._purge_stop = threading.Event()
+        self._purge_thread: threading.Thread | None = None
         if claim_writer:
             self._try_acquire_writer_lock()
         self._ensure_initialized()
+        if self.is_writer_owner:
+            self.purge_expired_youtube_data()
+            if self.youtube_purge_interval_seconds > 0:
+                self._start_youtube_purge_loop()
+
+    def _start_youtube_purge_loop(self) -> None:
+        """长期运行服务闲置期间定期清理到期 YouTube API 原始数据，无需等待新请求触发。"""
+
+        interval = self.youtube_purge_interval_seconds
+
+        def _loop():
+            while not self._purge_stop.wait(interval):
+                if not self.is_writer_owner:
+                    break
+                try:
+                    self.purge_expired_youtube_data()
+                except Exception:
+                    pass
+
+        thread = threading.Thread(target=_loop, name=f"pigsy-yt-purge-{self.owner_id}", daemon=True)
+        self._purge_thread = thread
+        thread.start()
 
     def _try_acquire_writer_lock(self) -> bool:
         self.lock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2103,7 +2580,15 @@ class WorkbenchStore:
         return True
 
     def close(self) -> None:
-        """释放写锁文件句柄（服务关闭或测试结束时调用）。"""
+        """停止后台清理线程并释放写锁文件句柄（服务关闭或测试结束时调用）。"""
+
+        purge_stop = getattr(self, "_purge_stop", None)
+        if purge_stop is not None:
+            purge_stop.set()
+        purge_thread = getattr(self, "_purge_thread", None)
+        if purge_thread is not None and purge_thread.is_alive() and purge_thread is not threading.current_thread():
+            purge_thread.join(timeout=2.0)
+        self._purge_thread = None
 
         if self._lock_fh is not None:
             try:
@@ -2155,6 +2640,9 @@ class WorkbenchStore:
                 cols = {r[1] for r in conn.execute("PRAGMA table_info(runs)").fetchall()}
                 if "origin_trigger" not in cols:
                     conn.execute("ALTER TABLE runs ADD COLUMN origin_trigger TEXT")
+                mark_cols = {r[1] for r in conn.execute("PRAGMA table_info(creator_review_marks)").fetchall()}
+                if "source_id" not in mark_cols:
+                    conn.execute("ALTER TABLE creator_review_marks ADD COLUMN source_id TEXT")
                 for src in default_sources():
                     conn.execute(
                         """
@@ -2356,7 +2844,9 @@ class WorkbenchStore:
         if not (1 <= int(rate_limit_per_hour) <= 10000):
             raise WorkbenchError("每小时频率上限须在 1–10000 之间")
         endpoint_or_path = (endpoint_or_path or "").strip()
-        if not endpoint_or_path:
+        if connector == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+            endpoint_or_path, config = _sanitize_youtube_source(endpoint_or_path, config)
+        elif not endpoint_or_path:
             raise WorkbenchError("接口地址或文件路径不能为空")
         if access_mode in FILE_ACCESS_MODES:
             resolve_project_file(self.project_dir, endpoint_or_path, self.extra_roots)
@@ -2410,7 +2900,13 @@ class WorkbenchStore:
             if not (1 <= new_rate <= 10000):
                 raise WorkbenchError("每小时频率上限须在 1–10000 之间")
             new_endpoint = current["endpoint_or_path"] if endpoint_or_path is None else endpoint_or_path.strip()
-            if not new_endpoint:
+            sanitized_config = config
+            if current["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+                new_endpoint, sanitized_config = _sanitize_youtube_source(
+                    new_endpoint,
+                    config if config is not None else current["config"],
+                )
+            elif not new_endpoint:
                 raise WorkbenchError("接口地址或文件路径不能为空")
             if current["access_mode"] in FILE_ACCESS_MODES:
                 resolve_project_file(self.project_dir, new_endpoint, self.extra_roots)
@@ -2438,9 +2934,9 @@ class WorkbenchStore:
                     source_id,
                 ),
             )
-            if config is not None:
+            if sanitized_config is not None:
                 conn.execute("UPDATE sources SET config_json = ? WHERE source_id = ?",
-                             (json.dumps(config, ensure_ascii=False), source_id))
+                             (json.dumps(sanitized_config, ensure_ascii=False), source_id))
         return self.get_source(source_id)
 
     def acquire_rate_limit(self, source_id: str, limit_per_hour: int, trigger_kind: str) -> dict:
@@ -2506,7 +3002,10 @@ class WorkbenchStore:
 
         source = self.get_source(source_id)
         spec = get_connector(source["connector"])
-        effective_purpose = purpose or (source["allowed_purposes"][0] if source["allowed_purposes"] else spec["default_purpose"])
+        if source["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+            effective_purpose = purpose or spec["default_purpose"]
+        else:
+            effective_purpose = purpose or (source["allowed_purposes"][0] if source["allowed_purposes"] else spec["default_purpose"])
         auth = check_source_authorization(source, effective_purpose)
         if not auth["allowed"]:
             return {"ok": False, "auth": auth, "rate_limit": None, "preview": None}
@@ -2521,18 +3020,27 @@ class WorkbenchStore:
             if not rate["allowed"]:
                 return {"ok": False, "auth": auth, "rate_limit": rate, "preview": None}
         try:
+            preview_kwargs = {
+                "stages": stages,
+                "window_from": window_from,
+                "window_to": window_to,
+                "file_override": file_override,
+                "fetch_fn": fetch_fn,
+            }
+            if source["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+                preview_kwargs["purpose"] = effective_purpose
             preview = spec["preview"](
                 self,
                 source,
-                stages=stages,
-                window_from=window_from,
-                window_to=window_to,
-                file_override=file_override,
-                fetch_fn=fetch_fn,
+                **preview_kwargs,
             )
         except _PreviewBlocked as exc:
             # 不构建、不输出任何明细；页面按 auth 的结论显示原因
             return {"ok": False, "auth": exc.block, "rate_limit": rate, "preview": None}
+        except _AuthRevoked as exc:
+            return {"ok": False, "auth": exc.auth, "rate_limit": rate, "preview": None}
+        except _RateLimitBlocked as exc:
+            return {"ok": False, "auth": auth, "rate_limit": exc.rate, "preview": None}
         return {"ok": True, "auth": auth, "rate_limit": rate, "preview": preview}
 
     def preview_creator_discovery(
@@ -2571,6 +3079,385 @@ class WorkbenchStore:
         except discovery.DiscoveryError as exc:
             raise WorkbenchError(str(exc)) from None
         return {"ok": True, "auth": auth, "rate_limit": rate, "preview": preview}
+
+    def preview_youtube_discovery(
+        self,
+        source_id: str,
+        *,
+        filters: dict,
+        purpose: str | None = None,
+    ) -> dict:
+        """新增 / 编辑 Scout 表单的 YouTube 实时预览：授权检查 → 回放阻断 → 逐请求权限/限流 → 官方只读查询；不入池。"""
+
+        source = self.get_source(source_id)
+        if source["connector"] != cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+            raise WorkbenchError(f"数据源「{source['name']}」不是 YouTube 公开只读连接器")
+        effective_purpose = purpose or "creator_scouting"
+        auth = check_source_authorization(source, effective_purpose)
+        if not auth["allowed"]:
+            return {"ok": False, "auth": auth, "rate_limit": None, "preview": None, "error": None}
+        blocked = self.replay_block(source)
+        if blocked is not None:
+            return {"ok": False, "auth": blocked, "rate_limit": None, "preview": None, "error": None}
+        try:
+            norm = yt_discovery.normalize_filters(filters, require_query=True)
+        except yt_discovery.YouTubeConfigError as exc:
+            raise WorkbenchError(str(exc)) from None
+        try:
+            preview = _preview_youtube_discovery(self, source, filters=norm, purpose=effective_purpose)
+        except _AuthRevoked as exc:
+            return {"ok": False, "auth": exc.auth, "rate_limit": None, "preview": None, "error": None}
+        except _RateLimitBlocked as exc:
+            return {"ok": False, "auth": auth, "rate_limit": exc.rate, "preview": None, "error": None}
+        except yt_discovery.YouTubeFetchError as exc:
+            return {
+                "ok": False,
+                "auth": auth,
+                "rate_limit": None,
+                "preview": None,
+                "error": {"kind": exc.kind, "status_code": exc.status_code, "message": str(exc)},
+            }
+        except yt_discovery.YouTubeConfigError as exc:
+            raise WorkbenchError(str(exc)) from None
+        return {"ok": True, "auth": auth, "rate_limit": None, "preview": preview, "error": None}
+
+    def save_youtube_snapshot(
+        self,
+        *,
+        scout_id: str,
+        source_id: str,
+        snapshot: dict,
+        run_id: str | None = None,
+    ) -> dict:
+        snapshot_id = new_id("ytsnap")
+        payload_json = json.dumps(snapshot, ensure_ascii=False)
+        payload_sha = yt_discovery.snapshot_sha256(snapshot)
+        qparams = json.dumps(snapshot.get("query_params") or {}, ensure_ascii=False, sort_keys=True)
+        with self._conn(write=True) as conn:
+            conn.execute(
+                """
+                INSERT INTO youtube_snapshots (
+                    snapshot_id, scout_id, source_id, query_params_json, queried_at, expires_at,
+                    videos_total, unique_channels, payload_json, payload_sha256, purged_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                """,
+                (
+                    snapshot_id,
+                    scout_id,
+                    source_id,
+                    qparams,
+                    snapshot["queried_at"],
+                    snapshot["expires_at"],
+                    int(snapshot.get("videos_total") or 0),
+                    int(snapshot.get("unique_channels") or 0),
+                    payload_json,
+                    payload_sha,
+                ),
+            )
+            if run_id:
+                conn.execute(
+                    "UPDATE runs SET input_ref = ?, input_sha256 = ? WHERE run_id = ?",
+                    (f"yt-snap:{snapshot_id}", payload_sha, run_id),
+                )
+        return {"snapshot_id": snapshot_id, "payload_sha256": payload_sha}
+
+    def bind_run_youtube_snapshot(self, run_id: str, snapshot_id: str, payload_sha256: str) -> None:
+        """持久化运行与 YouTube 快照 id/hash 的锁定绑定（即便运行中途中断，重试仍锁定原快照）。"""
+
+        with self._conn(write=True) as conn:
+            conn.execute(
+                "UPDATE runs SET input_ref = ?, input_sha256 = ? WHERE run_id = ?",
+                (f"yt-snap:{snapshot_id}", payload_sha256, run_id),
+            )
+
+    def get_youtube_snapshot(self, snapshot_id: str) -> dict | None:
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT * FROM youtube_snapshots WHERE snapshot_id = ?",
+                (snapshot_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        d = dict(row)
+        d["query_params"] = json.loads(d["query_params_json"])
+        d["payload"] = json.loads(d["payload_json"]) if d.get("payload_json") else None
+        return d
+
+    def find_reusable_youtube_snapshot(
+        self,
+        scout_id: str,
+        query_params: dict,
+        *,
+        source_id: str | None = None,
+        now: str | None = None,
+    ) -> dict | None:
+        """按 scout_id、source_id、规范查询参数（关键词+页数）、未到期且哈希完整查找最新可复用快照。"""
+
+        target = json.dumps(query_params, ensure_ascii=False, sort_keys=True)
+        now_iso = now or utc_now()
+        with self._conn() as conn:
+            if source_id is not None:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM youtube_snapshots
+                    WHERE scout_id = ? AND source_id = ? AND query_params_json = ?
+                      AND purged_at IS NULL AND payload_json IS NOT NULL
+                    ORDER BY queried_at DESC, rowid DESC
+                    """,
+                    (scout_id, source_id, target),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM youtube_snapshots
+                    WHERE scout_id = ? AND query_params_json = ?
+                      AND purged_at IS NULL AND payload_json IS NOT NULL
+                    ORDER BY queried_at DESC, rowid DESC
+                    """,
+                    (scout_id, target),
+                ).fetchall()
+        for row in rows:
+            d = dict(row)
+            if yt_discovery.is_expired(d.get("expires_at"), now_iso):
+                continue
+            try:
+                payload = json.loads(d["payload_json"])
+                qparams = json.loads(d["query_params_json"])
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(payload, dict):
+                continue
+            if yt_discovery.is_expired(payload.get("expires_at"), now_iso):
+                continue
+            if qparams != query_params or (payload.get("query_params") or {}) != query_params:
+                continue
+            if yt_discovery.snapshot_sha256(payload) != (d.get("payload_sha256") or ""):
+                continue
+            d["query_params"] = qparams
+            d["payload"] = payload
+            return d
+        return None
+
+    def purge_expired_youtube_data(self, now: str | None = None) -> dict:
+        """到期自动清理 YouTube API 原始快照、历史运行明细与证据，保留无个人数据摘要与本地备注。"""
+
+        now_iso = now or utc_now()
+        purged_snapshots = 0
+        purged_runs = 0
+        with self._conn(write=True) as conn:
+            snap_rows = conn.execute(
+                "SELECT snapshot_id, expires_at, purged_at FROM youtube_snapshots"
+            ).fetchall()
+            purged_snap_ids: set[str] = set()
+            snap_expires: dict[str, str] = {}
+            for s in snap_rows:
+                sid = s["snapshot_id"]
+                snap_expires[sid] = s["expires_at"]
+                if s["purged_at"]:
+                    purged_snap_ids.add(sid)
+                    continue
+                if yt_discovery.is_expired(s["expires_at"], now_iso):
+                    conn.execute(
+                        "UPDATE youtube_snapshots SET payload_json = NULL, purged_at = ? WHERE snapshot_id = ?",
+                        (now_iso, sid),
+                    )
+                    purged_snapshots += 1
+                    purged_snap_ids.add(sid)
+
+            rows = conn.execute(
+                "SELECT run_id, input_ref, summary_json, items_json, evidence_keys_json FROM runs WHERE connector = ?",
+                (cfg_mod.YOUTUBE_PUBLIC_CONNECTOR,),
+            ).fetchall()
+            for r in rows:
+                try:
+                    summary = json.loads(r["summary_json"] or "{}")
+                except json.JSONDecodeError:
+                    summary = {}
+                if not isinstance(summary, dict):
+                    summary = {}
+                ref = str(r["input_ref"] or "").strip()
+                snap_id = (
+                    ref[len("yt-snap:"):].strip()
+                    if ref.startswith("yt-snap:")
+                    else str(summary.get("snapshot_id") or "").strip()
+                )
+                exp = summary.get("expires_at") or (snap_expires.get(snap_id) if snap_id else None)
+                expired = bool(
+                    (exp and yt_discovery.is_expired(exp, now_iso))
+                    or (snap_id and snap_id in purged_snap_ids)
+                )
+                if not expired:
+                    continue
+                needs_update = (
+                    not summary.get("youtube_data_purged_at")
+                    or not summary.get("youtube_data_expired")
+                    or (r["items_json"] or "[]") != "[]"
+                    or (r["evidence_keys_json"] or "[]") != "[]"
+                    or bool(summary.get("discovered_keys"))
+                )
+                if not needs_update:
+                    continue
+                summary["youtube_data_purged_at"] = summary.get("youtube_data_purged_at") or now_iso
+                summary["youtube_data_expired"] = True
+                summary["discovered_keys"] = []
+                conn.execute(
+                    "UPDATE runs SET summary_json = ?, items_json = '[]', evidence_keys_json = '[]' WHERE run_id = ?",
+                    (json.dumps(summary, ensure_ascii=False), r["run_id"]),
+                )
+                purged_runs += 1
+        return {"purged_snapshots": purged_snapshots, "purged_runs": purged_runs, "checked_at": now_iso}
+
+    def _find_visible_mark_source(self, scout_id: str, account_key: str, run_id: str | None = None) -> str | None:
+        """检查 account_key 是否属于该 Scout 当前有权查看的已成功运行账号，返回对应 source_id。
+
+        给出 run_id 时只认该次运行（页面实际展示的来源/批次），不借其他来源的同名账号键放行。
+        """
+
+        with self._conn() as conn:
+            if run_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM runs WHERE run_id = ? AND scout_id = ? AND status = 'succeeded'",
+                    (run_id, scout_id),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM runs
+                    WHERE scout_id = ? AND status = 'succeeded'
+                    ORDER BY created_at DESC, rowid DESC
+                    """,
+                    (scout_id,),
+                ).fetchall()
+        for row in rows:
+            run = self._decode_run(row)
+            summ = run.get("summary") or {}
+            if summ.get("auth_blocked"):
+                continue
+            if run["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR and (
+                summ.get("youtube_data_expired") or summ.get("youtube_data_purged_at")
+            ):
+                continue
+            for it in run.get("items") or []:
+                if it.get("item_key") == account_key:
+                    return run["source_id"]
+        return None
+
+    def save_creator_review_mark(
+        self,
+        scout_id: str,
+        account_key: str,
+        *,
+        status: str,
+        reason: str,
+        updated_by: str = "operator",
+        run_id: str | None = None,
+    ) -> dict:
+        """保存运营对路径 B 候选频道的持久人工标记与理由（须属于该 Scout 当前有权查看的运行账号）。
+
+        run_id：页面实际展示的运行；给出时标记绑定到该运行的来源，校验也只认该运行。
+        """
+
+        status_clean = str(status or "").strip()
+        if status_clean not in yt_discovery.MARK_STATUS_LABELS:
+            raise WorkbenchError(f"不支持的标记状态：{status_clean}")
+        reason_clean = str(reason or "").strip()
+        if status_clean == "follow_up" and not reason_clean:
+            raise WorkbenchError("标为「值得跟进」时请填写理由")
+        if len(reason_clean) > 2000:
+            raise WorkbenchError("标记理由长度不能超过 2000 字符")
+        acc_key = str(account_key or "").strip()
+        if not acc_key:
+            raise WorkbenchError("缺少候选账号标识")
+        with self._conn() as conn:
+            sc = conn.execute("SELECT scout_id FROM scouts WHERE scout_id = ?", (scout_id,)).fetchone()
+            if sc is None:
+                raise WorkbenchError(f"找不到 Scout：{scout_id}")
+        visible_source_id = self._find_visible_mark_source(scout_id, acc_key, run_id)
+        if visible_source_id is None:
+            raise WorkbenchError(
+                f"账号「{acc_key}」不属于该 Scout 当前有权查看的运行结果（可能归属其他 Scout、授权已撤回或数据已到期），禁止写入跟进标记"
+            )
+        now = utc_now()
+        with self._conn(write=True) as conn:
+            if not status_clean and not reason_clean:
+                conn.execute(
+                    "DELETE FROM creator_review_marks WHERE scout_id = ? AND account_key = ?",
+                    (scout_id, acc_key),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO creator_review_marks (
+                        scout_id, account_key, mark_status, reason, updated_at, updated_by, source_id
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(scout_id, account_key) DO UPDATE SET
+                        mark_status = excluded.mark_status,
+                        reason = excluded.reason,
+                        updated_at = excluded.updated_at,
+                        updated_by = excluded.updated_by,
+                        source_id = excluded.source_id
+                    """,
+                    (scout_id, acc_key, status_clean, reason_clean, now, updated_by, visible_source_id),
+                )
+        return {
+            "scout_id": scout_id,
+            "account_key": acc_key,
+            "mark_status": status_clean,
+            "reason": reason_clean,
+            "updated_at": now,
+            "updated_by": updated_by,
+            "source_id": visible_source_id,
+        }
+
+    def get_creator_review_marks(self, scout_id: str) -> dict[str, dict]:
+        """读取该 Scout 当前有权查看的候选人工标记：授权撤回后受影响来源的标记不可见；到期清理但仍授权时本地备注保留。"""
+
+        with self._conn() as conn:
+            mark_rows = conn.execute(
+                "SELECT * FROM creator_review_marks WHERE scout_id = ?",
+                (scout_id,),
+            ).fetchall()
+            if not mark_rows:
+                return {}
+            run_rows = conn.execute(
+                """
+                SELECT * FROM runs
+                WHERE scout_id = ? AND status = 'succeeded'
+                ORDER BY created_at DESC, rowid DESC
+                """,
+                (scout_id,),
+            ).fetchall()
+
+        # 可见性按 (来源, 账号) 判定：其他来源下同名账号键不能让已撤权来源的标记重新可见
+        visible_pairs: set[tuple[str, str]] = set()
+        visible_legacy_accounts: set[str] = set()  # 未绑定来源的旧标记：仅按账号键兼容
+        authorized_purged_sources: set[str] = set()
+        for row in run_rows:
+            run = self._decode_run(row)
+            summ = run.get("summary") or {}
+            if summ.get("auth_blocked"):
+                continue
+            expired = bool(summ.get("youtube_data_purged_at") or summ.get("youtube_data_expired"))
+            for it in run.get("items") or []:
+                visible_pairs.add((run["source_id"], it["item_key"]))
+                visible_legacy_accounts.add(it["item_key"])
+            if run["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR and expired:
+                authorized_purged_sources.add(run["source_id"])
+
+        visible: dict[str, dict] = {}
+        for r in mark_rows:
+            d = dict(r)
+            acc_key = d["account_key"]
+            src_id = d.get("source_id")
+            if src_id:
+                if (src_id, acc_key) in visible_pairs:
+                    visible[acc_key] = d
+                elif src_id in authorized_purged_sources:
+                    visible[acc_key] = d  # 该来源仍授权、仅数据到期：本地备注保留可见
+            elif acc_key in visible_legacy_accounts:
+                visible[acc_key] = d
+        return visible
 
     # ---------------- Scout 与版本化管理
 
@@ -2626,7 +3513,7 @@ class WorkbenchStore:
         return len(keys)
 
     def _scout_profile_stats(self, scout_id: str) -> dict | None:
-        """按条件发现博主的 Scout 统计：区分本次（最近一次可见成功运行）与历次累计去重。
+        """按条件发现博主 / YouTube 公开查询的 Scout 统计：区分本次（最近一次可见成功运行）与历次累计去重。
 
         累计口径按平台 + 账号 ID 取并集且不重叠：历次命中优先（与 _scout_discovered_count 一致），
         从未命中但待核实计入累计待核实，其余计入累计排除。命中画像不是需求商机，商机数恒为 0。
@@ -2636,10 +3523,10 @@ class WorkbenchStore:
             rows = conn.execute(
                 """
                 SELECT * FROM runs
-                WHERE scout_id = ? AND status = 'succeeded' AND connector = ?
+                WHERE scout_id = ? AND status = 'succeeded' AND connector IN (?, ?)
                 ORDER BY created_at ASC, rowid ASC
                 """,
-                (scout_id, cfg_mod.CREATOR_DISCOVERY_CONNECTOR),
+                (scout_id, cfg_mod.CREATOR_DISCOVERY_CONNECTOR, cfg_mod.YOUTUBE_PUBLIC_CONNECTOR),
             ).fetchall()
         if not rows:
             return None
@@ -2661,7 +3548,12 @@ class WorkbenchStore:
         hit_keys: set[str] = set()
         verify_all: set[str] = set()
         excluded_all: set[str] = set()
+        expired_runs = 0
         for run in visible:
+            summ = run.get("summary") or {}
+            if summ.get("youtube_data_expired") or summ.get("youtube_data_purged_at"):
+                expired_runs += 1  # 到期运行的名单已不可得：不把缺失当成 0，累计口径降级为未知
+                continue
             for it in run["items"]:
                 if not it.get("profile_only"):
                     continue
@@ -2675,23 +3567,37 @@ class WorkbenchStore:
                     excluded_all.add(key)
         verify_keys = verify_all - hit_keys
         excluded_keys = excluded_all - hit_keys - verify_keys
+        unknown = expired_runs > 0
 
         last = visible[-1]
+        last_expired = bool(
+            (last.get("summary") or {}).get("youtube_data_expired")
+            or (last.get("summary") or {}).get("youtube_data_purged_at")
+        )
         last_items = [it for it in last["items"] if it.get("profile_only")]
+        latest = {
+            "hit": sum(1 for it in last_items if it.get("final_outcome") == "pass"),
+            "verify": sum(1 for it in last_items if it.get("final_outcome") == "verify"),
+            "excluded": sum(1 for it in last_items if it.get("final_outcome") == "reject"),
+            "run_id": last["run_id"],
+            "version_tag": last["version_tag"],
+        }
+        if last_expired:
+            latest = {**latest, "hit": None, "verify": None, "excluded": None, "expired": True}
         return {
-            "hit": len(hit_keys),
-            "verify": len(verify_keys),
-            "excluded": len(excluded_keys),
+            "hit": None if unknown else len(hit_keys),
+            "verify": None if unknown else len(verify_keys),
+            "excluded": None if unknown else len(excluded_keys),
+            "counts_unknown_reason": (
+                f"{expired_runs} 次运行的 YouTube API 原始数据已到期清理，名单不可得，累计计数为未知而非 0"
+                if unknown
+                else ""
+            ),
             "opportunities": 0,
-            "latest": {
-                "hit": sum(1 for it in last_items if it.get("final_outcome") == "pass"),
-                "verify": sum(1 for it in last_items if it.get("final_outcome") == "verify"),
-                "excluded": sum(1 for it in last_items if it.get("final_outcome") == "reject"),
-                "run_id": last["run_id"],
-                "version_tag": last["version_tag"],
-            },
+            "latest": latest,
             "auth_blocked": False,
             "blocked_runs": len(blocked),
+            "expired_runs": expired_runs,
         }
 
     def get_scout(self, scout_id: str) -> dict:
@@ -2875,7 +3781,80 @@ class WorkbenchStore:
         d["items"] = json.loads(d.pop("items_json"))
         if d["connector"] == cfg_mod.CREATOR_DISCOVERY_CONNECTOR and d["status"] == "succeeded":
             self._project_discovery_run(d)
+        elif d["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR and d["status"] == "succeeded":
+            self._project_youtube_run(d)
         return d
+
+    def _project_youtube_run(self, run: dict) -> None:
+        """YouTube 公开只读查询历史运行：每次读取均核验当前来源授权与 API 数据保留期限。"""
+
+        try:
+            source = self.get_source(run["source_id"])
+            purpose = (run["auth_check"] or {}).get("purpose") or "creator_scouting"
+            source_ok = check_source_authorization(source, purpose)["allowed"]
+        except WorkbenchError:
+            source_ok = False
+
+        summ = run.get("summary") if isinstance(run.get("summary"), dict) else {}
+        if not source_ok:
+            reason = (
+                "数据源已删除或用途授权已撤回：受影响 YouTube 历史批次返回授权阻断摘要，"
+                "不列出频道、视频依据或命中明细。"
+            )
+            run["items"] = []
+            run["evidence_keys"] = []
+            run["summary"] = {
+                "path_type": "youtube_discovery",
+                "profile_only": True,
+                "auth_blocked": True,
+                "auth_block_reason": reason,
+                "projected_at_read": reason,
+                "data_class": summ.get("data_class", run.get("data_class")),
+                "platform": "youtube",
+                "snapshot_id": summ.get("snapshot_id"),
+                "snapshot_sha256": summ.get("snapshot_sha256", run.get("input_sha256")),
+                "reused_snapshot": summ.get("reused_snapshot"),
+                "queried_at": summ.get("queried_at"),
+                "expires_at": summ.get("expires_at"),
+                "youtube_data_purged_at": summ.get("youtube_data_purged_at"),
+                "youtube_data_expired": bool(summ.get("youtube_data_expired") or summ.get("youtube_data_purged_at")),
+                "filters": None,
+                "breakdown": {},
+                "videos_total": None,
+                "unique_channels": None,
+                "duplicate_video_hits": None,
+                "parsed": None,
+                "inserted": None,
+                "existing": None,
+                "evaluated_items": 0,
+                "accounts_total": None,
+                "unique_accounts": None,
+                "duplicates": None,
+                "discovered_accounts": None,
+                "discovered_keys": [],
+                "passed": None,
+                "rejected": None,
+                "verify": None,
+                "blocked": None,
+                "evaluated_at": summ.get("evaluated_at", run.get("evaluated_at")),
+                "evaluated_at_mode": summ.get("evaluated_at_mode", run.get("evaluated_at_mode")),
+                "observed_at": summ.get("observed_at", run.get("observed_at")),
+                "note": reason,
+            }
+            return
+
+        purged_at = summ.get("youtube_data_purged_at")
+        exp = summ.get("expires_at")
+        expired_now = bool(exp and yt_discovery.is_expired(exp))
+        if purged_at or expired_now:
+            run["items"] = []
+            run["evidence_keys"] = []
+            summ["discovered_keys"] = []
+            summ["youtube_data_expired"] = True
+            if not purged_at:
+                summ["youtube_data_expired_at_read"] = True
+                summ["note"] = "该批次 YouTube API 原始数据已超过保留期限，已停止展示明细与证据，请重新查询 YouTube。"
+            run["summary"] = summ
 
     def _project_discovery_run(self, run: dict) -> None:
         """按条件发现博主的历史运行：每次读取都按**当前**数据源授权重新投影。
@@ -3109,6 +4088,10 @@ class WorkbenchStore:
             raise WorkbenchError(
                 f"运行 {run_id} 因授权已撤回已被阻断，找不到可查看条目：{item_key}"
             )
+        if (run_row.get("summary") or {}).get("youtube_data_expired") or (run_row.get("summary") or {}).get("youtube_data_purged_at"):
+            raise WorkbenchError(
+                f"运行 {run_id} 的 YouTube API 原始数据已到期清理，无法查看明细条目：{item_key}"
+            )
         item = next((it for it in run_row["items"] if it["item_key"] == item_key), None)
         if item is None:
             raise WorkbenchError(f"运行 {run_id} 中找不到条目：{item_key}")
@@ -3256,6 +4239,9 @@ class WorkbenchStore:
             elif source["connector"] == cfg_mod.OPERATOR_CONNECTOR:
                 ingest_channel = "creator_operator_file"
                 data_class = "simulated"
+            elif source["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+                ingest_channel = "youtube_public_api"
+                data_class = "operational"
             else:
                 ingest_channel = f"{source['connector']}_{source['access_mode']}"
                 data_class = "real" if source["access_mode"] == "api" else "replay"
@@ -3376,6 +4362,24 @@ class WorkbenchStore:
                 else:
                     window_mode = window_mode_override or ("manual" if (w_from and w_to) else "auto")
                     input_ref = (input_override or "").strip() or source["endpoint_or_path"]
+                    if (
+                        source["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR
+                        and input_ref.startswith("yt-snap:")
+                        and input_sha256 is None
+                    ):
+                        snap_id = input_ref[len("yt-snap:"):].strip()
+                        snap_db = conn.execute(
+                            "SELECT scout_id, source_id, payload_sha256, purged_at, expires_at FROM youtube_snapshots WHERE snapshot_id = ?",
+                            (snap_id,),
+                        ).fetchone()
+                        if (
+                            snap_db is not None
+                            and snap_db["scout_id"] == scout_id
+                            and snap_db["source_id"] == source["source_id"]
+                            and not snap_db["purged_at"]
+                            and not yt_discovery.is_expired(snap_db["expires_at"])
+                        ):
+                            input_sha256 = snap_db["payload_sha256"]
 
                 conn.execute(
                     """
@@ -3427,9 +4431,32 @@ class WorkbenchStore:
         return self.get_run(run_id)
 
     def retry_run(self, run_id: str, *, sync: bool = False, fetch_fn=None) -> dict:
-        """幂等重试：严格复用原运行已持久化的版本、窗口模式、窗口边界、原输入哈希与评估/观察时点。"""
+        """幂等重试：严格复用原运行已持久化的版本、窗口模式、窗口边界、原输入/快照哈希与评估/观察时点。"""
 
         prev = self.get_run(run_id)
+        if prev["access_mode"] in FILE_ACCESS_MODES:
+            retry_input = prev["input_ref"]
+            retry_sha = prev["input_sha256"]
+        elif prev["connector"] == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+            prev_ref = str(prev.get("input_ref") or "").strip()
+            prev_summary = prev.get("summary") if isinstance(prev.get("summary"), dict) else {}
+            snap_id = (
+                prev_ref[len("yt-snap:"):].strip()
+                if prev_ref.startswith("yt-snap:")
+                else str(prev_summary.get("snapshot_id") or "").strip()
+            )
+            if snap_id:
+                retry_input = f"yt-snap:{snap_id}"
+                retry_sha = prev.get("input_sha256") or prev_summary.get("snapshot_sha256")
+            elif prev_ref == "yt-requery":
+                retry_input = "yt-requery"
+                retry_sha = None
+            else:
+                retry_input = None
+                retry_sha = None
+        else:
+            retry_input = None
+            retry_sha = prev["input_sha256"]
         return self.start_run(
             prev["scout_id"],
             version_id=prev["version_id"],
@@ -3441,8 +4468,8 @@ class WorkbenchStore:
             window_mode_override=prev["window_mode"],
             window_from=prev["window_from"],
             window_to=prev["window_to"],
-            input_override=prev["input_ref"] if prev["access_mode"] in FILE_ACCESS_MODES else None,
-            expected_input_sha256=prev["input_sha256"],
+            input_override=retry_input,
+            expected_input_sha256=retry_sha,
             evaluated_at=prev["evaluated_at"],
             evaluated_at_mode=prev["evaluated_at_mode"],
             observed_at=prev["observed_at"],
@@ -3570,30 +4597,64 @@ class WorkbenchStore:
                 )
         except _AuthRevoked as exc:
             finished_at = utc_now()
+            partial = exc.auth.get("partial_stop") if isinstance(exc.auth, dict) else None
+            channel = "blocked_mid_fetch" if partial else "blocked_before_fetch"
+            partial_summary = (
+                json.dumps(
+                    {
+                        "path_type": "youtube_discovery",
+                        "profile_only": True,
+                        "partial_stop": True,
+                        "api_calls": partial,
+                        "requests_sent": sum(int(v) for v in partial.values()),
+                        "note": exc.auth["reason"],
+                    },
+                    ensure_ascii=False,
+                )
+                if partial
+                else "{}"
+            )
             with self._conn(write=True) as conn:
                 conn.execute(
                     """
                     UPDATE runs
-                    SET status = 'blocked', ingest_channel = 'blocked_before_fetch',
-                        auth_check_json = ?, error_message = ?, finished_at = ?
+                    SET status = 'blocked', ingest_channel = ?,
+                        auth_check_json = ?, summary_json = ?, error_message = ?, finished_at = ?
                     WHERE run_id = ?
                     """,
-                    (json.dumps(exc.auth, ensure_ascii=False), exc.auth["reason"], finished_at, run_id),
+                    (channel, json.dumps(exc.auth, ensure_ascii=False), partial_summary, exc.auth["reason"], finished_at, run_id),
                 )
         except _RateLimitBlocked as exc:
             finished_at = utc_now()
             run_row = self.get_run(run_id)
             auth_with_rate = dict(run_row["auth_check"])
             auth_with_rate["rate_limit"] = exc.rate
+            partial = exc.rate.get("partial_stop") if isinstance(exc.rate, dict) else None
+            channel = "blocked_mid_fetch" if partial else "blocked_before_fetch"
+            partial_summary = (
+                json.dumps(
+                    {
+                        "path_type": "youtube_discovery",
+                        "profile_only": True,
+                        "partial_stop": True,
+                        "api_calls": partial,
+                        "requests_sent": sum(int(v) for v in partial.values()),
+                        "note": exc.rate["reason"],
+                    },
+                    ensure_ascii=False,
+                )
+                if partial
+                else "{}"
+            )
             with self._conn(write=True) as conn:
                 conn.execute(
                     """
                     UPDATE runs
-                    SET status = 'blocked', ingest_channel = 'blocked_before_fetch',
-                        auth_check_json = ?, error_message = ?, finished_at = ?
+                    SET status = 'blocked', ingest_channel = ?,
+                        auth_check_json = ?, summary_json = ?, error_message = ?, finished_at = ?
                     WHERE run_id = ?
                     """,
-                    (json.dumps(auth_with_rate, ensure_ascii=False), exc.rate["reason"], finished_at, run_id),
+                    (channel, json.dumps(auth_with_rate, ensure_ascii=False), partial_summary, exc.rate["reason"], finished_at, run_id),
                 )
         except Exception as exc:
             finished_at = utc_now()

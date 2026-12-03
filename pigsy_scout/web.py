@@ -1427,7 +1427,16 @@ def resolve_workbench_db(project_dir, *, mode: str, replay: bool, workbench_db=N
     return project / "data" / name
 
 
-def open_server(port: int, project_dir, *, replay: bool = False, root=None, workbench_db=None, read_only: bool = False):
+def open_server(
+    port: int,
+    project_dir,
+    *,
+    replay: bool = False,
+    root=None,
+    workbench_db=None,
+    read_only: bool = False,
+    youtube_api_key_file: str | None = None,
+):
     """真实启动入口：历史冻结批次启动核对 → 独立工作台库 → 挂载扩展 → 建服务。"""
 
     resolved, mode = webstore.resolve_root(project_dir, replay=replay, root=root)
@@ -1439,7 +1448,13 @@ def open_server(port: int, project_dir, *, replay: bool = False, root=None, work
     if not read_only:
         wb_path = resolve_workbench_db(project_dir, mode=mode, replay=replay, workbench_db=workbench_db)
         # 显式 --replay 才作纯回放承诺；data/ 缺失时的自动回退只是展示历史样本，不限制真实来源
-        workbench = WorkbenchStore(wb_path, project_dir, claim_writer=True, replay_only=replay)
+        workbench = WorkbenchStore(
+            wb_path,
+            project_dir,
+            claim_writer=True,
+            replay_only=replay,
+            youtube_api_key_file=youtube_api_key_file,
+        )
         if not workbench.is_writer_owner:
             # 同一工作台库已有可写服务在运行：本实例不得再写（否则会把对方在途任务误判为中断、双写运行记录）
             workbench.close()
@@ -1451,12 +1466,27 @@ def open_server(port: int, project_dir, *, replay: bool = False, root=None, work
     return Server(port, App(store, workbench=workbench)), store
 
 
-def serve(project_dir, *, port: int = DEFAULT_PORT, replay: bool = False, root=None, workbench_db=None, read_only: bool = False) -> int:
+def serve(
+    project_dir,
+    *,
+    port: int = DEFAULT_PORT,
+    replay: bool = False,
+    root=None,
+    workbench_db=None,
+    read_only: bool = False,
+    youtube_api_key_file: str | None = None,
+) -> int:
     """启动并在前台服务，Ctrl-C 退出 0。"""
 
     try:
         server, store = open_server(
-            port, project_dir, replay=replay, root=root, workbench_db=workbench_db, read_only=read_only
+            port,
+            project_dir,
+            replay=replay,
+            root=root,
+            workbench_db=workbench_db,
+            read_only=read_only,
+            youtube_api_key_file=youtube_api_key_file,
         )
     except (WebStoreError, WorkbenchError, OSError) as exc:
         print(f"错误：{exc}", file=sys.stderr, flush=True)
@@ -1492,5 +1522,6 @@ def command_web(args) -> int:
         replay=args.replay,
         root=args.root,
         workbench_db=getattr(args, "workbench_db", None),
-        read_only=getattr(args, "read_only", False),
+        read_only=bool(getattr(args, "read_only", False)),
+        youtube_api_key_file=getattr(args, "youtube_api_key_file", None),
     )

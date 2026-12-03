@@ -46,6 +46,121 @@
 
 **验收。** 从新建页配置「DIY、博主所在地美国、粉丝 1 万至 10 万、近 30 天增长率至少 5%」，保存并重新打开，预览和正式运行在相同输入下得到相同账号。用命中、边界值、未命中、缺字段和无授权样本核对结果。缺少必选条件值的账号单列待核实，来源不提供的条件在配置时说明。编辑阈值可追溯命中差异；重复运行不增加独立账号或买家确认数。回放和真实来源分别记验收结果。
 
+### 从路径 B 页面查询 YouTube（2026-12-03）
+
+负责人为 ZCode 中的 GLM-5.4，Codex 复核。基线 `6605251`。数据来自 YouTube Data API v3 的公开视频搜索及频道信息；运营备注属于本地数据。
+
+**Codex 验收通过（A1、A2、A3、A5 的本次范围）。** 页面支持查询预览、保存和编辑、运行、候选视频证据及人工标记回读。命中与标记产生的商机和买家确认均为 0。已复核最终 9 个实现文件、2 个测试文件的 SHA-256 与测试前后清单一致。全量首次运行 729 项，728 项通过，既有英国采购接口因 TLS 连接中断报错。原失败用例在相同修订单独重跑通过，退出码 0。
+
+12 月 3 日北京时间 13:57，在本机 [新增路径 B Scout](http://127.0.0.1:8906/scouts/new?path_type=creator) 所用的联验实例上，两组均按频道公开国家 US、公开订阅数 10,000–100,000 查询两页。下表是最终修订重新联网的结果。每组新查询各发出四次请求，随后复算均使用原快照，未新增请求。逐频道核对后，每组复算的账号集合及每个账号的判定均与原运行一致。
+
+| 方向 | 联网批次 / 同输入复算 | 视频 | 去重频道 | 命中 | 待核实 | 排除 |
+|---|---|---:|---:|---:|---:|---:|
+| 木工夹具 | [联网](http://127.0.0.1:8906/runs/run-0e929c44bb) / [复算](http://127.0.0.1:8906/runs/run-6ddc0a433f) | 100 | 63 | 10 | 3 | 50 |
+| 桌面收纳 | [联网](http://127.0.0.1:8906/runs/run-ae2c373728) / [复算](http://127.0.0.1:8906/runs/run-b42806ed5a) | 100 | 67 | 2 | 5 | 60 |
+
+| 任务 | 入口与验收 |
+|---|---|
+| A1、A3 配置及查询 | 在正常「新增 Scout → 路径 B」选择 YouTube，填写关键词、频道公开国家及订阅数上下限，预览、保存、重开编辑和运行。展示查询时间、视频数、独立频道数、按条件排除与待核实数量、名单及逐项理由。缺失频道国家或隐藏订阅数时给出对应缺项。 |
+| A2、A5 候选复核 | 每个候选关联实际命中的 YouTube 视频。运营可标为值得跟进并填写理由，重开后可见。同一份输入重跑，名单、独立账号数和商机数一致。新查询记录时间、条件及差异。画像和标记均不产生确认或商机。 |
+| 双方向真实联验 | 通过普通新建页分别查询木工夹具和桌面收纳，以 US 与订阅 1 万至 10 万为起点。记录两批配置、实际查询与分项计数、同输入复算、视频依据和标记理由回读。区分线上 HTTP、回放、模拟与实际浏览器步骤。 |
+
+实现沿用既有数据源权限、回放隔离及 API 使用期限。凭据仅由服务端读取；用户提供的本机文件用于本轮配置。导出文件来源及历史版本仍可使用。GLM 在本节填写设置、改动、验收证据、修订指纹和遗留项。Codex 在此签收或退回。
+
+**第二轮复核记录。** 普通入口的授权用途和编辑基准版本已接通。终验核对以下剩余行为。
+
+- 页面按原运行 ID 取回 Scout、版本、快照与原指纹，按原输入重跑必须可以在本地完成；缺少或冲突的引用应返回明确提示。新查询和标记同样核对来源与实际运行。
+- 版本详情按文本展示关键词。汇总展示缺失及隐藏订阅数，并解释条件可重叠。
+- 比较到期批次时保留可比汇总，原始名单已清理则说明明细无法比较。跟进理由按记录所属来源判断可见性。
+
+#### 实施与阶段性验证记录（GLM-5.4 · 低思考强度，2026-12-03）
+
+- **执行环境与设置**：项目 `/Volumes/ExternalSD/projects/pigsy-scout`，分支 `main`，基线 `6605251`（未提交、未推送），模型 `GLM-5.4`，思考强度 `低`。
+- **代码改动与文件指纹（SHA-256 前 8 位）**：
+  - 新增 `pigsy_scout/youtube_discovery.py`（`2b9d0d26`）：YouTube Data API v3 公开只读连接器（`youtube_public_api` / `youtube_data_api`），固定官方 `https://www.googleapis.com/youtube/v3` 端点、禁重定向、仅以 `X-Goog-Api-Key` 请求头发送服务端只读密钥并脱敏异常、区分网络/HTTP 失败与合法空结果、三态筛选评估（命中/待核实/排除，缺失频道国家与隐藏订阅数单列待核实）、30 天 TTL 到期清理。
+  - 新增 `pigsy_scout/youtube_discovery_ui.py`（`c411c934`）：原生路径 B 表单区块、预览（含超 50 条截断提示、`source_purpose` 用途门禁、缺失/隐藏订阅及分项可重叠说明）、`base_version_id` 归属保留、历史运行页 `_post_rerun`/`_post_requery` 严格从服务端按隐藏 `run_id` 读取原 run/version/snapshot+sha（空快照拒绝回退联网）、视频依据展示与带 `run_id` 的持久人工标记表单（空理由等校验失败返 HTTP 400 回显）。
+  - 修改 `pigsy_scout/config.py`（`d80f5ec1`）、`pigsy_scout/workbench.py`（后端专项维护）、`pigsy_scout/webviews.py`（`20266c68`，含 `filters_summary` 转义）、`pigsy_scout/web.py`（`71a61197`）、`pigsy_scout/cli.py`（`c7859a38`）、`pigsy_scout/webstatic/app.js`（`2ad4374f`，含 YT/运营文件互切同步 `source_operator_file`）。
+  - 新增 `tests/test_youtube_discovery.py`（`0af4963a`）：12 项全合成测试（不含真实 YouTube 原始数据）。
+- **自动化验证（模拟/单元测试）**：
+  - 专项：`python3 -m unittest tests/test_youtube_discovery.py -v` → **12 / 12 通过**（exit 0）。
+  - 全量：`python3 -m unittest discover -s tests` → **710 / 710 通过**（exit 0，310.9s；UI 最终返工后已重跑专项 12/12 通过）。
+  - 最终修订真实浏览器复验（端口 `8906`）：重启加载最终代码后，对 `run-0003b21818` 点击「用同一份数据重跑」生成 `run-2f75d554eb`（复用 `ytsnap-c55e1a6844`，100 视频 → 69 独立频道，命中 1 / 待核实 5 / 排除 63，摘要显示 `缺失订阅` 与 `分项可重叠`）；真实表单提交空理由标「值得跟进」返回 400 错误提示页（不 500）。
+- **双方向真实浏览器联验（非 `--replay` 隔离本地 Web，端口 `8906`，不替换 `8892`/`8897`）**：
+  - 受控可打开验收入口：[http://127.0.0.1:8906/scouts](http://127.0.0.1:8906/scouts)（独立临时库 `/private/tmp/pigsy-yt-live-8906/workbench.sqlite`，未进入 Git；8892/8897 保持原样运行）。
+  - **方向 1（木工夹具）**：`scout-22ab5347fe`（关键词 `DIY woodworking jig`、频道公开国家 `US`、订阅 `10,000–100,000`、2 页）。
+    - 浏览器预览（`2026-12-03T05:40:38Z`）：100 条视频 → 59 独立频道（去重 41），命中 9 / 待核实 2（缺国家 7 / 隐藏订阅 0）/ 排除 48（国家不符 20 / 订阅不符 40），截断提示显示正常。
+    - 首次运行 `run-0eef3f63a5`（`ytsnap-a4aee1579c`，`2026-12-03T05:41:25Z`，到期 `2027-01-02T05:41:25Z`）：100 视频 → 64 独立频道，命中 11 / 待核实 3 / 排除 50。
+    - 同数据重跑 `run-e4839e45d9`：复用 `ytsnap-a4aee1579c`，100 视频 → 64 独立频道，命中 11 / 待核实 3 / 排除 50（与首次运行完全一致，未二次调用 API）。
+    - 重新查询 `run-4e86282816`（新快照 `ytsnap-34919942aa`，`2026-12-03T05:41:34Z`）：100 视频 → 56 独立频道，命中 8 / 待核实 3 / 排除 45。
+    - 人工标记回读：首个命中频道关联 2 条实际命中 YouTube 视频，标为「值得跟进」并填写结合视频的理由（注明仅操作验收备注、未联系），重开页面回读通过。
+  - **方向 2（桌面收纳）**：`scout-8d8be28b26`（关键词 `DIY desk organizer`、频道公开国家 `US`、订阅 `10,000–100,000`、2 页）。
+    - 浏览器切源验证：切到 YouTube 启用输入、切回导出源禁用输入、再切回 YouTube 启用。
+    - 首次运行 `run-d4c5ece0eb`（`ytsnap-77cc52ff25`，`2026-12-03T05:42:50Z`，到期 `2027-01-02T05:42:50Z`）：100 视频 → 67 独立频道，命中 2 / 待核实 4（缺国家 11 / 隐藏订阅 0）/ 排除 61（国家不符 46 / 订阅不符 50）。
+    - 同数据重跑 `run-59de093f5e`：复用 `ytsnap-77cc52ff25`，100 视频 → 67 独立频道，命中 2 / 待核实 4 / 排除 61（完全一致）。
+    - 重新查询 `run-0003b21818`（新快照 `ytsnap-c55e1a6844`，`2026-12-03T05:43:30Z`）：100 视频 → 69 独立频道，命中 1 / 待核实 5（缺国家 13 / 隐藏订阅 0）/ 排除 63（国家不符 44 / 订阅不符 50）。
+    - 人工标记回读：首个命中频道关联 1 条实际命中 YouTube 视频，标为「值得跟进」并填写理由（注明仅操作验收备注、未联系），重开页面回读通过。
+  - **无敏感数据收据汇总**：隔离库共 2 个 Scout、6 次运行、4 份快照、2 条本地人工标记；所有画像命中与标记均不产生需求商机或买家确认；本记录与测试/Git 均不含真实频道 ID、昵称、链接或 API 密钥。
+- 快照归属、到期与逐请求授权的验证见下方后端专项，最终结论见本节开头。
+
+#### 最终联合验收（冻结修订 · GLM-5.4 低，2026-12-03）
+
+- **冻结修订文件指纹（运行前后 `diff` 完全一致，SHA-256）**：
+  - `pigsy_scout/youtube_discovery.py`：`658ad1d80139808988c270d8e589a38c0ba29e6fc250bf01916f5005ba76fa19`
+  - `pigsy_scout/youtube_discovery_ui.py`：`c411c934bd8eced769cd941ec199f06027c91eca1c22184d0378b4bd932741a6`
+  - `pigsy_scout/config.py`：`d80f5ec1f0a9bb2e93e90c5a4d551604217de42424c1ae397647a1499f9b9f1b`
+  - `pigsy_scout/workbench.py`：`81dad64119f6267a9d08606638b49eef1faa4eb6e1027311515e735eb009ecc0`
+  - `pigsy_scout/webviews.py`：`20266c68619d27fd4cecdd48bea80135eb24df7db67f5ab93981cb9807678b6b`
+  - `pigsy_scout/web.py`：`71a611976cb4bc016fa6ff939053a51deaefd61300de436864b5b2f8165215ac`
+  - `pigsy_scout/cli.py`：`c7859a3851ace94ea1c390d1096deeb0230882aa179a594f187458af0a8bc216`
+  - `pigsy_scout/webfollow.py`：`e01dbab1ace9bb34d4d5d2e85f8a527fb5ade95238336139f39eb2fc7e3b57ee`
+  - `pigsy_scout/webstatic/app.js`：`2ad4374fc6e0e0ae206d47c4e107faf36d0355bc8bf37e4309ca84333f0ce470`
+  - `tests/test_youtube_discovery.py`：`0af4963a9d81bd8e3e8a0e4c34df4cd3f10bb4ad3bbff7a8c0b6a09cdfcadb3a`
+  - `tests/test_youtube_guardrails.py`：`e4202fdf8218f630990b87061dcc3a78320e67bd2fa724d128809033af886edf`
+- **全量回归与单项复跑（保留两份日志，原样记录）**：
+  - 首次全量：`python3 -m unittest discover -s tests` → `Ran 729 tests in 332.944s`，`FAILED (errors=1)`，exit `1`；唯一 ERROR 为既有 Find a Tender 官网瞬时 TLS EOF（`tests.test_web_integration.ReplayOnlyGuarantee.test_auto_fallback_without_explicit_replay_keeps_real_sources_configurable`），日志：`/tmp/pigsy-yt-live-8906/full-regress-final.log`。
+  - 原失败用例单项复跑：`python3 -m unittest -v tests.test_web_integration.ReplayOnlyGuarantee.test_auto_fallback_without_explicit_replay_keeps_real_sources_configurable` → `Ran 1 test in 2.894s`，**`OK`**，exit `0`；日志：`/tmp/pigsy-yt-live-8906/full-regress-rerun-single.log`。
+- **8906 最终修订双 Scout 真实浏览器联验（[http://127.0.0.1:8906/scouts](http://127.0.0.1:8906/scouts)，保留运行，未触碰 `8892`/`8897`）**：
+  - **木工夹具（`scout-22ab5347fe`）**：
+    - 重新查询 `run-0e929c44bb`：快照 `ytsnap-f6f7c9112c`（**请求上游**，`2026-12-03T05:57:40Z`，到期 `2027-01-02T05:57:40Z`），100 视频 → 63 独立频道，命中 `10` / 待核实 `3`（缺国家 9 / 隐藏订阅 0 / 缺失订阅 0）/ 排除 `50`（国家不符 21 / 订阅不符 41；分项可重叠）。
+    - 锁定同一快照重跑 `run-6ddc0a433f`：复用 `ytsnap-f6f7c9112c`（**未请求上游**），100 视频 → 63 独立频道，命中 `10` / 待核实 `3` / 排除 `50`（两次统计完全一致）；标「值得跟进」并填写理由后跨页面重开回读通过。
+  - **桌面收纳（`scout-8d8be28b26`）**：
+    - 重新查询 `run-ae2c373728`：快照 `ytsnap-16394d6e04`（**请求上游**，`2026-12-03T05:57:51Z`，到期 `2027-01-02T05:57:51Z`），100 视频 → 67 独立频道，命中 `2` / 待核实 `5`（缺国家 13 / 隐藏订阅 0 / 缺失订阅 0）/ 排除 `60`（国家不符 41 / 订阅不符 47；分项可重叠）。
+    - 锁定同一快照重跑 `run-b42806ed5a`：复用 `ytsnap-16394d6e04`（**未请求上游**），100 视频 → 67 独立频道，命中 `2` / 待核实 `5` / 排除 `60`（两次统计完全一致）；跨会话「值得跟进」理由回读通过。
+  - **运营总览 `/overview?mode=operational`**：Scout 总数 `2`、活跃 Scout `2`、发现商机 `0`、有效商机 `0`、通过验证 `0`（画像命中与人工标记均不产生需求商机或买家确认，未对外联系）。
+
+#### YouTube 后端专项返工（GLM-5.4 · 低思考强度，2026-12-03）
+
+**设置**　`/Volumes/ExternalSD/projects/pigsy-scout`，`main`，基线 `6605251`，未提交未推送。只改 `pigsy_scout/workbench.py`、`youtube_discovery.py`、`webfollow.py`，新增 `tests/test_youtube_guardrails.py`；全部为细粒度插入，保留主线并行修改。零真实 API 请求。
+
+**完成标准**　`python3 -W error::ResourceWarning -m unittest tests.test_youtube_guardrails tests.test_youtube_discovery tests.test_creator_discovery_workbench tests.test_creator_discovery_permissions tests.test_workbench tests.test_webfollow` 退出码 0，且每个专项用例对应下列一项具体缺陷。
+
+**改动**
+1. 回放与漏斗：`youtube_public_api` 在 `source_is_recorded` 固定为 False，预览 / 运行 / 重试在联网前以 `replay_only_mode` 阻断。`webfollow.py` 首页漏斗、批次报告、开验证任务按 `profile_only`（连接器或条目标记）排除，不再只认导出连接器；`_scout_profile_stats` 同时统计 YouTube 运行。
+2. 逐请求门禁：`fetch_youtube_public` 每个真实 HTTP GET 前回调，重读来源、重查用途授权与回放门禁、原子扣 1 次限流；命中已存快照零扣费。来源创建与编辑共用同一校验：端点固定为官方地址，`config` 只允许 `platform=youtube`。
+3. 快照绑定：显式与自动复用都核对 Scout、来源、关键词、页数、TTL 与 SHA-256，任一不符即失败并提示「重新查询 YouTube」，不回退联网。新快照在评估前即写入运行的 `input_ref` / `input_sha256`，`retry_run` 沿用原快照 id 与哈希。
+4. 到期与撤权：到期后清空快照内容、历史运行明细与证据键；读取时再次投影。写锁持有者启动即清理，并按 `PIGSY_YOUTUBE_PURGE_INTERVAL_SECONDS`（默认 3600 秒）后台清理。撤权后历史运行返回阻断摘要，详情与对比不列明细。
+5. 跟进标记：写入要求账号属于该 Scout 当前可见的成功运行；给出 `run_id` 时只认该次运行并绑定其来源。读取按（来源, 账号）判定可见性。
+6. 第二轮复核项：`compare_runs` 遇到期批次返回 `roster_unavailable=True`，新增 / 减少 / 变化清单为空，仅保留计数差。过期运行涉及的累计计数返回 `None` 并说明原因，最新一次到期时同样为 `None`。`load_api_key` 拒绝多行或含非可见 ASCII 字符的密钥，只报格式，异常不带密钥内容。分页途中被限流或撤权时运行记为 `blocked`，`ingest_channel=blocked_mid_fetch`，摘要记录已发请求数。
+
+**验证**（Python 3.14.7，属性：模拟 / 合成 opener，真实外网请求 0）
+
+| 检查 | 命令 | 结果 |
+|---|---|---|
+| 专项 + 相邻回归 | 上方完成标准命令 | `Ran 139 tests … OK`，exit 0（其中 `test_youtube_guardrails` 19 项） |
+| 页面套件（只读回归） | `python3 -W error::ResourceWarning -m unittest tests.test_web tests.test_web_integration tests.test_webviews` | `Ran 89 tests … OK` |
+| 专项逐项 | `python3 -W error::ResourceWarning -m unittest -v tests.test_youtube_guardrails` | 19 / 19 OK |
+| 跳过 | Python 3.11 | 本机无 `python3.11`，未跑 |
+| 跳过 | 全量 discover、真实浏览器 | 按分工由主线执行 |
+
+**指纹**（SHA-256 前 16 位，写入本节时）
+`workbench.py` `81dad64119f6267a`；`youtube_discovery.py` `658ad1d801398089`；`webfollow.py` `e01dbab1ace9bb34`；`tests/test_youtube_guardrails.py` `e4202fdf8218f630`。
+
+**交接给主线的接口**
+- `compare_runs` 新增返回键 `roster_unavailable`、`unavailable_run_ids`；`profile_stats` 新增 `expired_runs`、`counts_unknown_reason`，`latest` 新增 `expired`。差异页与 Scout 详情需据此显示「名单不可比」「未知」。
+- `save_creator_review_mark` 新增可选 `run_id`（UI 已传）。
+- 条目 `matched_values` 新增 `subscribers_status`（`hidden` / `not_provided` / `available`）；`breakdown` 新增 `missing_subscribers`、`unavailable_subscribers`。
+- 运行 `summary` 新增 `partial_stop`、`requests_sent`、`youtube_data_expired`；`source_requests` 现在按真实 GET 计数，不再是每次运行 1 次。
+
 ### 本次实施与复核
 
 **Codex 签收（2026-12-03）。** 本地模拟版本通过。打开[路径 B 新建页](http://127.0.0.1:8897/scouts/new?path_type=creator)可切换来源、设置条件并预览，另有[已保存的示例 Scout](http://127.0.0.1:8897/scouts/scout-a5a70df375)。

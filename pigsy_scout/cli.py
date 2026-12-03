@@ -220,6 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
     web_cmd.add_argument("--root", help="含 ops-001/、ops-002/ 的历史批次目录（默认项目 data/；缺失时自动改用演示样本）")
     web_cmd.add_argument("--workbench-db", dest="workbench_db", help="工作台独立可写 SQLite 路径（默认 data/workbench.sqlite；--replay 下默认隔离库）")
     web_cmd.add_argument("--read-only", dest="read_only", action="store_true", help="纯只读 W1 历史批次模式（不启工作台写库，禁用全部 POST）")
+    web_cmd.add_argument("--youtube-api-key-file", dest="youtube_api_key_file", help="服务端受信 YouTube Data API v3 只读密钥文件路径（亦可由环境变量 PIGSY_YOUTUBE_API_KEY_FILE 指定）")
     web_cmd.set_defaults(handler=web.command_web)
     return parser
 

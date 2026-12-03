@@ -28,11 +28,17 @@ except Exception:  # noqa: BLE001 - 可选模块
     product_sources_ui = None
 
 from . import creator_discovery
+from . import youtube_discovery
 try:
     from . import creator_discovery_ui  # noqa: F401 - 导入即向主线注册预览与演示路由
     creator_discovery_ui.register()
 except Exception:  # noqa: BLE001 - 可选模块
     creator_discovery_ui = None
+try:
+    from . import youtube_discovery_ui  # noqa: F401 - 导入即向主线注册 YouTube 预览/重跑/标记路由
+    youtube_discovery_ui.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    youtube_discovery_ui = None
 
 
 PATH_LABELS = {
@@ -64,6 +70,7 @@ ACCESS_MODE_LABELS = {
     "replay_file": "录制回放包",
     "operator_file": "授权运营文件",
     "creator_export_file": "博主发现合规导出",
+    "youtube_data_api": "YouTube 公开只读接口",
     "rss": "RSS 订阅（待适配）",
     "web": "网页抓取（待适配）",
 }
@@ -567,6 +574,10 @@ def parse_scout_form(form: dict, *, existing_config: dict | None = None) -> dict
     discovery_raw = creator_discovery_ui.parse_filter_form(form)
     if discovery_raw is not None:
         screen_cfg["creator_discovery"] = discovery_raw
+    if youtube_discovery_ui is not None:
+        yt_raw = youtube_discovery_ui.parse_filter_form(form)
+        if yt_raw is not None:
+            screen_cfg["youtube_discovery"] = yt_raw
 
     # 4. 粗排
     coarse_cfg = dict(base.get("coarse") or {})
@@ -988,6 +999,7 @@ def render_scout_editor(
     notice: str = "",
     error: str = "",
     discovery_preview: dict | None = None,
+    youtube_preview: dict | None = None,
     preset: str = "",
 ) -> str:
     """新增或编辑 Scout 的 9 阶段配置页（对齐 design/scout-editor-v3.png）。
@@ -1089,6 +1101,27 @@ def render_scout_editor(
         preview_result=discovery_preview,
         is_discovery_source=effective_path == "creator",
     )
+    yt_filters = (cfg.get("screening") or {}).get("youtube_discovery") or youtube_discovery.default_filters()
+    if form_values and youtube_discovery_ui is not None:
+        parsed_yt = youtube_discovery_ui.parse_filter_form(form_values)
+        if parsed_yt is not None:
+            yt_filters = parsed_yt
+    selected_is_youtube = (selected_source or {}).get("connector") == youtube_discovery.CONNECTOR
+    youtube_filter_box = (
+        youtube_discovery_ui.render_filter_box(
+            yt_filters,
+            visible=(effective_path == "creator" and selected_is_youtube),
+            preview_action=(f'/scouts/{scout["scout_id"]}/preview-youtube' if is_edit else "/scouts/preview-youtube"),
+            key_file=getattr(wb, "youtube_api_key_file", None),
+        )
+        if youtube_discovery_ui is not None and effective_path == "creator"
+        else ""
+    )
+    youtube_preview_html = (
+        youtube_discovery_ui.render_preview_block(youtube_preview)
+        if youtube_discovery_ui is not None and youtube_preview
+        else ""
+    )
 
     action_url = f'/scouts/{scout["scout_id"]}/versions' if is_edit else "/scouts"
     cancel_url = f'/scouts/{scout["scout_id"]}' if is_edit else "/scouts"
@@ -1123,6 +1156,8 @@ def render_scout_editor(
         if s["connector"] == creator_discovery_ui.cfg_mod.CREATOR_DISCOVERY_CONNECTOR:
             granted = [f for f, ok in creator_discovery_ui.source_permissions(s).items() if ok]
             cd_attr = f' data-discovery="1" data-cd-perms="{e(",".join(granted))}"'
+        elif s["connector"] == youtube_discovery.CONNECTOR:
+            cd_attr = ' data-youtube-public="1"'
         src_options.append(
             f'<option value="{e(s["source_id"])}" data-source-kind="{e(src_kind)}" '
             f'data-endpoint="{e(s["endpoint_or_path"])}"{fkw_attr}{cd_attr}{sel}>{e(label)}</option>'
@@ -1228,7 +1263,7 @@ def render_scout_editor(
             f'<input id="f-op-file" type="text" name="source_operator_file" value="{e(operator_default)}" data-endpoint-field="operator_file" placeholder="留空则使用所选数据源的文件路径">'
             '<div class="hint">例如 <code>fixtures/m2/simulated-creator-base.json</code>；文件须带逐条授权出处记录。</div></div>'
             "</div>"
-            f"{discovery_filter_box}</div>"
+            f"{discovery_filter_box}{youtube_preview_html}{youtube_filter_box}</div>"
         )
     panel_source += (
         '<div class="field" style="margin-top:14px"><label for="f-manual-note">人工核查 / 合规备注</label>'
@@ -1693,6 +1728,11 @@ def _render_readonly_stages(cfg: dict, source_obj: dict | None, active_stage: st
             ("博主授权门禁", "已启用" if screen.get("creator_auth_gate") else "未启用"),
             ("导出平台", e((screen.get("creator_discovery") or {}).get("platform") or "—")),
             *creator_discovery_ui.filters_summary(screen.get("creator_discovery")),
+            *(
+                [(k, e(val)) for k, val in youtube_discovery_ui.filters_summary(screen.get("youtube_discovery"))]
+                if youtube_discovery_ui is not None and screen.get("youtube_discovery")
+                else []
+            ),
         ]),
         "coarse": kv_list([
             ("粗排通过阈值", e(coarse.get("coarse_pass_min", "—"))),
@@ -1883,6 +1923,7 @@ def _render_create_source_card(wb: workbench.WorkbenchStore, *, form_values: dic
         ("replay_file", "replay_file · 录制回放文件"),
         ("operator_file", "operator_file · 博主授权运营文件"),
         ("creator_export_file", "creator_export_file · 博主发现合规导出文件"),
+        ("youtube_data_api", "youtube_data_api · YouTube 公开只读接口（固定官方端点）"),
     ):
         sel = " selected" if mv == cur_mode else ""
         mode_opts.append(f'<option value="{mv}"{sel}>{e(ml)}</option>')
@@ -2040,21 +2081,34 @@ def render_source_detail(
         )
 
     preview_btn_label = "预览最近帖子" if is_forum else "预览采集内容"
-    preview_box = (
-        '<section class="card" id="source-preview">'
-        f'<div class="card-head"><h2>{e(preview_btn_label)}</h2>'
-        '<span class="sub">先做授权检查与原子限流占位，不写入商机池</span></div>'
-        f'<form method="post" action="/sources/{e(source_id)}/preview">'
-        '<div class="form-grid">'
-        '<div class="field"><label for="p-purpose">校验用途</label>'
-        f'<select id="p-purpose" name="purpose">{"".join(purpose_opts)}</select></div>'
-        f"{prev_extra}"
-        "</div>"
-        f'<div class="form-actions"><button type="submit" class="btn btn-primary">{e(preview_btn_label)}</button></div>'
-        "</form>"
-        f"{_render_preview_result(preview_result, is_forum=is_forum)}"
-        "</section>"
-    )
+    if source["connector"] == youtube_discovery.CONNECTOR:
+        kstat = youtube_discovery.key_status(getattr(wb, "youtube_api_key_file", None))
+        ktag = "tag-pass" if kstat["configured"] else "tag-warn"
+        preview_box = (
+            '<section class="card" id="source-preview">'
+            '<div class="card-head"><h2>YouTube 公开只读查询预览</h2>'
+            f'<span class="tag {ktag}">{e(kstat["reason"])}</span></div>'
+            '<p class="sub">YouTube 公开查询需要填写搜索关键词及频道筛选条件，请使用路径 B 正常新建页进行预览与保存。</p>'
+            f'<div class="form-actions"><a class="btn btn-primary" href="/scouts/new?path_type=creator&source_id={e(source_id)}">'
+            '前往路径 B 新建页预览 YouTube 查询</a></div>'
+            "</section>"
+        )
+    else:
+        preview_box = (
+            '<section class="card" id="source-preview">'
+            f'<div class="card-head"><h2>{e(preview_btn_label)}</h2>'
+            '<span class="sub">先做授权检查与原子限流占位，不写入商机池</span></div>'
+            f'<form method="post" action="/sources/{e(source_id)}/preview">'
+            '<div class="form-grid">'
+            '<div class="field"><label for="p-purpose">校验用途</label>'
+            f'<select id="p-purpose" name="purpose">{"".join(purpose_opts)}</select></div>'
+            f"{prev_extra}"
+            "</div>"
+            f'<div class="form-actions"><button type="submit" class="btn btn-primary">{e(preview_btn_label)}</button></div>'
+            "</form>"
+            f"{_render_preview_result(preview_result, is_forum=is_forum)}"
+            "</section>"
+        )
 
     # 2. 详情与授权编辑表单
     pol_opts = []
@@ -2533,8 +2587,13 @@ def render_run_detail(
         f"{items_body}</section>"
     )
 
+    yt_block = (
+        youtube_discovery_ui.render_run_block(run, marks=wb.get_creator_review_marks(run["scout_id"]))
+        if youtube_discovery_ui is not None
+        else ""
+    )
     body = (head + in_progress_tip + err_tip + stats_strip + meta_card + compare_card + items_card
-            + creator_discovery_ui.render_run_block(run))
+            + creator_discovery_ui.render_run_block(run) + yt_block)
     return render_page(f"运行 {run_id}", body, active_tab="batches", notice=notice, error=error)
 
 
@@ -2746,7 +2805,14 @@ def render_run_item_detail(
     )
 
     slots = assess_html + verify_html + followup_html
-    body = head + info_card + creator_discovery_ui.render_item_block(run, item) + evidence_section + slots
+    yt_item_block = (
+        youtube_discovery_ui.render_item_block(
+            run, item, mark=wb.get_creator_review_marks(run["scout_id"]).get(item["item_key"])
+        )
+        if youtube_discovery_ui is not None
+        else ""
+    )
+    body = head + info_card + creator_discovery_ui.render_item_block(run, item) + yt_item_block + evidence_section + slots
     # 收益评估区块依赖独立样式表（由收益模块按 GET /static/webassess.css 提供）；
     # 用 <link> 引入以满足 CSP style-src 'self'，不放开内联样式。无收益区块时不加载。
     extra_head = ""
