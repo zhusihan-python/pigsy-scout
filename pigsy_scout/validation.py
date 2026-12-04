@@ -400,7 +400,10 @@ def open_task(
             "无法确认买家确认来自付款人，不能创建商业验证任务"
         )
     origin_json = json.dumps(origin, ensure_ascii=False, sort_keys=True)
-    conn.execute("BEGIN IMMEDIATE")
+    # 调用方已开启事务时加入其中（任务与调用方的其他写入同成同败），否则自管事务
+    nested = bool(conn.in_transaction)
+    if not nested:
+        conn.execute("BEGIN IMMEDIATE")
     try:
         _create_tables(conn)
         existing = conn.execute(
@@ -410,7 +413,8 @@ def open_task(
         ).fetchone()
         if existing is not None:
             if existing["status"] == "open":
-                conn.rollback()
+                if not nested:
+                    conn.rollback()
                 return dict(existing), False
             raise ValidationError(
                 f"候选 {entry['candidate_id']} 已有办结任务 #{existing['task_id']}"
@@ -433,9 +437,11 @@ def open_task(
                 scope_key, json.dumps(payer_keys, ensure_ascii=False), quote_deadline_hours,
             ),
         )
-        conn.commit()
+        if not nested:
+            conn.commit()
     except Exception:
-        conn.rollback()
+        if not nested:
+            conn.rollback()
         raise
     row = conn.execute(
         "SELECT * FROM validation_tasks WHERE task_id = ?", (cursor.lastrowid,)

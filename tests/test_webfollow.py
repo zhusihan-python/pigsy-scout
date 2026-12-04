@@ -977,6 +977,8 @@ class W4ValidationAndMetricsTests(unittest.TestCase):
             )
 
     def test_w4_review_point_in_time_validation_prevents_future_advance_leak(self):
+        # as_of 写死为 2026-12-03T10:00:00Z；不固定时钟的话 UTC 过该时刻后运行记录会落在 as_of 之后
+        self._fix_clock()
         _, run = self._create_and_run_procurement("时点验证 Scout")
         target = next(it for it in run["items"] if it["final_outcome"] == "pass")
         canon = webfollow.canonical_opportunity(run, target)

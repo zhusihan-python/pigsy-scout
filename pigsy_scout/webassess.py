@@ -925,7 +925,13 @@ def _serialize_evidence_rows(evidence_rows) -> list[dict]:
 def compatible_models(candidate: dict | None, *, source_connector: str = "") -> list[dict]:
     """判断当前候选与哪些收益模型兼容，用于页面呈现与模型改选门控。"""
 
-    if source_connector and source_connector not in (find_tender.CONNECTOR, cfg_mod.OPERATOR_CONNECTOR):
+    has_creator_early = all(
+        isinstance((candidate or {}).get(k), dict) for k in ("creator", "authorization", "commitment", "product", "payment")
+    ) and isinstance(((candidate or {}).get("demand") or {}).get("audience_signals"), list)
+    # YouTube 公开查询的原始条目只有博主画像；经单条需求人工复核后才带博主身份、授权记录、受众信号与首批产品结构
+    reviewed_youtube_demand = source_connector == cfg_mod.YOUTUBE_PUBLIC_CONNECTOR and has_creator_early
+    if source_connector and source_connector not in (find_tender.CONNECTOR, cfg_mod.OPERATOR_CONNECTOR) \
+            and not reviewed_youtube_demand:
         return [
             {
                 "model_id": PROCUREMENT_MODEL_ID,
@@ -959,7 +965,9 @@ def compatible_models(candidate: dict | None, *, source_connector: str = "") -> 
         isinstance(cand.get(k), dict)
         for k in ("creator", "authorization", "commitment", "product", "payment")
     ) and isinstance((cand.get("demand") or {}).get("audience_signals"), list)
-    if has_creator:
+    if has_creator and reviewed_youtube_demand:
+        creator_reason = "YouTube 公开候选经单条需求人工复核：具备博主身份、授权记录、受众信号与首批产品结构，适用博主定制模型"
+    elif has_creator:
         creator_reason = "具备博主身份、授权记录、受众信号与首批产品结构，适用博主定制模型"
     else:
         creator_reason = "缺少博主身份、授权记录、受众信号或产品/回款结构，不兼容博主定制模型"

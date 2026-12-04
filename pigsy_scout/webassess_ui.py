@@ -1440,6 +1440,12 @@ class AssessmentRouter:
                 source_connector=rec["context"].get("source_connector", ""),
             )
             frag = render_assessment_section(rec, history=history, compatible=compat)
+            try:  # 由单条需求转入的估算：提供回到原需求的链接
+                from . import pathb_demand
+
+                frag = pathb_demand.backlink_html(self.store.db_path, opportunity_key=rec["opportunity_key"]) + frag
+            except Exception:  # noqa: BLE001 - 可选模块
+                pass
             return self._html_resp(200, f"收益评估 · {aid}", frag)
 
         m_run = ROUTE_RUN_ASSESS.match(path)

@@ -1,0 +1,40 @@
+{
+  "real_candidate_page": {
+    "http": 200,
+    "demand_entry": true,
+    "comment_links": 1,
+    "comment_link_has_video": true
+  },
+  "real_demand_detail": {
+    "http": 200,
+    "comment_entry": true,
+    "citations_section": true,
+    "entry_url": "/youtube/comments?run_id=run-0e929c44bb&amp;item_key=youtube%3AUCSlJFsUnWv9BqSguz1gSfiQ&amp;video_id=_S6V6FW_hEw&amp;demand_id=dem-ed419941027d"
+  },
+  "real_comments_page": {
+    "http": 200,
+    "mentions_demand": true,
+    "video": true,
+    "not_buyer_confirmation_note": true
+  },
+  "sim_assessment_page": {
+    "http": 200,
+    "backlink_to_demand": true,
+    "id": true
+  },
+  "sim_task_page": {
+    "http": 200,
+    "backlink_to_demand": true
+  },
+  "sim_demand_detail": {
+    "http": 200,
+    "comment_entry": true,
+    "entry_has_demand_id": true,
+    "assessment_link": true,
+    "task_link": true
+  },
+  "sim_comments_page": {
+    "http": 200,
+    "mentions_demand": true
+  }
+}

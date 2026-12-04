@@ -385,6 +385,23 @@ def render_run_block(run: dict, *, marks: dict[str, dict] | None = None, csrf_to
     )
 
 
+def _comment_evidence_links(run_id: str, acc_key: str, videos: list[dict]) -> str:
+    """每个命中视频的「评论取证」入口（P1 模块，按契约生成 URL；模块缺失时不渲染）。"""
+
+    try:
+        from . import pathb_comments_ui
+    except Exception:  # noqa: BLE001 - 可选模块
+        return ""
+    if not hasattr(pathb_comments_ui, "comments_url"):
+        return ""
+    e = _views().e
+    return "".join(
+        f'<div><a class="btn btn-sm" href="{e(pathb_comments_ui.comments_url(run_id, acc_key, vid.get("video_id") or ""))}">'
+        f'评论取证：{e(vid.get("title") or vid.get("video_id"))}</a></div>'
+        for vid in videos[:10]
+    )
+
+
 def render_item_block(run: dict, item: dict, *, mark: dict | None = None, csrf_token: str = "") -> str:
     """在候选详情页展示实际命中的 YouTube 视频与持久人工标记表单。"""
 
@@ -404,11 +421,25 @@ def render_item_block(run: dict, item: dict, *, mark: dict | None = None, csrf_t
         for code, label in yt_discovery.MARK_STATUSES
     )
     videos_html = _render_videos_html(item.get("matched_videos") or [], limit=10)
+    comment_links = _comment_evidence_links(run_id, acc_key, item.get("matched_videos") or [])
     return (
         f'<div class="card" id="youtube-item-block" style="margin-top:16px">'
         f'<h3 style="margin-top:0">实际命中的 YouTube 视频与运营复核标记</h3>'
         f'<div style="margin-bottom:12px"><strong>命中视频：</strong>{videos_html}</div>'
-        f'<form method="post" action="/scouts/{e(scout_id)}/creator-marks">'
+        f'<div style="margin-bottom:12px" id="demand-entry-links"><strong>单条需求复核：</strong>'
+        + "".join(
+            f'<div><a class="btn btn-sm" href="/demands/new?run_id={e(run_id)}&item_key={quote(acc_key, safe="")}'
+            f'&video_id={e(vid.get("video_id") or "")}">从「{e(vid.get("title") or vid.get("video_id"))}」建立单条需求</a></div>'
+            for vid in (item.get("matched_videos") or [])[:10]
+        )
+        + '</div>'
+        + (
+            '<div style="margin-bottom:12px" id="comment-evidence-links">'
+            '<strong>评论取证（公开评论只是受众信号，不是买家确认）：</strong>'
+            + comment_links + '</div>'
+            if comment_links else ""
+        )
+        + f'<form method="post" action="/scouts/{e(scout_id)}/creator-marks">'
         f'<input type="hidden" name="csrf_token" value="{e(csrf_token)}">'
         f'<input type="hidden" name="run_id" value="{e(run_id)}">'
         f'<input type="hidden" name="account_key" value="{e(acc_key)}">'

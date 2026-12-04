@@ -889,34 +889,67 @@ class FollowStore:
             self._save_task_link(task["task_id"], link_meta)
         return self._enrich_task(task), created
 
-    def _save_task_link(self, task_id: int, meta: dict) -> None:
+    def _save_task_link(self, task_id: int, meta: dict, conn=None) -> None:
+        if conn is not None:
+            self._insert_task_link(conn, task_id, meta)
+            return
         with self._conn() as conn:
-            conn.execute(
-                """
-                INSERT OR IGNORE INTO webfollow_task_links (
-                    task_id, opportunity_key, lead_key, data_class, scout_id, version_id,
-                    version_tag, run_id, item_key, source_data_class, ingest_channel,
-                    title, buyer_display, evidence_refs_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    task_id,
-                    meta["opportunity_key"],
-                    meta["lead_key"],
-                    normalize_data_class(meta["data_class"]),
-                    meta.get("scout_id"),
-                    meta.get("version_id"),
-                    meta.get("version_tag"),
-                    meta.get("run_id"),
-                    meta.get("item_key"),
-                    meta.get("source_data_class") or meta["data_class"],
-                    meta.get("ingest_channel") or "",
-                    meta.get("title") or "",
-                    meta.get("buyer_display") or "—",
-                    json.dumps(meta.get("evidence_refs") or [], ensure_ascii=False),
-                    utc_now(),
-                ),
+            self._insert_task_link(conn, task_id, meta)
+
+    def _insert_task_link(self, conn, task_id: int, meta: dict) -> None:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO webfollow_task_links (
+                task_id, opportunity_key, lead_key, data_class, scout_id, version_id,
+                version_tag, run_id, item_key, source_data_class, ingest_channel,
+                title, buyer_display, evidence_refs_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                task_id,
+                meta["opportunity_key"],
+                meta["lead_key"],
+                normalize_data_class(meta["data_class"]),
+                meta.get("scout_id"),
+                meta.get("version_id"),
+                meta.get("version_tag"),
+                meta.get("run_id"),
+                meta.get("item_key"),
+                meta.get("source_data_class") or meta["data_class"],
+                meta.get("ingest_channel") or "",
+                meta.get("title") or "",
+                meta.get("buyer_display") or "—",
+                json.dumps(meta.get("evidence_refs") or [], ensure_ascii=False),
+                utc_now(),
+            ),
+        )
+
+    def open_validation_task_in_tx(
+        self, conn, *, entry: dict, kind: str, source: str, data_class: str, scope_key: str,
+        payer_keys: list[str], quote_deadline_hours: int, model_id: str, rule_id: str, rule_version: str,
+        config_path: str, config_version: str, inputs_path: str, inputs_sha256: str, evaluated_at: str,
+        opened_at: str, due_at: str, owner: str, question: str, demand_quantity=None,
+        origin: dict | None = None, link_meta: dict | None = None,
+    ) -> tuple[dict, bool]:
+        """在调用方已开启的写事务内建任务并保存商机关联：与调用方的其他写入同成同败。
+
+        返回原始任务行（不在持锁期间另开连接做 enrich）。
+        """
+
+        try:
+            task, created = validation.open_task(
+                conn, entry=entry, kind=kind, source=source, data_class=normalize_data_class(data_class),
+                scope_key=scope_key, payer_keys=payer_keys, quote_deadline_hours=quote_deadline_hours,
+                model_id=model_id, rule_id=rule_id, rule_version=rule_version, config_path=config_path,
+                config_version=config_version, inputs_path=inputs_path, inputs_sha256=inputs_sha256,
+                evaluated_at=_fmt_utc(evaluated_at), opened_at=_fmt_utc(opened_at), due_at=_fmt_utc(due_at),
+                owner=owner, question=question, demand_quantity=demand_quantity, origin=origin or {},
             )
+        except validation.ValidationError as exc:
+            raise FollowError(str(exc)) from None
+        if created and link_meta:
+            self._save_task_link(task["task_id"], link_meta, conn=conn)
+        return task, created
 
     def _get_task_link(self, task_id: int) -> dict | None:
         with self._conn() as conn:
@@ -1250,6 +1283,41 @@ class FollowStore:
                 return min(matched_times, key=_parse_utc)
         return fallback
 
+    def _forwarded_demands(self, data_class: str) -> list[dict]:
+        """已转入验证的路径 B 单条需求：按数据性质隔离，且来源现行授权仍允许的才计入商机。"""
+
+        if self.workbench is None:
+            return []
+        try:
+            with self._conn() as conn:
+                exists = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pathb_demands'"
+                ).fetchone()
+                if not exists:
+                    return []
+                rows = conn.execute(
+                    "SELECT * FROM pathb_demands WHERE status = 'forwarded' AND data_class = ?",
+                    (data_class,),
+                ).fetchall()
+        except sqlite3.Error:
+            return []
+        sources = {s["source_id"]: s for s in self.workbench.list_sources()}
+        out = []
+        for row in rows:
+            demand = dict(row)
+            try:
+                demand["source"] = json.loads(demand.pop("source_json"))
+            except (TypeError, ValueError):
+                demand["source"] = {}
+            try:
+                run = self.workbench.get_run(demand["run_id"])
+            except Exception:
+                continue
+            if not self._run_source_allowed(run, sources):
+                continue
+            out.append(demand)
+        return out
+
     def _compute_overview_from_records(
         self,
         *,
@@ -1576,6 +1644,37 @@ class FollowStore:
                         rec["scout_ids"].add(r["scout_id"])
                         rec["scout_names"][r["scout_id"]] = disc["scout_name"]
                         rec["discoveries"].append(disc)
+
+            # 路径 B 单条需求：只有显式转入验证的需求才算一个商机（每条需求计一次；待核实与归档不计，
+            # 原始 YouTube 候选仍是 profile_only，不因同条目产生商机）
+            for demand in self._forwarded_demands(dc):
+                lk = validation.scope_key("creator", "youtube", demand["creator_key"], demand["demand_id"])
+                disc = {
+                    "scout_id": demand["scout_id"],
+                    "scout_name": scout_name_map.get(demand["scout_id"], demand["scout_id"]),
+                    "version_id": "", "version_tag": "", "run_id": demand["run_id"],
+                    "item_key": demand["item_key"], "source_id": demand["source"].get("source_id") or "",
+                    "connector": demand["source"].get("connector") or cfg_mod.YOUTUBE_PUBLIC_CONNECTOR,
+                    "source_data_class": demand["data_class"], "ingest_channel": "",
+                    "observed_at": demand["forwarded_at"], "final_outcome": "forwarded_demand",
+                }
+                if _parse_utc(demand["forwarded_at"]) > as_of_dt:
+                    continue
+                rec = discoveries_by_lead.get(lk)
+                if rec is None:
+                    discoveries_by_lead[lk] = {
+                        "lead_key": lk,
+                        "opportunity_key": demand["opportunity_key"] or lk,
+                        "title": demand["title"],
+                        "buyer": demand["item_key"],
+                        "first_pooled_at": demand["forwarded_at"],
+                        "sources": {disc["connector"]},
+                        "scout_ids": {demand["scout_id"]},
+                        "scout_names": {demand["scout_id"]: disc["scout_name"]},
+                        "discoveries": [disc],
+                        "primary_run_id": demand["run_id"],
+                        "primary_item_key": demand["item_key"],
+                    }
 
             # 已显式核实映射的历史 W1 批次：仅纳入可核实的冻结成员（未映射历史批次保持独立历史，不乱推归属）
             if dc == "operational" and self.w1_store is not None:

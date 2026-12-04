@@ -39,6 +39,16 @@ try:
     youtube_discovery_ui.register()
 except Exception:  # noqa: BLE001 - 可选模块
     youtube_discovery_ui = None
+try:
+    from . import pathb_demand_ui  # noqa: F401 - 导入即向主线注册路径 B 单条需求复核路由
+    pathb_demand_ui.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    pathb_demand_ui = None
+try:
+    from . import pathb_comments_ui  # noqa: F401 - 导入即注册 P1 YouTube 评论取证路由（独立 worker 维护）
+    pathb_comments_ui.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    pathb_comments_ui = None
 
 
 PATH_LABELS = {
@@ -284,6 +294,7 @@ def render_topbar(active_tab: str = "scouts") -> str:
         ("batches", "批次记录", "/batches"),
         ("demands", "需求线索", "/demand-pilot"),
         ("creator-discovery", "路径 B · 发现博主", "/creator-discovery"),
+        ("pathb-demands", "路径 B · 单条需求", "/demands"),
     ]
     nav_links = []
     for key, label, href in tabs:

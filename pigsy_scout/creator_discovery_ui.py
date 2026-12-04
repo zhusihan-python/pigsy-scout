@@ -409,7 +409,8 @@ def render_run_block(run: dict) -> str:
 def render_item_block(run: dict, item: dict) -> str:
     views = _views()
     e = views.e
-    if not item.get("profile_only"):
+    # YouTube 公开查询的候选同样带 profile_only，但其 checks 用 state/detail；本区块只渲染导出发现的结果
+    if not item.get("profile_only") or (run.get("summary") or {}).get("path_type") != "creator_discovery":
         return ""
     checks = item.get("checks") or []
     rows = "".join(

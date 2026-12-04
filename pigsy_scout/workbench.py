@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 import fcntl
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import sqlite3
@@ -2531,14 +2532,29 @@ class WorkbenchStore:
         self._active_threads: dict[str, threading.Thread] = {}
         self._threads_lock = threading.Lock()
         self._purge_stop = threading.Event()
+        # 到期清理的联动钩子：随 YouTube API 原始数据一起清理派生表（如路径 B 单条需求、评论取证）
+        self.youtube_purge_hooks: list = []
         self._purge_thread: threading.Thread | None = None
         if claim_writer:
             self._try_acquire_writer_lock()
         self._ensure_initialized()
         if self.is_writer_owner:
             self.purge_expired_youtube_data()
+            self.run_youtube_purge_hooks()
             if self.youtube_purge_interval_seconds > 0:
                 self._start_youtube_purge_loop()
+
+    def run_youtube_purge_hooks(self) -> list[str]:
+        """依次执行到期清理联动钩子；单个钩子失败不影响其余，返回失败原因。"""
+
+        errors: list[str] = []
+        for hook in list(self.youtube_purge_hooks):
+            try:
+                hook()
+            except Exception as exc:  # noqa: BLE001 - 清理联动失败需记录但不能中断定时线程
+                errors.append(f"{getattr(hook, '__name__', hook)}: {exc}")
+                logging.getLogger("pigsy_scout.workbench").warning("YouTube 到期清理联动失败：%s", exc)
+        return errors
 
     def _start_youtube_purge_loop(self) -> None:
         """长期运行服务闲置期间定期清理到期 YouTube API 原始数据，无需等待新请求触发。"""
@@ -2551,6 +2567,7 @@ class WorkbenchStore:
                     break
                 try:
                     self.purge_expired_youtube_data()
+                    self.run_youtube_purge_hooks()
                 except Exception:
                     pass
 

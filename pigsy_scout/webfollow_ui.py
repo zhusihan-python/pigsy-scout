@@ -738,6 +738,16 @@ def render_opportunity_handover_panel(
 # ---------------------------------------------------------------- 路由分发器（主线挂载契约）
 
 
+def _demand_backlink(db_path, task_id: int) -> str:
+    """由单条需求转入的验证任务：提供回到原需求的链接（模块缺失或无对应需求时为空串）。"""
+
+    try:
+        from . import pathb_demand
+    except Exception:  # noqa: BLE001 - 可选模块
+        return ""
+    return pathb_demand.backlink_html(db_path, task_id=task_id)
+
+
 class FollowRouter:
     """W4/W5 路由处理器：主线 `web.py` 与独立调试服务共用同一实现。"""
 
@@ -1469,7 +1479,7 @@ class FollowRouter:
             else f'/overview?mode={t["data_class"]}'
         )
         body = (
-            f'<div class="page-head"><div class="crumbs"><a href="{back_href}">← 返回商机详情</a></div>'
+            f'<div class="page-head">{_demand_backlink(self.follow_store.db_path, task_id)}<div class="crumbs"><a href="{back_href}">← 返回商机详情</a></div>'
             f'<h1>验证任务 #{task_id} · {_e(t["kind_label"])} · {_badge(d["state_label"], "ok" if d["state"] == "advanced" else "warn")}</h1></div>'
             f"{flash}"
             '<div class="card"><dl class="kv">'
