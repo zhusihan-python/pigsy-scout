@@ -1,0 +1,309 @@
+{
+  "_note": "P0 第1项 第三份独立留出集。模型与规则改动定稿后盲写，此后只评一次，结果无论好坏均如实记录、不再据此调参。全部为人工编写的合成样例，与训练集、留出集 A、B 均无交集。tag 含 long 表示多句长评论，用于模拟真实评论的长度分布。",
+  "kinds": [
+    "buy",
+    "shortage",
+    "quote",
+    "custom",
+    "digital",
+    "diy",
+    "other"
+  ],
+  "samples": [
+    [
+      "Any chance these are for sale as a finished unit? Mine would need to reach Ireland.",
+      "buy",
+      "plain"
+    ],
+    [
+      "我想要两片这样的靠栅，哪里能下单？",
+      "buy",
+      "plain"
+    ],
+    [
+      "Picked a set up through your store yesterday, looking forward to it.",
+      "buy",
+      "past_purchase"
+    ],
+    [
+      "这边有谁愿意出让一个？我出运费。",
+      "buy",
+      "plain"
+    ],
+    [
+      "If you ever produce the steel version I'd buy one on the spot.",
+      "buy",
+      "plain"
+    ],
+    [
+      "Would these ship to New Zealand if I bought a pair?",
+      "buy",
+      "plain"
+    ],
+    [
+      "Still waiting on the next batch to land, is it ever coming?",
+      "shortage",
+      "restock"
+    ],
+    [
+      "Your shop shows zero left in the small size, will there be more?",
+      "shortage",
+      "restock"
+    ],
+    [
+      "求补货，大号的也可以，等了两个月。",
+      "shortage",
+      "restock"
+    ],
+    [
+      "They were gone within a day last time, please make enough for everyone.",
+      "shortage",
+      "restock"
+    ],
+    [
+      "I've had a backorder sitting for six weeks, has the shipment been delayed?",
+      "shortage",
+      "restock"
+    ],
+    [
+      "Could you let me know the cost for 35 units landed in Sweden?",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "需要 1500 条这种排线的单价和货期，请发报价单。",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "What's your rate for 70 of the white ones, including freight?",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "请报含税到东莞价：不锈钢垫片 4000 片。",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "Looking for pricing on roughly 600 pcs, DDP to our Melbourne site.",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "这个做 250 件的批发价是多少？",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "I'd like it 120mm tall rather than 90, can that be arranged for a fee?",
+      "custom",
+      "plain"
+    ],
+    [
+      "可以做成双槽的版本吗？我们要 60 个。",
+      "custom",
+      "plain"
+    ],
+    [
+      "Would you build one to fit a ten inch drill press if I covered the extra work?",
+      "custom",
+      "plain"
+    ],
+    [
+      "找你们做一批带丝印的盖板，尺寸按我们的图。",
+      "custom",
+      "plain"
+    ],
+    [
+      "Could the clamp be swapped for a magnetic base on a made to order basis?",
+      "custom",
+      "plain"
+    ],
+    [
+      "Is there a written set of plans for the fence, and does it cost extra?",
+      "digital",
+      "long"
+    ],
+    [
+      "Love the build. I'd really like the plans so I can make one for my own bench, are they posted anywhere?",
+      "digital",
+      "long"
+    ],
+    [
+      "求这个靠山的图纸，有的话我付费。",
+      "digital",
+      "long"
+    ],
+    [
+      "New subscriber here. Do you have drawings available for this, even a rough one?",
+      "digital",
+      "long"
+    ],
+    [
+      "Where would I find the plans for the jig? Happy to pay for a clean copy.",
+      "digital",
+      "long"
+    ],
+    [
+      "请问图纸是会员才有，还是可以单买？",
+      "digital",
+      "long"
+    ],
+    [
+      "I joined last month but I can't locate the plans for this episode anywhere.",
+      "digital",
+      "member_plans"
+    ],
+    [
+      "If the drawings go up for sale I'll grab a set the same day.",
+      "digital",
+      "long"
+    ],
+    [
+      "Put together something along these lines over the summer and it's become my favourite jig.",
+      "diy",
+      "long"
+    ],
+    [
+      "Fantastic video. I cut the parts for mine this afternoon, assembly at the weekend.",
+      "diy",
+      "long"
+    ],
+    [
+      "我照着做了一个小一号的，用在带锯上刚好。",
+      "diy",
+      "long"
+    ],
+    [
+      "I've made several of these as gifts over the years and they're always appreciated.",
+      "diy",
+      "long"
+    ],
+    [
+      "Brilliant, I should put one of these together for my own saw before winter.",
+      "diy",
+      "long"
+    ],
+    [
+      "等材料到了就动手做，已经把板子裁好了。",
+      "diy",
+      "long"
+    ],
+    [
+      "Been tinkering with the same idea on my bench for a while, you've sorted the fence for me.",
+      "diy",
+      "long"
+    ],
+    [
+      "My version is a little shorter, built from what was left over from the last project.",
+      "diy",
+      "long"
+    ],
+    [
+      "Guess I'm adding one more thing to the project list, the t-track is already in a drawer.",
+      "diy",
+      "long"
+    ],
+    [
+      "这个必须自己做一个，正好有剩下的多层板。",
+      "diy",
+      "long"
+    ],
+    [
+      "As if my credit card needs another workout this month 🙄",
+      "other",
+      "irony"
+    ],
+    [
+      "真棒，我马上去买一打，说着玩的。",
+      "other",
+      "irony"
+    ],
+    [
+      "Harbor Freight sells a near copy for a tenner, I picked one up there.",
+      "other",
+      "third_party"
+    ],
+    [
+      "Bosch makes one that's nicer, get it from any dealer.",
+      "other",
+      "third_party"
+    ],
+    [
+      "某宝搜同款，十几块还包邮。",
+      "other",
+      "third_party"
+    ],
+    [
+      "Factory direct from our warehouse, 300 pcs minimum, get in touch.",
+      "other",
+      "seller"
+    ],
+    [
+      "低价出一批全新靠栅，需要的私信。",
+      "other",
+      "seller"
+    ],
+    [
+      "Instructions will be up on my page in a week or two.",
+      "other",
+      "creator"
+    ],
+    [
+      "These aren't on sale anywhere, I only wanted to show the method.",
+      "other",
+      "creator"
+    ],
+    [
+      "I'm not here to purchase anything, I just liked the joinery.",
+      "other",
+      "negation"
+    ],
+    [
+      "没想买，就想知道燕尾榫那块是怎么画的线。",
+      "other",
+      "negation"
+    ],
+    [
+      "What finish did you use on the fence?",
+      "other",
+      "question"
+    ],
+    [
+      "The camera work on the close ups was excellent.",
+      "other",
+      "praise"
+    ],
+    [
+      "这期的讲解特别清楚，收藏了。",
+      "other",
+      "praise"
+    ],
+    [
+      "The intro music was a bit much for me.",
+      "other",
+      "complaint"
+    ],
+    [
+      "Which blade were you running for the dados?",
+      "other",
+      "question"
+    ],
+    [
+      "I've been turning for thirty years and I still picked up something here.",
+      "other",
+      "anecdote"
+    ],
+    [
+      "Got my lathe second hand a while back and it's been solid.",
+      "other",
+      "past_other"
+    ],
+    [
+      "我在家具厂干了八年，这个做法挺有意思。",
+      "other",
+      "anecdote"
+    ]
+  ]
+}

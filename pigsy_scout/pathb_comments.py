@@ -187,11 +187,37 @@ def _extract_channel_id(item: dict) -> str:
         item.get("item_key"),
     ):
         val = str(candidate or "").strip()
-        if val.startswith("yt:"):
-            val = val[3:]
+        # 来源键形如 youtube:UC…（旧写法 yt:UC…）：先去掉来源前缀再校验频道 ID
+        val = val.rsplit(":", 1)[-1] if ":" in val else val
         if val.startswith("UC") and len(val) >= 12:
             return val
     return ""
+
+
+def _creator_reply_flag(comment: dict, creator_channel_id: str) -> int:
+    """只按 author_channel_id 与真实来源频道 ID 比对，从不按昵称认定。"""
+
+    return 1 if (creator_channel_id and comment.get("author_channel_id") == creator_channel_id) else 0
+
+
+def _creator_channel_id_of_fetch(conn, run_id: str, video_id: str) -> str:
+    """读取记录里的博主频道 ID；旧缓存该列为空时回退到 item_key。"""
+
+    row = conn.execute(
+        "SELECT creator_channel_id, item_key FROM pathb_comment_fetches WHERE run_id = ? AND video_id = ?",
+        (run_id, video_id),
+    ).fetchone()
+    if row is None:
+        return ""
+    return _extract_channel_id({"channel_id": row["creator_channel_id"], "item_key": row["item_key"]})
+
+
+def _with_creator_reply_flag(row: dict, creator_channel_id: str) -> dict:
+    """旧缓存写入时博主频道 ID 解析失败、标记全为 0：读取时按真实频道 ID 重算，不改库。"""
+
+    out = dict(row)
+    out["is_creator_reply"] = _creator_reply_flag(out, creator_channel_id)
+    return out
 
 
 def _find_video(item: dict, video_id: str) -> dict:
@@ -443,10 +469,12 @@ class PathBCommentStore:
                 "SELECT * FROM pathb_comment_items WHERE run_id = ? AND video_id = ? AND comment_id = ?",
                 (run_id, video_id, comment_id),
             ).fetchone()
-        return dict(row) if row is not None else None
+            creator = _creator_channel_id_of_fetch(conn, run_id, video_id)
+        return _with_creator_reply_flag(dict(row), creator) if row is not None else None
 
     def list_threads(self, run_id: str, video_id: str) -> list[dict]:
         with self._conn() as conn:
+            creator = _creator_channel_id_of_fetch(conn, run_id, video_id)
             top_rows = conn.execute(
                 "SELECT * FROM pathb_comment_items WHERE run_id = ? AND video_id = ? AND is_reply = 0 "
                 "ORDER BY like_count DESC, published_at DESC, comment_id ASC",
@@ -459,11 +487,11 @@ class PathBCommentStore:
             ).fetchall()
         by_parent: dict[str, list[dict]] = {}
         for r in reply_rows:
-            d = dict(r)
+            d = _with_creator_reply_flag(dict(r), creator)
             by_parent.setdefault(d["parent_id"], []).append(d)
         threads = []
         for r in top_rows:
-            d = dict(r)
+            d = _with_creator_reply_flag(dict(r), creator)
             d["replies"] = by_parent.get(d["comment_id"], [])
             d["replies_fetched_count"] = len(d["replies"])
             threads.append(d)
@@ -1125,6 +1153,11 @@ class PathBCommentService:
             if not allowed:
                 out.append(self._redact_citation(row, reason))
             else:
+                # 历史引用落库时博主标记可能全为 0：原评论仍在时按真实频道 ID 重算展示
+                row = dict(row)
+                comment = self.store.get_comment(rid, row["video_id"], row["comment_id"])
+                if comment is not None:
+                    row["is_creator_reply"] = comment["is_creator_reply"]
                 out.append(row)
         return out
 

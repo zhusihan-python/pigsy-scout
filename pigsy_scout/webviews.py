@@ -49,6 +49,11 @@ try:
     pathb_comments_ui.register()
 except Exception:  # noqa: BLE001 - 可选模块
     pathb_comments_ui = None
+try:
+    from . import pathb_analysis_ui  # noqa: F401 - 导入即注册 P0 批量分析与待复核候选路由
+    pathb_analysis_ui.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    pathb_analysis_ui = None
 
 
 PATH_LABELS = {
@@ -2603,8 +2608,12 @@ def render_run_detail(
         if youtube_discovery_ui is not None
         else ""
     )
+    analysis_block = (
+        pathb_analysis_ui.render_run_block(run, wb=wb, replay_only=bool(getattr(wb, "replay_only", False)))
+        if pathb_analysis_ui is not None else ""
+    )
     body = (head + in_progress_tip + err_tip + stats_strip + meta_card + compare_card + items_card
-            + creator_discovery_ui.render_run_block(run) + yt_block)
+            + creator_discovery_ui.render_run_block(run) + yt_block + analysis_block)
     return render_page(f"运行 {run_id}", body, active_tab="batches", notice=notice, error=error)
 
 

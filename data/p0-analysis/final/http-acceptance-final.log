@@ -1,0 +1,57 @@
+PASS L1 运行页有多选表单
+PASS L1b 命中视频可选数量
+PASS L2 提交 3 个视频（预算 1 页）
+PASS L3 已读视频优先用缓存
+PASS L4 零新增抓取（复用 22:21 真实接口缓存）
+PASS L5 批次完成（零请求）
+PASS L5b 真实评论数
+PASS L6 识别结果入候选（非 other）
+PASS L7 已挂归档需求的评论只标识不新建
+PASS L8 归档候选页有标识且无补证入口
+PASS L9 归档候选拒绝补证重算
+PASS L10 归档候选拒绝关联（不新建引用）
+PASS L11 引用数不变
+PASS L12 队列按运行列出候选、不含归档候选
+PASS L13 切换后可见归档候选
+PASS L14 候选分析卡
+PASS L15 membership + product → 排除（真实评论上的人工补证）（挑的是 digital 类）
+PASS L16 六项齐备 → 优先复核并出现新建需求入口
+PASS L17 既有新建需求页带候选预填（不提交）
+PASS L18 4 个并发相同提交 → 同一批次
+PASS L19 并发与重提后请求数不增加
+PASS L20 候选不重复
+PASS L21 只有一条批次
+PASS L22 重试入口
+PASS L23 跨站提交被拒
+PASS L24 页面不含密钥
+PASS L25 没有任何商业动作
+PASS S1 合成运行页有批次表单
+PASS S2 合成批次：已读优先、零请求
+PASS S3 合成候选全部待补证
+PASS S4 补证后 → 优先复核 + 新建需求入口
+PASS S5 既有新建页预填
+PASS S5b 抓到完整表单字段
+PASS S6 在既有新建页确认建立需求
+PASS S7 建立需求不自动挂引用
+PASS S8 回到候选页，新需求已预选
+PASS S9 确认后挂引用，重复确认幂等
+PASS S10 需求状态未被改动
+PASS S11 数据性质不同（模拟需求 × operational 候选）拒绝挂引用
+PASS S12 会员图纸：membership+product → 排除
+PASS F1 新建论坛 Scout
+PASS F2 启用
+PASS F3 经正常入口运行论坛回放
+PASS F4 运行页有论坛分析卡入口
+PASS F5 论坛条目分析卡（同一张卡）
+PASS F6 仅查看不写库
+PASS F7 论坛补证重算
+PASS F8 重算后为优先复核
+PASS F8b 库内论坛候选与页面一致
+PASS F9 进入待复核候选队列（simulated）
+PASS R1 --replay 下队列不显示真实候选
+PASS R2 按真实运行筛选仍为空
+PASS R3 运行页不出批次表单
+PASS R4 --replay 下提交被拒
+PASS R5 未落任何批次或候选
+
+55/55 passed; failed=[]

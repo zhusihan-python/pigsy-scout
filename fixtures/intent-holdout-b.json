@@ -1,0 +1,264 @@
+{
+  "_note": "P0 第1项 第二份独立留出集。在第 2 轮规则与语料改动定稿后、再次评估之前盲写；此后只评一次。全部为人工编写的合成样例，与训练集和 intent-holdout.json 均无交集。",
+  "kinds": [
+    "buy",
+    "shortage",
+    "quote",
+    "custom",
+    "digital",
+    "diy",
+    "other"
+  ],
+  "samples": [
+    [
+      "Where'd you get the aluminium one? I'd like to pick up the same.",
+      "buy",
+      "plain"
+    ],
+    [
+      "有没有人知道这个哪里有卖？想搞一个放车间。",
+      "buy",
+      "plain"
+    ],
+    [
+      "I'm in for one if they come back, got my card ready.",
+      "buy",
+      "plain"
+    ],
+    [
+      "这边谁能出一套？我来买单。",
+      "buy",
+      "plain"
+    ],
+    [
+      "Paid for mine this morning, the black one.",
+      "buy",
+      "past_purchase"
+    ],
+    [
+      "Still no restock? This is the third month I've checked.",
+      "shortage",
+      "restock"
+    ],
+    [
+      "老板，货呢？说好的这周到。",
+      "shortage",
+      "restock"
+    ],
+    [
+      "I can't find the 12mm anywhere in France, is it being discontinued?",
+      "shortage",
+      "restock"
+    ],
+    [
+      "库存为零好久了，求补一点。",
+      "shortage",
+      "restock"
+    ],
+    [
+      "Are more of these coming? Your page just says unavailable.",
+      "shortage",
+      "restock"
+    ],
+    [
+      "What's the damage for 60 units sent to Portugal?",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "报个价呗，尼龙垫块 2000 件，发重庆。",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "I need 4 of these machined, what's the damage?",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "能给我一份 30 套的报价吗？要含运费到杭州。",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "Price for 850 pcs of the bracket, DDP Mexico City?",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "请报单价和货期：风扇护网 1200 个。",
+      "quote",
+      "qty_price"
+    ],
+    [
+      "Could I get a pair made 50mm wider than standard?",
+      "custom",
+      "plain"
+    ],
+    [
+      "这个可不可以按我的要求做？长度要 1 米 8。",
+      "custom",
+      "plain"
+    ],
+    [
+      "I'd love one of these sized for my 8\" jointer, would you build it?",
+      "custom",
+      "plain"
+    ],
+    [
+      "能做带我们公司标记的版本吗？要 80 个。",
+      "custom",
+      "plain"
+    ],
+    [
+      "Any chance of a made to measure version in oak?",
+      "custom",
+      "plain"
+    ],
+    [
+      "Would you share the SketchUp file for the sled?",
+      "digital",
+      "member_plans"
+    ],
+    [
+      "这个的装配图能给我一份吗？",
+      "digital",
+      "member_plans"
+    ],
+    [
+      "Are the drawings up for members anywhere? I can't locate them.",
+      "digital",
+      "member_plans"
+    ],
+    [
+      "求个 3D 打印件的原文件。",
+      "digital",
+      "member_plans"
+    ],
+    [
+      "I'd pay for a clean PDF of this design.",
+      "digital",
+      "member_plans"
+    ],
+    [
+      "图纸是要进会员群才有吗？",
+      "digital",
+      "member_plans"
+    ],
+    [
+      "Started mine this evening, the base is glued up.",
+      "diy",
+      "plain"
+    ],
+    [
+      "做了一个小的放手里，挺好。",
+      "diy",
+      "plain"
+    ],
+    [
+      "I've got the ply cut for mine already, assembly tomorrow.",
+      "diy",
+      "plain"
+    ],
+    [
+      "照着改了个短一点的版本，够用了。",
+      "diy",
+      "plain"
+    ],
+    [
+      "One of these is on my bench drying right now.",
+      "diy",
+      "plain"
+    ],
+    [
+      "我打算明天开料做这个。",
+      "diy",
+      "plain"
+    ],
+    [
+      "Fantastic, as if my credit card needed another workout this month 🙄",
+      "other",
+      "irony"
+    ],
+    [
+      "真棒，我现在就要去买一整车，说着玩的。",
+      "other",
+      "irony"
+    ],
+    [
+      "Oh I'm buying one for sure, just as soon as pigs fly.",
+      "other",
+      "irony"
+    ],
+    [
+      "Rockler carries these, picked one up last week.",
+      "other",
+      "third_party"
+    ],
+    [
+      "Incra makes a nicer one, and their customer service is great.",
+      "other",
+      "third_party"
+    ],
+    [
+      "拼多多搜同款，十几块钱包邮。",
+      "other",
+      "third_party"
+    ],
+    [
+      "直接从我们仓库发货，500 件起订，欢迎联系。",
+      "other",
+      "seller"
+    ],
+    [
+      "Selling a barely used dovetail jig, £30 plus postage.",
+      "other",
+      "seller"
+    ],
+    [
+      "I'll have the drawings ready in a couple of weeks, stay tuned.",
+      "other",
+      "creator"
+    ],
+    [
+      "These aren't for sale, I just wanted to show the technique.",
+      "other",
+      "creator"
+    ],
+    [
+      "I'm not trying to purchase anything here, just curious about the joint.",
+      "other",
+      "negation"
+    ],
+    [
+      "没想买，就问问燕尾榫那块怎么定位的。",
+      "other",
+      "negation"
+    ],
+    [
+      "What glue did you use on the spline?",
+      "other",
+      "question"
+    ],
+    [
+      "That bottle opener placement is genius.",
+      "other",
+      "praise"
+    ],
+    [
+      "这期视频拍得真好，学习了。",
+      "other",
+      "praise"
+    ],
+    [
+      "The music was too loud in the intro.",
+      "other",
+      "complaint"
+    ],
+    [
+      "Which saw blade is that?",
+      "other",
+      "question"
+    ]
+  ]
+}

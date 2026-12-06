@@ -459,5 +459,119 @@ class TestPathBComments(unittest.TestCase):
             self.assertEqual(cits[0]["purged_at"], "2099-01-01T12:00:01Z")
 
 
+class TestCreatorReplyByChannelId(unittest.TestCase):
+    """博主回复只按 author_channel_id 与真实来源频道 ID 比对（真实库 348 条标记全 0 的回归）。"""
+
+    CREATOR = "UCcreator123456"
+    KEYS = ("youtube:UCcreator123456", "yt:UCcreator123456", "UCcreator123456")
+
+    def _rekey_candidate(self, db_path, run_id, item_key):
+        """把候选改成真实数据的形态：只带 youtube: 前缀的来源键，没有 channel_id。"""
+        with contextlib.closing(sqlite3.connect(str(db_path))) as conn, conn:
+            items = json.loads(conn.execute("SELECT items_json FROM runs WHERE run_id = ?", (run_id,)).fetchone()[0])
+            for item in items:
+                item["item_key"] = item_key
+                item["creator_key"] = item_key
+                item.pop("channel_id", None)
+            conn.execute("UPDATE runs SET items_json = ? WHERE run_id = ?", (json.dumps(items), run_id))
+
+    def _age_cache(self, db_path, run_id):
+        """模拟修复前写入的旧缓存：博主频道 ID 为空、博主标记全为 0。"""
+        with contextlib.closing(sqlite3.connect(str(db_path))) as conn, conn:
+            conn.execute("UPDATE pathb_comment_fetches SET creator_channel_id = '' WHERE run_id = ?", (run_id,))
+            conn.execute("UPDATE pathb_comment_items SET is_creator_reply = 0 WHERE run_id = ?", (run_id,))
+            conn.execute("UPDATE pathb_comment_citations SET is_creator_reply = 0 WHERE run_id = ?", (run_id,))
+
+    def test_extract_channel_id_strips_source_prefix(self):
+        for key in self.KEYS:
+            with self.subTest(key=key):
+                self.assertEqual(comments._extract_channel_id({"item_key": key, "creator_key": key}), self.CREATOR)
+        self.assertEqual(comments._extract_channel_id({"channel_id": self.CREATOR}), self.CREATOR)
+        for bad in ("youtube:not-a-channel", "youtube:UCshort", "", None, "@Worst Workshop"):
+            with self.subTest(bad=bad):
+                self.assertEqual(comments._extract_channel_id({"item_key": bad, "creator_key": bad}), "")
+
+    def test_fetch_with_youtube_prefixed_key_flags_creator_replies(self):
+        with tempfile.TemporaryDirectory() as td:
+            wb, key_file, run_id, old_key, video_id = _setup_workbench(Path(td))
+            item_key = "youtube:UCcreator123456"
+            self._rekey_candidate(wb.db_path, run_id, item_key)
+
+            def handler(req):
+                if "commentThreads" in req.full_url:
+                    return _FakeResponse({"items": [_make_thread(
+                        "c-top-1", "Selling the kit?", video_id=video_id, total_replies=3, replies=[
+                            _make_reply("c-rep-creator", "c-top-1", "Kit soon", video_id=video_id),
+                            # 昵称冒充博主但频道 ID 不同：不能认定
+                            _make_reply("c-rep-fake", "c-top-1", "DM me for plans", video_id=video_id,
+                                        author="Worst Workshop", author_ch="UCimpersonator9"),
+                            _make_reply("c-rep-noch", "c-top-1", "no channel id", video_id=video_id,
+                                        author="Worst Workshop", author_ch=""),
+                        ],
+                    )]})
+                raise AssertionError(f"Unexpected URL: {req.full_url}")
+
+            opener = _FakeOpener(handler)
+            svc = comments.PathBCommentService(wb, key_file=str(key_file), opener=opener)
+            ctx = svc.resolve_context(run_id, item_key, video_id)
+            self.assertEqual(ctx["creator_channel_id"], self.CREATOR)
+            svc.fetch_top_level_page(run_id, item_key, video_id)
+            self.assertEqual(svc.store.list_all_fetches()[0]["creator_channel_id"], self.CREATOR)
+            replies = {r["comment_id"]: r for r in svc.store.list_threads(run_id, video_id)[0]["replies"]}
+            self.assertEqual(replies["c-rep-creator"]["is_creator_reply"], 1)
+            self.assertEqual(replies["c-rep-fake"]["is_creator_reply"], 0)
+            self.assertEqual(replies["c-rep-noch"]["is_creator_reply"], 0)
+
+    def test_old_cache_and_historical_citation_resolved_on_read(self):
+        with tempfile.TemporaryDirectory() as td:
+            wb, key_file, run_id, item_key, video_id = _setup_workbench(Path(td))
+            demand_id = "dem-111111111111"
+
+            def handler(req):
+                if "commentThreads" in req.full_url:
+                    return _FakeResponse({"items": [_make_thread(
+                        "c-top-1", "Need a custom kit", video_id=video_id, total_replies=2, replies=[
+                            _make_reply("c-rep-creator", "c-top-1", "Kit next month", video_id=video_id),
+                            _make_reply("c-rep-fake", "c-top-1", "fake", video_id=video_id,
+                                        author="Worst Workshop", author_ch="UCimpersonator9"),
+                        ],
+                    )]})
+                raise AssertionError(f"Unexpected URL: {req.full_url}")
+
+            opener = _FakeOpener(handler)
+            svc = comments.PathBCommentService(wb, key_file=str(key_file), opener=opener)
+            svc.fetch_top_level_page(run_id, item_key, video_id)
+            svc.cite_comment(run_id, item_key, video_id, "c-rep-creator", demand_id, note="博主回复")
+            svc.cite_comment(run_id, item_key, video_id, "c-rep-fake", demand_id, note="冒名")
+            self._age_cache(wb.db_path, run_id)
+            calls_before = len(opener.calls)
+
+            # 旧缓存读取：不改库、不发网络请求，标记按真实频道 ID 重算
+            threads = svc.store.list_threads(run_id, video_id)
+            replies = {r["comment_id"]: r for r in threads[0]["replies"]}
+            self.assertEqual(replies["c-rep-creator"]["is_creator_reply"], 1)
+            self.assertEqual(replies["c-rep-fake"]["is_creator_reply"], 0)
+            self.assertEqual(svc.store.get_comment(run_id, video_id, "c-rep-creator")["is_creator_reply"], 1)
+            self.assertEqual(svc.store.get_comment(run_id, video_id, "c-rep-fake")["is_creator_reply"], 0)
+
+            # 历史引用：库里存的是 0，展示时与原评论一致
+            with contextlib.closing(sqlite3.connect(str(wb.db_path))) as conn:
+                stored_items = conn.execute(
+                    "SELECT is_creator_reply FROM pathb_comment_items WHERE comment_id = 'c-rep-creator'"
+                ).fetchone()[0]
+                stored_citations = [r[0] for r in conn.execute(
+                    "SELECT is_creator_reply FROM pathb_comment_citations ORDER BY comment_id"
+                )]
+            self.assertEqual(stored_items, 0, "读取重算不应改写库")
+            self.assertEqual(stored_citations, [0, 0])
+            shown = {c["comment_id"]: c["is_creator_reply"] for c in svc.list_citations_for_demand(demand_id)}
+            self.assertEqual(shown, {"c-rep-creator": 1, "c-rep-fake": 0})
+            self.assertEqual(len(opener.calls), calls_before)
+
+    def test_unknown_creator_channel_flags_nothing(self):
+        # 来源里拿不到真实频道 ID 时，不回退到昵称认定
+        self.assertEqual(comments._creator_reply_flag({"author_channel_id": "UCx", "author_display": "W"}, ""), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

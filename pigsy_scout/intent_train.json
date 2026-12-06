@@ -1,0 +1,2010 @@
+{
+  "_note": "P0 第1项 训练语料。全部为人工编写的合成样例，含中英文评论与论坛原帖。不得加入 fixtures/intent-holdout.json 的任何文本。 第三个元素为可选标记：realpar 表示按真实评论语义改写的负例（非原文），用于抑制普通反馈、历史购买和泛表扬的实体求购误报。",
+  "kinds": [
+    "buy",
+    "shortage",
+    "quote",
+    "custom",
+    "digital",
+    "diy",
+    "other"
+  ],
+  "samples": [
+    [
+      "Where can I buy this? I need one for my shop.",
+      "buy"
+    ],
+    [
+      "I want one! How do I order?",
+      "buy"
+    ],
+    [
+      "求购这个滑轨推台，哪里有卖的？",
+      "buy"
+    ],
+    [
+      "Do you sell these ready made? I'd buy one today.",
+      "buy"
+    ],
+    [
+      "想买一个同款，求链接。",
+      "buy"
+    ],
+    [
+      "I'll take one, shipped to Australia please.",
+      "buy"
+    ],
+    [
+      "有人在卖这个吗？想收一个。",
+      "buy"
+    ],
+    [
+      "Take my money, where's the checkout?",
+      "buy"
+    ],
+    [
+      "Just bought one from your store, thanks for making these.",
+      "buy"
+    ],
+    [
+      "Is this in your shop yet? I'm ready to pay.",
+      "buy"
+    ],
+    [
+      "哪里能买到成品？不想自己动手。",
+      "buy"
+    ],
+    [
+      "Ordered! Can't wait to try it on my router table.",
+      "buy"
+    ],
+    [
+      "If you start selling these, I'm first in line.",
+      "buy"
+    ],
+    [
+      "求购二手的同款，有的请联系我。",
+      "buy"
+    ],
+    [
+      "Put me down for two, one for me and one for my dad.",
+      "buy"
+    ],
+    [
+      "这款国内有代理吗？想拿一个样件。",
+      "buy"
+    ],
+    [
+      "I'd buy one in a heartbeat if it were under $50.",
+      "buy"
+    ],
+    [
+      "Looking to buy a set of these, are they on Etsy?",
+      "buy"
+    ],
+    [
+      "Where do I send the money? I need two.",
+      "buy"
+    ],
+    [
+      "有卖的吗？我要一个。",
+      "buy"
+    ],
+    [
+      "Bought the aluminium version last month and it's been great.",
+      "buy"
+    ],
+    [
+      "Any chance you sell these complete? I don't have the tools to build it.",
+      "buy"
+    ],
+    [
+      "想采购几个这种治具，谁能做？",
+      "buy"
+    ],
+    [
+      "I just paid for one through your site, when does it ship?",
+      "buy"
+    ],
+    [
+      "Do you have any for sale at the moment?",
+      "buy"
+    ],
+    [
+      "我想要一个，可以发快递到成都吗？",
+      "buy"
+    ],
+    [
+      "Shut up and take my money!",
+      "buy"
+    ],
+    [
+      "收藏了，等发了工资就买。",
+      "buy"
+    ],
+    [
+      "I'm after one of these, are they still available to buy?",
+      "buy"
+    ],
+    [
+      "各位谁出？收一个。",
+      "buy"
+    ],
+    [
+      "Can I buy the printed parts from you instead of printing them myself?",
+      "buy"
+    ],
+    [
+      "Need one of these for my new saw, are you making more?",
+      "buy"
+    ],
+    [
+      "I want the stainless one, count me in.",
+      "buy"
+    ],
+    [
+      "我想买这个开孔定位器，有淘宝链接吗？",
+      "buy"
+    ],
+    [
+      "Just placed my order for the kit, thanks!",
+      "buy"
+    ],
+    [
+      "Sell it as a kit and I'll buy two.",
+      "buy"
+    ],
+    [
+      "哪里有这个卖？急。",
+      "buy"
+    ],
+    [
+      "I'd pay good money for one of these.",
+      "buy"
+    ],
+    [
+      "收购这个牌子的靠山，新旧都行。",
+      "buy"
+    ],
+    [
+      "Ready to order, just need the payment link.",
+      "buy"
+    ],
+    [
+      "Restock when? I keep missing them.",
+      "shortage"
+    ],
+    [
+      "什么时候补货？等好久了。",
+      "shortage"
+    ],
+    [
+      "Out of stock again 😭 when will more arrive?",
+      "shortage"
+    ],
+    [
+      "这家一直没货，急用，哪里有现货？",
+      "shortage"
+    ],
+    [
+      "Any restock planned? I missed the last batch.",
+      "shortage"
+    ],
+    [
+      "Sold out everywhere, does anyone know where it's in stock?",
+      "shortage"
+    ],
+    [
+      "求补货！上次没抢到。",
+      "shortage"
+    ],
+    [
+      "Are these back in stock? I need one badly.",
+      "shortage"
+    ],
+    [
+      "缺货两周了，什么时候能到？",
+      "shortage"
+    ],
+    [
+      "When is the next batch landing? I've been waiting since June.",
+      "shortage"
+    ],
+    [
+      "The 8mm version is never in stock, please make more.",
+      "shortage"
+    ],
+    [
+      "有货通知我一下，谢谢。",
+      "shortage"
+    ],
+    [
+      "Missed the drop again, will there be another run?",
+      "shortage"
+    ],
+    [
+      "断货太久了，老板补点货吧。",
+      "shortage"
+    ],
+    [
+      "Still waiting on the restock, any news?",
+      "shortage"
+    ],
+    [
+      "Why is it always sold out? Take my money already.",
+      "shortage"
+    ],
+    [
+      "到货了吱一声，我要两个。",
+      "shortage"
+    ],
+    [
+      "I need 3 of these but your store says out of stock, help?",
+      "shortage"
+    ],
+    [
+      "现货没有吗？加价也行。",
+      "shortage"
+    ],
+    [
+      "Back in stock yet? I've been refreshing daily.",
+      "shortage"
+    ],
+    [
+      "补货了吗？我要 5 个。",
+      "shortage"
+    ],
+    [
+      "Every retailer is out of the DWP-2, where can I actually get one?",
+      "shortage"
+    ],
+    [
+      "哪里还能买到这批电机？全部缺货。",
+      "shortage"
+    ],
+    [
+      "Are you making more? I've been on the waiting list for months.",
+      "shortage"
+    ],
+    [
+      "缺货缺到心累，求个替代。",
+      "shortage"
+    ],
+    [
+      "Restock the hardware kit please, I only need the screws.",
+      "shortage"
+    ],
+    [
+      "上个月就说补货，现在还是没货。",
+      "shortage"
+    ],
+    [
+      "Can't find the 220v version anywhere, is it discontinued?",
+      "shortage"
+    ],
+    [
+      "全网断货，有渠道的私我。",
+      "shortage"
+    ],
+    [
+      "When do you expect more, the shop has been empty for weeks?",
+      "shortage"
+    ],
+    [
+      "补货时间能定吗？项目等着用。",
+      "shortage"
+    ],
+    [
+      "They're gone again, can you reserve one for me next time?",
+      "shortage"
+    ],
+    [
+      "库存还有吗？急需 10 个。",
+      "shortage"
+    ],
+    [
+      "Sold out in minutes, please make a bigger batch.",
+      "shortage"
+    ],
+    [
+      "哪里有现货？官网显示无货。",
+      "shortage"
+    ],
+    [
+      "I've had the backorder in for a month, is the shipment delayed?",
+      "shortage"
+    ],
+    [
+      "这型号到处都没货，谁有多余的出让一个。",
+      "shortage"
+    ],
+    [
+      "Please restock the small size, only the XL is left.",
+      "shortage"
+    ],
+    [
+      "芯片缺货半年了，哪里能调到货？",
+      "shortage"
+    ],
+    [
+      "Still no stock in the UK warehouse, any ETA?",
+      "shortage"
+    ],
+    [
+      "又卖光了，下一批什么时候？",
+      "shortage"
+    ],
+    [
+      "Please quote 100 pcs of P/N 2N7002, DDP to our Poland plant.",
+      "quote"
+    ],
+    [
+      "请报一下 STM32F103C8T6 5000 片的价格，含税。",
+      "quote"
+    ],
+    [
+      "Could you give me a price for 25 units shipped to Texas?",
+      "quote"
+    ],
+    [
+      "询价：LM358DR 3 万只，上海交货，请报含税价。",
+      "quote"
+    ],
+    [
+      "What's your best price for 1,000 of the black version?",
+      "quote"
+    ],
+    [
+      "求报价，加长杆 500 根，寄到宁波。",
+      "quote"
+    ],
+    [
+      "Kindly send your quotation for the following: PCB x 200.",
+      "quote"
+    ],
+    [
+      "这个批量 2000 的话多少钱？交期多久？",
+      "quote"
+    ],
+    [
+      "RFQ: stainless bracket, 500 pcs/month, please advise price and lead time.",
+      "quote"
+    ],
+    [
+      "能给个正式报价单吗？数量 800 套。",
+      "quote"
+    ],
+    [
+      "How much for 10 of these shipped to Ireland?",
+      "quote"
+    ],
+    [
+      "请问 48V 250W 控制器 1000 个的单价？",
+      "quote"
+    ],
+    [
+      "Please quote lead time and price for 5 sets.",
+      "quote"
+    ],
+    [
+      "要 200 米这种线材，报个价。",
+      "quote"
+    ],
+    [
+      "Can you offer FOB Shenzhen for 50k units of this housing?",
+      "quote"
+    ],
+    [
+      "询价：钣金件，图纸见附件，年需求 2 万件。",
+      "quote"
+    ],
+    [
+      "Price check: what would 3 units cost including freight to Singapore?",
+      "quote"
+    ],
+    [
+      "这批外壳报个含运费的价格，数量 5 万。",
+      "quote"
+    ],
+    [
+      "I need a formal quote for 120 units by Friday.",
+      "quote"
+    ],
+    [
+      "麻烦报个出厂价，法兰盘 3000 个。",
+      "quote"
+    ],
+    [
+      "Do you have a price list for volume orders?",
+      "quote"
+    ],
+    [
+      "请报 LED 灯带 5000 米的单价和交期。",
+      "quote"
+    ],
+    [
+      "Quotation request: 40 sets of fixtures, delivery to Rotterdam.",
+      "quote"
+    ],
+    [
+      "这个多少钱一个？我要 500 个。",
+      "quote"
+    ],
+    [
+      "Please send proforma invoice for 60 pcs.",
+      "quote"
+    ],
+    [
+      "询个价：M12 螺栓 1 万套，发到东莞。",
+      "quote"
+    ],
+    [
+      "What's your CIF price for 2,000 units?",
+      "quote"
+    ],
+    [
+      "请报最低价，定制弹簧 3000 件，附交期。",
+      "quote"
+    ],
+    [
+      "Could you quote me for the full kit, say 30 pieces?",
+      "quote"
+    ],
+    [
+      "求报：铝型材 6060 每米价格，量 8000 米。",
+      "quote"
+    ],
+    [
+      "Need pricing on 15 of these, delivery to Toronto.",
+      "quote"
+    ],
+    [
+      "请提供报价：连接器 2 万个，含增值税。",
+      "quote"
+    ],
+    [
+      "Any chance of a discount on 250 units? Please quote.",
+      "quote"
+    ],
+    [
+      "发个报价过来吧，数量 150，海运。",
+      "quote"
+    ],
+    [
+      "Please advise best price and availability for 700 pcs of GR-40.",
+      "quote"
+    ],
+    [
+      "这个做 100 套要多少钱？",
+      "quote"
+    ],
+    [
+      "Quote for 1,200 pcs of the silicone gasket, EXW is fine.",
+      "quote"
+    ],
+    [
+      "想拿货，先报个价，数量 3000。",
+      "quote"
+    ],
+    [
+      "May I have your quotation for 90 pieces shipped by air?",
+      "quote"
+    ],
+    [
+      "询价：PCBA 贴片 1000 片，材料自备。",
+      "quote"
+    ],
+    [
+      "Please quote to spec, quantity 5,000, destination Hamburg.",
+      "quote"
+    ],
+    [
+      "Can you make a custom size for me? I need it 2m long.",
+      "custom"
+    ],
+    [
+      "能定做吗？尺寸要改成 40x40。",
+      "custom"
+    ],
+    [
+      "Would you do a custom version with our logo engraved?",
+      "custom"
+    ],
+    [
+      "我想定做一批这个包装盒，印我们的图案。",
+      "custom"
+    ],
+    [
+      "Could you build one of these to fit my Jet 14\" bandsaw?",
+      "custom"
+    ],
+    [
+      "可以按要求定做不同颜色吗？",
+      "custom"
+    ],
+    [
+      "Do you take custom orders? I'd like one in black anodised aluminium.",
+      "custom"
+    ],
+    [
+      "找师傅定做一个非标夹具，图纸我有。",
+      "custom"
+    ],
+    [
+      "I need a bespoke version of this, 300 wide instead of 200, can you help?",
+      "custom"
+    ],
+    [
+      "这个能改成定制的吗？我要 500 个，带丝印。",
+      "custom"
+    ],
+    [
+      "Any chance of a custom build? I'd pay extra for a taller stand.",
+      "custom"
+    ],
+    [
+      "能按我的图纸加工一批吗？数量不大，大概 50 件。",
+      "custom"
+    ],
+    [
+      "Would you make me one with a magnetic base instead of the clamp?",
+      "custom"
+    ],
+    [
+      "求定制：这个治具换成铝的，尺寸按附图。",
+      "custom"
+    ],
+    [
+      "Can I commission one of these from you?",
+      "custom"
+    ],
+    [
+      "我们公司想找你定做 200 套，logo 用我们的。",
+      "custom"
+    ],
+    [
+      "Could you make a slightly larger one for me on request?",
+      "custom"
+    ],
+    [
+      "支持 OEM 定制吗？想换配色和包装。",
+      "custom"
+    ],
+    [
+      "I'd love a custom one sized for my router, is that something you'd do?",
+      "custom"
+    ],
+    [
+      "能定制激光刻字吗？我要 100 个当礼物。",
+      "custom"
+    ],
+    [
+      "Would you build a left-tilt version to order?",
+      "custom"
+    ],
+    [
+      "请帮我定做一个加宽版，材料用 304 不锈钢。",
+      "custom"
+    ],
+    [
+      "Can you make these personalized with a name?",
+      "custom"
+    ],
+    [
+      "定制需求：按样品做一批，数量 2000，改一下孔位。",
+      "custom"
+    ],
+    [
+      "Do you accept custom work? I need one modified for a 10\" saw.",
+      "custom"
+    ],
+    [
+      "可以定做异形的吗？我们有自己的设计稿。",
+      "custom"
+    ],
+    [
+      "I'm after a made to order version, slightly shorter, can that be arranged?",
+      "custom"
+    ],
+    [
+      "找工厂定制这款支架，长度要 1.2 米。",
+      "custom"
+    ],
+    [
+      "Could you do a one off for me with a brass fence?",
+      "custom"
+    ],
+    [
+      "定制一个工作台，尺寸 1500x700，能做吗？",
+      "custom"
+    ],
+    [
+      "Would you take on a custom run of 500 with our branding?",
+      "custom"
+    ],
+    [
+      "我想定做这个产品，规格要改，找能做的厂家。",
+      "custom"
+    ],
+    [
+      "Can you tailor one of these for a 6\" jointer?",
+      "custom"
+    ],
+    [
+      "接受定制吗？要改长度和开孔位置。",
+      "custom"
+    ],
+    [
+      "I'd like to order a custom version, who do I talk to?",
+      "custom"
+    ],
+    [
+      "能按客户要求定做包装吗？我们有自己的设计。",
+      "custom"
+    ],
+    [
+      "Custom request: same design but in 316 stainless, qty 30.",
+      "custom"
+    ],
+    [
+      "请定做一块亚克力面板，图纸已附。",
+      "custom"
+    ],
+    [
+      "Would you make one with a longer handle if I paid extra?",
+      "custom"
+    ],
+    [
+      "可以定制不同规格吗？我们要非标尺寸。",
+      "custom"
+    ],
+    [
+      "Any chance of a PDF plan for this?",
+      "digital"
+    ],
+    [
+      "有图纸吗？求一份。",
+      "digital"
+    ],
+    [
+      "Where can I download the plans?",
+      "digital"
+    ],
+    [
+      "请问这个的 CAD 图能分享一下吗？",
+      "digital"
+    ],
+    [
+      "Are the plans free or paid? I'd like the file.",
+      "digital"
+    ],
+    [
+      "想要这个的 STL，哪里能下？",
+      "digital"
+    ],
+    [
+      "Please share the DXF file, I'd love to laser cut one.",
+      "digital"
+    ],
+    [
+      "图纸在哪里买？",
+      "digital"
+    ],
+    [
+      "I'd happily pay for a downloadable set of drawings.",
+      "digital"
+    ],
+    [
+      "有 3D 打印文件吗？",
+      "digital"
+    ],
+    [
+      "Do you have a cut list PDF available?",
+      "digital"
+    ],
+    [
+      "求 SketchUp 模型，谢谢。",
+      "digital"
+    ],
+    [
+      "Plans on Patreon? I'd join for these.",
+      "digital"
+    ],
+    [
+      "会员能下载这个图纸吗？",
+      "digital"
+    ],
+    [
+      "Is there a template file for the tapering jig?",
+      "digital"
+    ],
+    [
+      "这个图纸能单独购买吗？",
+      "digital"
+    ],
+    [
+      "Link to the plans please!",
+      "digital"
+    ],
+    [
+      "求这个的电子图纸，付费也行。",
+      "digital"
+    ],
+    [
+      "Where do I get the SVG for the stencil?",
+      "digital"
+    ],
+    [
+      "有加工图纸分享吗？",
+      "digital"
+    ],
+    [
+      "Any plans for sale? I'd rather buy the drawings than figure it out.",
+      "digital"
+    ],
+    [
+      "图纸发一份吧，邮箱已私信。",
+      "digital"
+    ],
+    [
+      "Could you upload the G-code for the CNC version?",
+      "digital"
+    ],
+    [
+      "这个治具有 3D 模型吗？想自己打印。",
+      "digital"
+    ],
+    [
+      "Are the drawings members only?",
+      "digital"
+    ],
+    [
+      "会员专享图纸在哪里领取？",
+      "digital"
+    ],
+    [
+      "I'd love the vector file for this design.",
+      "digital"
+    ],
+    [
+      "请问有 PDF 版的尺寸图吗？",
+      "digital"
+    ],
+    [
+      "Sell the plans as a download and I'm in.",
+      "digital"
+    ],
+    [
+      "这个的源文件能发我吗？",
+      "digital"
+    ],
+    [
+      "Do you have a printable template for the angles?",
+      "digital"
+    ],
+    [
+      "求图纸链接，想照着做一个。",
+      "digital"
+    ],
+    [
+      "Are the build drawings available anywhere?",
+      "digital"
+    ],
+    [
+      "图纸要不要钱？想要一份。",
+      "digital"
+    ],
+    [
+      "Please put the cut list and plans on Etsy.",
+      "digital"
+    ],
+    [
+      "有这个的 STEP 文件吗？",
+      "digital"
+    ],
+    [
+      "Where can I find the PDF template?",
+      "digital"
+    ],
+    [
+      "能把图纸发我一份吗？",
+      "digital"
+    ],
+    [
+      "Are the plans hosted anywhere? Happy to pay for the download.",
+      "digital"
+    ],
+    [
+      "求一份这个的 CAD 图纸，谢谢大佬。",
+      "digital"
+    ],
+    [
+      "Is the SketchUp model up on your site?",
+      "digital"
+    ],
+    [
+      "这个有现成的图纸下载吗？",
+      "digital"
+    ],
+    [
+      "I made one of these last year and it's still going strong.",
+      "diy"
+    ],
+    [
+      "我照着做了一个，很好用。",
+      "diy"
+    ],
+    [
+      "Just finished building mine, thanks for the idea.",
+      "diy"
+    ],
+    [
+      "周末自己做了一个，效果不错。",
+      "diy"
+    ],
+    [
+      "I'm going to build one this weekend.",
+      "diy"
+    ],
+    [
+      "打算做一个，材料已经买了。",
+      "diy"
+    ],
+    [
+      "Built a version of this out of scrap ply, works a treat.",
+      "diy"
+    ],
+    [
+      "用剩下的密度板做了个类似的。",
+      "diy"
+    ],
+    [
+      "Making one of these now, about halfway done.",
+      "diy"
+    ],
+    [
+      "正在做，就差开槽了。",
+      "diy"
+    ],
+    [
+      "I've made three of these for friends.",
+      "diy"
+    ],
+    [
+      "给朋友做了两个，都说好用。",
+      "diy"
+    ],
+    [
+      "Definitely building one of these for my shop.",
+      "diy"
+    ],
+    [
+      "这个必须做一个，正好有多余的 t 型槽。",
+      "diy"
+    ],
+    [
+      "Homemade version here, used oak offcuts.",
+      "diy"
+    ],
+    [
+      "自己做的，用的松木边角料。",
+      "diy"
+    ],
+    [
+      "I'll be making one of these, adding it to the project list.",
+      "diy"
+    ],
+    [
+      "记下来了，下个月动手做。",
+      "diy"
+    ],
+    [
+      "Made a smaller one for my scroll saw.",
+      "diy"
+    ],
+    [
+      "我做了个大号的，放在带锯旁边。",
+      "diy"
+    ],
+    [
+      "Started on mine today, cutting the base tonight.",
+      "diy"
+    ],
+    [
+      "刚开料，这周应该能做完。",
+      "diy"
+    ],
+    [
+      "I built one after watching this, cut perfect 45s.",
+      "diy"
+    ],
+    [
+      "看完就做了一个，开榫很顺。",
+      "diy"
+    ],
+    [
+      "Going to make a couple of these as gifts.",
+      "diy"
+    ],
+    [
+      "准备做两个送人。",
+      "diy"
+    ],
+    [
+      "I made my own version with a pivot instead of slots.",
+      "diy"
+    ],
+    [
+      "我自己改了一版，加了刻度。",
+      "diy"
+    ],
+    [
+      "Currently building one for my router table.",
+      "diy"
+    ],
+    [
+      "正在给雕刻机做一个。",
+      "diy"
+    ],
+    [
+      "Made one from hardwood scraps last winter.",
+      "diy"
+    ],
+    [
+      "去年用硬木边角料做了一个。",
+      "diy"
+    ],
+    [
+      "I'll have to make one for my new saw.",
+      "diy"
+    ],
+    [
+      "新锯到了，得做一个这个。",
+      "diy"
+    ],
+    [
+      "This just went on my to-build list.",
+      "diy"
+    ],
+    [
+      "列入待做清单了。",
+      "diy"
+    ],
+    [
+      "I whipped one up in an hour with spare t-track.",
+      "diy"
+    ],
+    [
+      "花了一小时用边角料拼了一个。",
+      "diy"
+    ],
+    [
+      "Building one now with the kids.",
+      "diy"
+    ],
+    [
+      "带娃一起做了一个。",
+      "diy"
+    ],
+    [
+      "Made a prototype this morning, needs a bit of tuning.",
+      "diy"
+    ],
+    [
+      "今早做了个样件，还要调一下。",
+      "diy"
+    ],
+    [
+      "I made two of these already.",
+      "diy"
+    ],
+    [
+      "这个我已经做了两个了。",
+      "diy"
+    ],
+    [
+      "Going to adapt this design for my bandsaw.",
+      "diy"
+    ],
+    [
+      "打算把这个改一改装到带锯上。",
+      "diy"
+    ],
+    [
+      "I'll be building this over the holidays.",
+      "diy"
+    ],
+    [
+      "放假的时候做一个。",
+      "diy"
+    ],
+    [
+      "Made mine from a plastic cutting board.",
+      "diy"
+    ],
+    [
+      "我用塑料砧板做了一个。",
+      "diy"
+    ],
+    [
+      "Oh great, another jig I definitely have room for 🙄",
+      "other"
+    ],
+    [
+      "Sure, I'll buy one right after I buy a bigger workshop 🤣",
+      "other"
+    ],
+    [
+      "我是 definitely 会买的，等我先有个工作室吧。",
+      "other"
+    ],
+    [
+      "Yeah because what my shop is missing is more jigs 😂",
+      "other"
+    ],
+    [
+      "Brilliant. Now I just need to buy a table saw, a house, and a hobby I'm good at.",
+      "other"
+    ],
+    [
+      "I'd buy one but I spent all my money on clamps.",
+      "other"
+    ],
+    [
+      "肯定买，下辈子吧。",
+      "other"
+    ],
+    [
+      "Totally ordering one as soon as I win the lottery.",
+      "other"
+    ],
+    [
+      "Such a great build, can't wait to never build it.",
+      "other"
+    ],
+    [
+      "Wow, thanks, I hate it. Now I need a bigger shed.",
+      "other"
+    ],
+    [
+      "Nice, now everyone can sell these at the market, said no one ever.",
+      "other"
+    ],
+    [
+      "You can buy the same thing on AliExpress for half the price, link in my video.",
+      "other"
+    ],
+    [
+      "Amazon has these for $9.99, search for crosscut sled jig.",
+      "other"
+    ],
+    [
+      "MicroJig sells a similar one, check them out.",
+      "other"
+    ],
+    [
+      "同款淘宝一大堆，搜一下就有。",
+      "other"
+    ],
+    [
+      "Festool, Incra and Woodpeckers all make versions of this.",
+      "other"
+    ],
+    [
+      "I got mine from Rockler, works fine.",
+      "other"
+    ],
+    [
+      "这个用现成的就行，某宝搜靠山。",
+      "other"
+    ],
+    [
+      "Harbor Freight has a cheap copy, item 5678.",
+      "other"
+    ],
+    [
+      "Bosch makes one that's better built, I've had mine for years.",
+      "other"
+    ],
+    [
+      "Etsy 上一堆人卖这个，比自己做便宜。",
+      "other"
+    ],
+    [
+      "Use my affiliate link for the clamps: amzn.to/xyz",
+      "other"
+    ],
+    [
+      "Discount code TED10 gets you 10% off at the sponsor.",
+      "other"
+    ],
+    [
+      "推荐一款第三方的，挺便宜。",
+      "other"
+    ],
+    [
+      "I reviewed the store-bought version on my channel, it's decent.",
+      "other"
+    ],
+    [
+      "Home depot sells a plastic one that does the same job.",
+      "other"
+    ],
+    [
+      "We are a factory in Dongguan making these, MOQ 500, contact us.",
+      "other"
+    ],
+    [
+      "现货供应：一批铝合金外壳，厂家直销。",
+      "other"
+    ],
+    [
+      "For sale: two unused crosscut sleds, $40 each plus shipping.",
+      "other"
+    ],
+    [
+      "出售：全新带锯一台，自提。",
+      "other"
+    ],
+    [
+      "WTS track saw rails, 3 available, DM me.",
+      "other"
+    ],
+    [
+      "本厂专业生产非标夹具，欢迎询洽。",
+      "other"
+    ],
+    [
+      "Selling my old one, $25, pickup only.",
+      "other"
+    ],
+    [
+      "低价出一批 MDF 板，需要的私信。",
+      "other"
+    ],
+    [
+      "We stock these in the EU warehouse, wholesale enquiries welcome.",
+      "other"
+    ],
+    [
+      "大量现货，原装正品，价格美丽。",
+      "other"
+    ],
+    [
+      "New batch just arrived, order on our website.",
+      "other"
+    ],
+    [
+      "出售二手台锯，九成新。",
+      "other"
+    ],
+    [
+      "Available now in our shop, link below.",
+      "other"
+    ],
+    [
+      "厂家直销，支持定制。",
+      "other"
+    ],
+    [
+      "I don't have plans for this one, but I'll try to answer questions.",
+      "other"
+    ],
+    [
+      "Plans are on my Patreon for members.",
+      "other"
+    ],
+    [
+      "I'm not selling these, just wanted to share the idea.",
+      "other"
+    ],
+    [
+      "这些暂时不出售，只是分享做法。",
+      "other"
+    ],
+    [
+      "Thanks! I have no plans to sell it at the moment.",
+      "other"
+    ],
+    [
+      "图纸在会员专区，会员可以免费下载。",
+      "other"
+    ],
+    [
+      "I'll put the files up on my site next week.",
+      "other"
+    ],
+    [
+      "If you want one, I'm afraid you'll have to build it yourself.",
+      "other"
+    ],
+    [
+      "I have a few for sale on my website.",
+      "other"
+    ],
+    [
+      "我这边不接单，大家自己做吧。",
+      "other"
+    ],
+    [
+      "Not looking to buy, just admiring the craftsmanship.",
+      "other"
+    ],
+    [
+      "I'm not in the market for one, but this is clever.",
+      "other"
+    ],
+    [
+      "不打算买，就是看看。",
+      "other"
+    ],
+    [
+      "I don't want to buy one, I just want to know how the angles work.",
+      "other"
+    ],
+    [
+      "不是求购，单纯想问一下用的什么胶水。",
+      "other"
+    ],
+    [
+      "I won't be ordering, my saw is too small, but great video.",
+      "other"
+    ],
+    [
+      "No plans to build or buy, just here for the banter.",
+      "other"
+    ],
+    [
+      "I'd rather buy than build, making jigs bores me.",
+      "other"
+    ],
+    [
+      "我宁愿买成品，不想自己做。",
+      "other"
+    ],
+    [
+      "Honestly I'd never pay for a jig, I make do with scrap.",
+      "other"
+    ],
+    [
+      "What thickness ply did you use?",
+      "other"
+    ],
+    [
+      "这个角度是多少度？",
+      "other"
+    ],
+    [
+      "Nice work as always.",
+      "other"
+    ],
+    [
+      "太赞了，学到了。",
+      "other"
+    ],
+    [
+      "The ads are getting ridiculous.",
+      "other"
+    ],
+    [
+      "广告太多了。",
+      "other"
+    ],
+    [
+      "What song is that at the start?",
+      "other"
+    ],
+    [
+      "Could you do a video on box joints next?",
+      "other"
+    ],
+    [
+      "视频节奏有点慢。",
+      "other"
+    ],
+    [
+      "First!",
+      "other"
+    ],
+    [
+      "六分钟那段笑死我了。",
+      "other"
+    ],
+    [
+      "Use a piece of leather for the clamp pad, works better.",
+      "other"
+    ],
+    [
+      "建议把开瓶器装另一面。",
+      "other"
+    ],
+    [
+      "New subscriber here.",
+      "other"
+    ],
+    [
+      "关注了。",
+      "other"
+    ],
+    [
+      "Who else is watching this at 3am?",
+      "other"
+    ],
+    [
+      "2026年了还有人看吗",
+      "other"
+    ],
+    [
+      "That's a beautiful piece of walnut.",
+      "other"
+    ],
+    [
+      "台面很漂亮。",
+      "other"
+    ],
+    [
+      "What do you charge for 100 of the blue ones?",
+      "quote"
+    ],
+    [
+      "How much would you charge per unit for 250?",
+      "quote"
+    ],
+    [
+      "What are you charging for the longer rail, need 40?",
+      "quote"
+    ],
+    [
+      "I joined your Patreon, where are the files?",
+      "digital"
+    ],
+    [
+      "I'm a member but I can't find the drawings.",
+      "digital"
+    ],
+    [
+      "Put the drawings up for sale and I'll buy a set.",
+      "digital"
+    ],
+    [
+      "I'd rather buy the plans than work them out myself.",
+      "digital"
+    ],
+    [
+      "How did you make the fence square?",
+      "other"
+    ],
+    [
+      "What did you use to cut the threads?",
+      "other"
+    ],
+    [
+      "How long did it take to make?",
+      "other"
+    ],
+    [
+      "How thick is your fence?",
+      "other"
+    ],
+    [
+      "Excellent work as always, I was really happy to see another video from you, hope all is well with the family.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Great job, this is seriously impressive, man!",
+      "other",
+      "realpar"
+    ],
+    [
+      "Brilliant build, the chalkboard math was a nice touch.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Thanks for another great video, your content makes my day.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Love your channel, you are one of the most down to earth makers I've run into.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Hello, first time viewer and I'm impressed, keep it up.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Enjoy your humility mate, cheers from Australia.",
+      "other",
+      "realpar"
+    ],
+    [
+      "That's really clever, thanks for sharing.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Well done, all in one solution.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Amazing, you must be some kind of genius with all that math.",
+      "other",
+      "realpar"
+    ],
+    [
+      "New subscriber here, this is just the kind of build I like.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Loved the bottle opener addition, very funny.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Top notch brain work.",
+      "other",
+      "realpar"
+    ],
+    [
+      "那期视频真棒，学到不少。",
+      "other",
+      "realpar"
+    ],
+    [
+      "太赞了，关注了，希望多出这种内容。",
+      "other",
+      "realpar"
+    ],
+    [
+      "感谢分享，做得很漂亮。",
+      "other",
+      "realpar"
+    ],
+    [
+      "I spent years as a machinist and our tolerances were far tighter than this, nicely done though.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I've been woodworking for forty years and I still picked up a couple of ideas here.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I teach woodworking to veterans and we're always looking for safer ways to do things on the table saw.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I just bought a table saw and this video came at the perfect time.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I picked up a set of those clamps last month, wish I'd seen this first.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I've got the same mitre saw in my shop, nice to see it put to work.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I have a drum sander that I barely use, you'd get more out of it than me.",
+      "other",
+      "realpar"
+    ],
+    [
+      "My workshop is tiny so storage is always a struggle, this would help.",
+      "other",
+      "realpar"
+    ],
+    [
+      "去年买了一台带锯，还在学习怎么用。",
+      "other",
+      "realpar"
+    ],
+    [
+      "我有一台闲置的雕刻机，一直没怎么用。",
+      "other",
+      "realpar"
+    ],
+    [
+      "我刚换了一张新台锯，正好用得上这些技巧。",
+      "other",
+      "realpar"
+    ],
+    [
+      "我做木工十几年了，这个视频还是给了我不少启发。",
+      "other",
+      "realpar"
+    ],
+    [
+      "我以前在工厂做钳工，公差比这个小多了，不过还是做得漂亮。",
+      "other",
+      "realpar"
+    ],
+    [
+      "To be honest this isn't revolutionary, other channels have covered the same ideas.",
+      "other",
+      "realpar"
+    ],
+    [
+      "It doesn't replace every jig, setting some of them up would take forever.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Only running on one miter slot is a deal breaker for my setup.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Your 5-cut method would be more accurate if you rotated the freshly cut edge to the fence.",
+      "other",
+      "realpar"
+    ],
+    [
+      "You could use a dado stack instead of making multiple passes.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Using modern adhesives, box joints end up stronger than dovetails.",
+      "other",
+      "realpar"
+    ],
+    [
+      "This system is too complicated for me, I'll stick with my router and stand-alone jigs.",
+      "other",
+      "realpar"
+    ],
+    [
+      "说实话不算什么新点子，别的频道早做过了。",
+      "other",
+      "realpar"
+    ],
+    [
+      "如果两个滑槽都用上会更稳。",
+      "other",
+      "realpar"
+    ],
+    [
+      "5 切法要把新切的那边转向靠山才准。",
+      "other",
+      "realpar"
+    ],
+    [
+      "建议把开瓶器装到另一面。",
+      "other",
+      "realpar"
+    ],
+    [
+      "Appreciate that, really glad it was useful!",
+      "other",
+      "realpar"
+    ],
+    [
+      "Good eye, and I bet you can guess why.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Thanks! If you build one, I'd love to hear how it goes.",
+      "other",
+      "realpar"
+    ],
+    [
+      "That's cool! One of the things people misunderstand is how imprecise woodworking can be.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Ha! Thanks, I'll take that as a compliment.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Don't worry, it was just root beer.",
+      "other",
+      "realpar"
+    ],
+    [
+      "It's a great investment if it solves a problem for you.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Thanks Mark, we'll see, they're really busy these days.",
+      "other",
+      "realpar"
+    ],
+    [
+      "It's true, YouTube does it and I can't do anything about it, sorry.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Thanks, and I don't blame you, some people have more time than money.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I'm glad, let me know if you run into any problems.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Happy you liked this one, and thanks for the sub!",
+      "other",
+      "realpar"
+    ],
+    [
+      "Actually it's a mix of parts from two old saws, hard to date exactly.",
+      "other",
+      "realpar"
+    ],
+    [
+      "My goal was to combine every table saw jig into one system.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I've seen that testing too, dovetails are more of a flex these days.",
+      "other",
+      "realpar"
+    ],
+    [
+      "It's just YouTube pushing people towards Premium, nothing I can do.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I wish there were, maybe in a follow-up video.",
+      "other",
+      "realpar"
+    ],
+    [
+      "谢谢支持，有问题随时问我。",
+      "other",
+      "realpar"
+    ],
+    [
+      "哈哈，谢谢，我就当是夸奖了。",
+      "other",
+      "realpar"
+    ],
+    [
+      "这东西能帮你解决问题就值了。",
+      "other",
+      "realpar"
+    ],
+    [
+      "You should get in touch with that other jig maker, he likes good ideas too.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Keep iterating on this and you'll have something worth mass producing eventually.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Get a notebook so you don't lose ideas the way I used to.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I just subscribed because you remind me of a certain actor.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I think the platform is pushing people towards its premium tier.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Your complaint reminds me of an old comic strip.",
+      "other",
+      "realpar"
+    ],
+    [
+      "It was just root beer, nothing stronger.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Maybe do a follow-up video covering the parts you skipped.",
+      "other",
+      "realpar"
+    ],
+    [
+      "You should finish your work pieces, they'd look far more professional.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I was enjoying this until the ads got to be too much.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Too hard to follow, too much nonsense in between.",
+      "other",
+      "realpar"
+    ],
+    [
+      "You have no idea how much this helped, I'm new and trying to learn my table saw.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I hope everything is wonderful with you and your family.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I saw the sparks when you hit that screw, that made me laugh.",
+      "other",
+      "realpar"
+    ],
+    [
+      "I'd recommend checking your eyesight, they don't look remotely the same.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Hope to see you at the meetup, we miss you there.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Get a better material for the jig next time.",
+      "other",
+      "realpar"
+    ],
+    [
+      "广告太多了，看着有点烦。",
+      "other",
+      "realpar"
+    ],
+    [
+      "讲得太绕了，中间废话有点多。",
+      "other",
+      "realpar"
+    ],
+    [
+      "这个视频对我帮助很大，我刚入门。",
+      "other",
+      "realpar"
+    ],
+    [
+      "希望你一切都好，期待下期。",
+      "other",
+      "realpar"
+    ],
+    [
+      "你应该联系一下那个做治具的博主。",
+      "other",
+      "realpar"
+    ],
+    [
+      "Quit going on about yourself and get on with the build, we came for the jig.",
+      "other",
+      "realpar"
+    ],
+    [
+      "Use whatever material you like, I usually go with cheap ply for a first build and upgrade later.",
+      "other",
+      "realpar"
+    ],
+    [
+      "你少讲点自己的事，赶紧开始做东西吧。",
+      "other",
+      "realpar"
+    ],
+    [
+      "材料随便用，我一般先用普通的多层板做首版，之后再换好的。",
+      "other",
+      "realpar"
+    ],
+    [
+      "I ended up building something very similar a couple of winters ago and it still gets used every week.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Your design has me digging out the scrap bin this weekend, I'm having a go at it.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "I've been playing around with the same concept on my own saw for a while now.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Watching this I realise my shop-made version is missing a couple of your ideas.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Made a few of these for relatives over the years, they always go down well.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "I don't own the right saw yet, but when I do this is getting built.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Guess I know what I'm adding to the ever growing list of shop projects.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "I put one together from offcuts last month and it works a treat.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Now I want to go and make something even better before someone beats me to it.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Honestly I might just build the bottle opener part and skip the rest.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "I did something along these lines with my old sled a few years back.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "That's a good one, I should put one of those together myself.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "I've been meaning to make one of these for my router table.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "My version uses a pivoting fence instead of slots, works well enough.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Started cutting parts for mine tonight.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Built one for my dad last Christmas, he loves it.",
+      "diy",
+      "realpar"
+    ],
+    [
+      "我照着类似的思路做了一个，比原版短一点。",
+      "diy",
+      "realpar"
+    ],
+    [
+      "等我的新锯到了就做一个这个。",
+      "diy",
+      "realpar"
+    ],
+    [
+      "上个月用边角料拼了一个，没想到挺好用。",
+      "diy",
+      "realpar"
+    ],
+    [
+      "这个必须做，已经加到我的待做清单了。",
+      "diy",
+      "realpar"
+    ],
+    [
+      "Is there anywhere I can get hold of the drawings for this one?",
+      "digital",
+      "realpar"
+    ],
+    [
+      "Do you have the plans written up anywhere for the jig and its add-ons?",
+      "digital",
+      "realpar"
+    ],
+    [
+      "I'd really like to get hold of the plans so I can have a go at making it myself.",
+      "digital",
+      "realpar"
+    ],
+    [
+      "New here, but is there a place to find the plans for this build?",
+      "digital",
+      "realpar"
+    ],
+    [
+      "Would love a copy of the plans if they exist, happy to pay.",
+      "digital",
+      "realpar"
+    ],
+    [
+      "Are the drawings available anywhere, even as a rough sketch?",
+      "digital",
+      "realpar"
+    ],
+    [
+      "If you ever write up the plans I'd grab a copy straight away.",
+      "digital",
+      "realpar"
+    ],
+    [
+      "Any chance of a downloadable set of plans for this?",
+      "digital",
+      "realpar"
+    ],
+    [
+      "Love this, where would I find the plans for it?",
+      "digital",
+      "realpar"
+    ],
+    [
+      "I'd happily pay for a proper set of drawings for the sled.",
+      "digital",
+      "realpar"
+    ],
+    [
+      "Hi, just found this, are the plans posted anywhere?",
+      "digital",
+      "realpar"
+    ],
+    [
+      "请问这个的图纸在哪里可以找到？",
+      "digital",
+      "realpar"
+    ],
+    [
+      "如果有图纸的话我愿意付费买一份。",
+      "digital",
+      "realpar"
+    ],
+    [
+      "想照着做一份，不知道有没有图纸。",
+      "digital",
+      "realpar"
+    ],
+    [
+      "Do you offer the drawings to patrons?",
+      "digital",
+      "realpar"
+    ],
+    [
+      "Bought my planer used from a friend and it's still going strong.",
+      "other",
+      "realpar"
+    ],
+    [
+      "My bandsaw came from a yard sale and has never missed a beat.",
+      "other",
+      "realpar"
+    ],
+    [
+      "这台车床是二手收来的，一直很稳。",
+      "other",
+      "realpar"
+    ]
+  ]
+}

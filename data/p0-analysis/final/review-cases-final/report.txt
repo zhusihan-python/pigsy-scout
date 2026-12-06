@@ -1,0 +1,14 @@
+样例 data/p0-analysis/final/scout-p0-review-cases.tsv sha256 530f7fe45219d9c943091888948597cd9ad3cef90fdce45839aa147923831b48 共 30 条 {'buy': 6, 'shortage': 2, 'quote': 4, 'custom': 3, 'digital': 2, 'diy': 2, 'other': 11}
+模型 intent-mnb-1+d256ac84d447 intent.py 86a8ab8be84849181ac035466b0083d7b9c1377c97fa685e9198a186bfd3639d 语料 468 条
+混淆矩阵（行=真值，列=预测）: buy: buy=4,shortage=1,other=1 | shortage: shortage=2 | quote: quote=4 | custom: custom=2,other=1 | digital: digital=2 | diy: diy=2 | other: buy=1,diy=1,other=9
+实体四类合计 TP=12 FP=2 FN=3 精确率=0.857 召回率=0.800 目标≥0.90/≥0.75 达标=False
+口径一 严格小类 micro：TP=12 FP=2 FN=3 精确率=0.857 召回率=0.800（主指标，目标≥0.90/≥0.75，达标=False）
+口径二 实体四类合并二分类（intent._pr）：TP=13 FP=1 FN=2 精确率=0.929 召回率=0.867（参考，原计划口径）
+整体准确率 0.833
+与训练语料重合: 精确 [] 归一化 [] 与留出集重合 []
+误判 5 条:
+  #3 真值=custom 预测=other 置信=0.51 | I need a supplier to manufacture custom storage inserts for my shop.
+  #7 真值=buy 预测=other 置信=0.83 | Is the finished organizer available for purchase?
+  #9 真值=buy 预测=shortage 置信=1.00 | 求购一批桌面理线夹，有现货吗？
+  #24 真值=other 预测=buy 置信=0.75 | 哪里买的木头我已经知道了，谢谢。
+  #25 真值=other 预测=diy 置信=1.00 | 去年买过两个，用着还不错。

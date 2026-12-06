@@ -168,7 +168,10 @@ def render_new_form(svc, *, run_id: str, item_key: str, video_id: str, form: dic
         f'<span class="muted">（{e((video.get("published_at") or "")[:10])}）· 快照 <code>{e((run.get("summary") or {}).get("snapshot_id"))}</code> · 运行 <code>{e(run_id)}</code></span></div>'
         f'<form method="post" action="/demands"><input type="hidden" name="run_id" value="{e(run_id)}">'
         f'<input type="hidden" name="item_key" value="{e(item_key)}"><input type="hidden" name="video_id" value="{e(video_id)}">'
-        f'<div class="form-grid">{inputs}</div>'
+        # P0 批量分析：来自待复核候选时带上候选标识，建立后回到候选页确认挂引用
+        + (f'<input type="hidden" name="analysis_id" value="{e(_form_str(form, "analysis_id"))}">'
+           if _form_str(form, "analysis_id") else "")
+        + f'<div class="form-grid">{inputs}</div>'
         '<div class="form-grid">'
         '<label>受众信号类型<select name="signal_type">' + signal_opts + '</select></label>'
         f'<label>已观察到的信号条数（正整数）<input type="number" name="signal_count" min="1" step="1" required value="{e(_form_str(form, "signal_count", "1"))}"></label>'
@@ -375,8 +378,23 @@ def _get_new(app, _groups, query, _form):
     run_id, item_key, video_id = (_form_str(query, k) for k in ("run_id", "item_key", "video_id"))
     if getattr(app.workbench, "replay_only", False):
         return _page(app, "建立单条需求", '<section class="card"><p class="muted">纯回放模式不读取真实 YouTube 运行记录。</p></section>')
+    form = None
+    analysis_id = _form_str(query, "analysis_id")
+    if analysis_id:
+        # P0 批量分析：补证到「优先复核」的候选带着预填进入本页；需求仍由运营在此确认提交
+        from . import pathb_analysis
+        from . import pathb_analysis_ui
+
+        try:
+            form = pathb_analysis_ui._service(app).new_demand_prefill(analysis_id, run_id, item_key, video_id)
+        except pathb_analysis.AnalysisError as exc:
+            back = f"/analysis/candidates/{quote(analysis_id, safe='')}"
+            return _page(app, "建立单条需求",
+                         f'<section class="card"><div class="notice notice-warn">{_views().e(str(exc))}</div>'
+                         f'<p><a class="btn" href="{_views().e(back)}">返回候选分析卡</a> · '
+                         '<a class="btn" href="/demands">返回队列</a></p></section>', error=str(exc))
     try:
-        body = render_new_form(svc, run_id=run_id, item_key=item_key, video_id=video_id, form=None, error="")
+        body = render_new_form(svc, run_id=run_id, item_key=item_key, video_id=video_id, form=form, error="")
     except core.DemandError as exc:
         body = f'<section class="card"><div class="notice notice-warn">{_views().e(str(exc))}</div><p><a class="btn" href="/demands">返回队列</a></p></section>'
     return _page(app, "建立单条需求", body)
@@ -394,6 +412,12 @@ def _post_create(app, _groups, _query, form):
             body = f'<section class="card"><div class="notice notice-warn">{_views().e(str(exc))}</div></section>'
         return _page(app, "建立单条需求", body, error=str(exc))
     msg = "已建立需求并进入待核实" if created else "相同需求已存在，未重复建立"
+    analysis_id = _form_str(form, "analysis_id")
+    if analysis_id:
+        # P0 批量分析：需求已确认建立，回到候选页由运营确认后再挂引用（这里不自动挂）
+        msg += "；请回到候选分析卡确认是否把这条评论挂为引用"
+        return _redirect(f"/analysis/candidates/{analysis_id}?"
+                         + urlencode({"msg": msg, "demand_id": demand["demand_id"]}))
     return _redirect(f"/demands/{demand['demand_id']}?{urlencode({'msg': msg})}")
 
 
