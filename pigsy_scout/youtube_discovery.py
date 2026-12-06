@@ -37,11 +37,32 @@ _COUNTRY_RE = re.compile(r"^[A-Z]{2}$")
 
 DEFAULT_FILTERS = {
     "query": "",
+    "seed_terms": [],
+    "expansion_rules": [],
     "channel_country": [],
     "followers_min": None,
     "followers_max": None,
     "max_pages": DEFAULT_MAX_PAGES,
 }
+
+# 多关键词探测：种子词与扩展规则的数量上限，以及扩展去重后的词表总量上限（预算硬顶）。
+MAX_SEED_TERMS = 8
+MAX_EXPANSION_RULES = 8
+MAX_TERMS = 40
+MAX_TERM_LENGTH = 200
+SEED_PLACEHOLDER = "{seed}"
+TERM_SOURCE_SEED = "种子词"
+TERM_SOURCE_QUERY = "关键词"
+QUOTA_EXCEEDED_REASON = "quotaExceeded"
+_MULTI_RESULT_KEYS = (
+    "complete",
+    "unique_videos",
+    "cross_term_videos",
+    "reused_terms",
+    "failed_terms",
+    "skipped_terms",
+    "terms",
+)
 
 MARK_STATUSES = (
     ("", "未标记"),
@@ -197,10 +218,22 @@ def normalize_filters(raw: dict | None, *, require_query: bool = True) -> dict:
     if isinstance(raw, dict):
         src.update(raw)
     query = str(src.get("query") or "").strip()
-    if require_query and not query:
-        raise YouTubeConfigError("请填写 YouTube 搜索关键词")
-    if len(query) > 200:
+    if len(query) > MAX_TERM_LENGTH:
         raise YouTubeConfigError("搜索关键词长度不能超过 200 字符")
+    seeds = _parse_term_list(src.get("seed_terms"), "种子词", max_items=MAX_SEED_TERMS)
+    rules = _parse_term_list(src.get("expansion_rules"), "扩展规则", max_items=MAX_EXPANSION_RULES)
+    if seeds and query:
+        raise YouTubeConfigError("种子词与旧版单关键词不能同时填写：改用多关键词时请清空「搜索关键词」")
+    if rules and not seeds:
+        raise YouTubeConfigError("填写扩展规则时必须至少提供一个种子词")
+    for rule in rules:
+        placeholders = re.findall(r"\{(\w*)\}", rule)
+        if not placeholders or any(name != "seed" for name in placeholders):
+            raise YouTubeConfigError(f"扩展规则「{rule}」无效：须用 {SEED_PLACEHOLDER} 代表种子词，且不含其他占位符")
+    if require_query and not seeds and not query:
+        raise YouTubeConfigError("请填写 YouTube 搜索关键词")
+    if seeds:
+        expand_terms({**src, "query": query, "seed_terms": seeds, "expansion_rules": rules})
 
     countries = _parse_countries(src.get("channel_country"))
     lo = _parse_int_opt(src.get("followers_min"), "订阅数下限", minimum=0)
@@ -216,6 +249,8 @@ def normalize_filters(raw: dict | None, *, require_query: bool = True) -> dict:
 
     return {
         "query": query,
+        "seed_terms": seeds,
+        "expansion_rules": rules,
         "channel_country": countries,
         "followers_min": lo,
         "followers_max": hi,
@@ -223,10 +258,112 @@ def normalize_filters(raw: dict | None, *, require_query: bool = True) -> dict:
     }
 
 
-def canonical_query_params(filters: dict) -> dict:
-    """返回用于快照绑定的规范查询参数（关键词 + 页数）。"""
+def _parse_term_list(raw, label: str, *, max_items: int) -> list[str]:
+    """逗号/分号/换行分隔的文本或列表 → 去空白并按首次出现去重（大小写不敏感）的原序列表。"""
+
+    if raw is None or raw == "":
+        return []
+    if isinstance(raw, str):
+        parts = [p.strip() for p in re.split(r"[\n,，;；]+", raw)]
+    elif isinstance(raw, (list, tuple)):
+        parts = [str(p).strip() for p in raw]
+    else:
+        raise YouTubeConfigError(f"{label}格式不正确")
+    out: list[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        if not part:
+            continue
+        if len(part) > MAX_TERM_LENGTH:
+            raise YouTubeConfigError(f"{label}「{part[:40]}…」长度不能超过 {MAX_TERM_LENGTH} 字符")
+        if part.casefold() in seen:
+            continue
+        seen.add(part.casefold())
+        out.append(part)
+    if len(out) > max_items:
+        raise YouTubeConfigError(f"{label}最多 {max_items} 项（当前 {len(out)} 项）")
+    return out
+
+
+def is_multi_term(norm: dict) -> bool:
+    return bool(norm.get("seed_terms"))
+
+
+def expand_terms(norm: dict) -> list[dict]:
+    """由关键词或「种子词 × 扩展规则」生成实际词表：原序、大小写不敏感去重，并保留每个词的来源。"""
+
+    seeds = list(norm.get("seed_terms") or [])
+    rules = list(norm.get("expansion_rules") or [])
+    if not seeds:
+        return [{"term": norm["query"], "sources": [TERM_SOURCE_QUERY]}]
+    out: list[dict] = []
+    index: dict[str, int] = {}
+
+    def _add(term: str, source: str):
+        term = term.strip()
+        if len(term) > MAX_TERM_LENGTH:
+            raise YouTubeConfigError(f"扩展后的词「{term[:40]}…」长度不能超过 {MAX_TERM_LENGTH} 字符")
+        key = term.casefold()
+        if key in index:
+            if source not in out[index[key]]["sources"]:
+                out[index[key]]["sources"].append(source)
+            return
+        index[key] = len(out)
+        out.append({"term": term, "sources": [source]})
+
+    for seed in seeds:
+        _add(seed, TERM_SOURCE_SEED)
+    for rule in rules:
+        for seed in seeds:
+            _add(rule.replace(SEED_PLACEHOLDER, seed), f"规则 {rule}")
+    if len(out) > MAX_TERMS:
+        raise YouTubeConfigError(f"扩展后词表共 {len(out)} 个词，超过上限 {MAX_TERMS}：请减少种子词或扩展规则")
+    return out
+
+
+def plan_terms(filters: dict) -> dict:
+    """离线预览实际词表与请求预算：只做本地校验与计算，不读密钥、不发起任何网络请求。"""
 
     norm = normalize_filters(filters, require_query=True)
+    expanded = expand_terms(norm)
+    pages = norm["max_pages"]
+    generated = len(norm["seed_terms"]) + len(norm["seed_terms"]) * len(norm["expansion_rules"])
+    search_max = len(expanded) * pages
+    return {
+        "mode": "multi" if is_multi_term(norm) else "single",
+        "seed_terms": norm["seed_terms"],
+        "expansion_rules": norm["expansion_rules"],
+        "terms": expanded,
+        "term_count": len(expanded),
+        "generated_count": generated if is_multi_term(norm) else 1,
+        "duplicates_removed": max(0, generated - len(expanded)),
+        "max_pages": pages,
+        "page_size": PAGE_SIZE,
+        "budget": {
+            "search_requests_max": search_max,
+            "channels_requests_max": search_max,
+            "requests_max_total": 2 * search_max,
+            "videos_max": search_max * PAGE_SIZE,
+        },
+        "query_params": canonical_query_params(norm),
+    }
+
+
+def canonical_query_params(filters: dict) -> dict:
+    """返回用于快照绑定的规范查询参数。
+
+    旧版单关键词仍是「关键词 + 页数」，历史快照可继续复用；多关键词绑定种子词、规则、实际词表与页数，
+    任一条件变更都视为不同参数，不会误复用旧快照。
+    """
+
+    norm = normalize_filters(filters, require_query=True)
+    if is_multi_term(norm):
+        return {
+            "seed_terms": norm["seed_terms"],
+            "expansion_rules": norm["expansion_rules"],
+            "terms": [t["term"] for t in expand_terms(norm)],
+            "max_pages": norm["max_pages"],
+        }
     return {"query": norm["query"], "max_pages": norm["max_pages"]}
 
 
@@ -285,9 +422,11 @@ def _http_get_json(
         except Exception:
             reason = err_body[:200]
         reason = _sanitize_error_text(reason, api_key)
+        # 配额用尽以 HTTP 403 quotaExceeded 返回：与普通 403 区分，调用方据此立即停止后续请求
+        quota_exceeded = exc.code == 403 and QUOTA_EXCEEDED_REASON in reason
         raise YouTubeFetchError(
             f"YouTube API 请求失败（HTTP {exc.code}）：{reason or exc.reason}",
-            kind="http_error",
+            kind="quota_exceeded" if quota_exceeded else "http_error",
             status_code=exc.code,
         ) from None
     except urllib.error.URLError as exc:
@@ -314,34 +453,30 @@ def _http_get_json(
     return data
 
 
-def fetch_youtube_public(
-    filters: dict,
+def _now_iso(queried_at: str | None) -> str:
+    return queried_at or utc_now_iso()
+
+
+def _search_term(
+    term: str,
     *,
-    key_file: str | None = None,
-    opener=None,
-    timeout: float = 20.0,
-    queried_at: str | None = None,
-    ttl_days: int | None = None,
-    before_request=None,
-) -> dict:
-    """调用官方 YouTube Data API v3（search.list + channels.list）返回标准化快照。"""
+    max_pages: int,
+    api_key: str,
+    opener,
+    timeout: float,
+    before_request,
+) -> tuple[list[dict], int, int]:
+    """对单个词执行 search.list 分页查询，返回（按 videoId 去重的命中、成功返回的页数、原始条数）。"""
 
-    norm = normalize_filters(filters, require_query=True)
-    api_key = load_api_key(key_file)
-    now_iso = queried_at or utc_now_iso()
-    expires_at = compute_expires_at(now_iso, ttl_days=ttl_days)
-
-    videos_by_channel: dict[str, list[dict]] = {}
-    channel_order: list[str] = []
-    videos_total = 0
-    search_requests = 0
+    hits: list[dict] = []
+    raw_hits = 0
     page_token = ""
-
-    for _ in range(norm["max_pages"]):
+    requests = 0
+    for _ in range(max_pages):
         params = {
             "part": "snippet",
             "type": "video",
-            "q": norm["query"],
+            "q": term,
             "maxResults": str(PAGE_SIZE),
         }
         if page_token:
@@ -354,7 +489,7 @@ def fetch_youtube_public(
             timeout=timeout,
             before_request=before_request,
         )
-        search_requests += 1
+        requests += 1
         items = payload.get("items") or []
         if not isinstance(items, list):
             raise YouTubeFetchError("YouTube search.list 返回 items 结构异常", kind="parse_error")
@@ -366,14 +501,12 @@ def fetch_youtube_public(
             cid = str(snippet.get("channelId") or "").strip()
             if not cid:
                 continue
-            videos_total += 1
-            if cid not in videos_by_channel:
-                videos_by_channel[cid] = []
-                channel_order.append(cid)
-            if vid and all(v["video_id"] != vid for v in videos_by_channel[cid]):
-                videos_by_channel[cid].append(
+            raw_hits += 1
+            if vid and all(h["video_id"] != vid for h in hits):
+                hits.append(
                     {
                         "video_id": vid,
+                        "channel_id": cid,
                         "title": str(snippet.get("title") or "").strip() or vid,
                         "published_at": str(snippet.get("publishedAt") or "").strip(),
                         "url": f"https://www.youtube.com/watch?v={vid}",
@@ -383,11 +516,199 @@ def fetch_youtube_public(
         page_token = str(payload.get("nextPageToken") or "").strip()
         if not page_token or not items:
             break
+    return hits, requests, raw_hits
+
+
+def _term_record(term: str, status: str, **extra) -> dict:
+    record = {"term": term, "status": status, "observed_at": "", "search_requests": 0, "video_hits": 0}
+    record.update(extra)
+    return record
+
+
+def _prior_terms(resume_from: dict, terms: list[str]) -> dict[str, dict]:
+    """把未完成快照拆回「词 → 命中」；仅复用其中已成功的词（含成功但零命中的词），其余词都重新查询。"""
+
+    wanted = set(terms)
+    prior: dict[str, dict] = {}
+    for rec in resume_from.get("terms") or []:
+        if not isinstance(rec, dict) or rec.get("term") not in wanted or rec.get("status") != "ok":
+            continue
+        prior[rec["term"]] = {
+            "hits": [],
+            "observed_at": rec.get("observed_at") or "",
+            "search_requests": int(rec.get("search_requests") or 0),
+            "raw_hits": int(rec.get("video_hits") or 0),
+        }
+    for ch in resume_from.get("channels") or []:
+        cid = ch.get("channel_id")
+        for video in ch.get("matched_videos") or []:
+            observed = video.get("observed_at") or {}
+            for term in video.get("matched_terms") or []:
+                entry = prior.get(term)
+                if entry is None:
+                    continue
+                entry["observed_at"] = entry["observed_at"] or observed.get(term) or ""
+                entry["hits"].append(
+                    {
+                        "video_id": video.get("video_id"),
+                        "channel_id": cid,
+                        "title": video.get("title"),
+                        "published_at": video.get("published_at"),
+                        "url": video.get("url"),
+                        "description": video.get("description"),
+                    }
+                )
+    return prior
+
+
+def fetch_youtube_public(
+    filters: dict,
+    *,
+    key_file: str | None = None,
+    opener=None,
+    timeout: float = 20.0,
+    queried_at: str | None = None,
+    ttl_days: int | None = None,
+    before_request=None,
+    resume_from: dict | None = None,
+) -> dict:
+    """调用官方 YouTube Data API v3（search.list + channels.list）返回标准化快照。
+
+    多关键词时逐词 search.list 后合并：同一视频跨词只保留一条并记录全部命中词与各词观察时间，
+    同一频道的多条视频都保留。某个词遇到接口错误时记为 failed 并继续下一个词；网络、超时或
+    解析错误视为系统性故障，后续词记为 skipped。限流与撤权异常直接向上抛出，由调用方决定是否保留。
+    resume_from 传入同一词表的未完成快照时，只重新查询其中未成功的词，已成功词复用原命中与观察时间。
+    """
+
+    norm = normalize_filters(filters, require_query=True)
+    api_key = load_api_key(key_file)
+    multi = is_multi_term(norm)
+    now_iso = _now_iso(queried_at)
+    expires_at = compute_expires_at(now_iso, ttl_days=ttl_days)
+    expanded = expand_terms(norm)
+    term_names = [t["term"] for t in expanded]
+    prior: dict[str, dict] = {}
+    if resume_from is not None:
+        if not multi:
+            raise YouTubeConfigError("仅多关键词查询支持按失败词续查")
+        if (resume_from.get("query_params") or {}) != canonical_query_params(norm):
+            raise YouTubeConfigError("用于续查的快照与当前词表或页数不一致，拒绝拼接，请重新查询")
+        if resume_from.get("complete", True):
+            raise YouTubeConfigError("用于续查的快照已完整，无需续查")
+        # 复用的命中来自更早的观察，整体保留期限不得晚于原快照
+        prior_expires = str(resume_from.get("expires_at") or "")
+        if prior_expires and prior_expires < expires_at:
+            expires_at = prior_expires
+        prior = _prior_terms(resume_from, term_names)
+
+    term_results: list[dict] = []
+    systemic_stop = False
+    for term in term_names:
+        if term in prior:
+            entry = prior[term]
+            term_results.append(
+                _term_record(
+                    term,
+                    "ok",
+                    observed_at=entry["observed_at"] or now_iso,
+                    search_requests=entry["search_requests"],
+                    video_hits=entry["raw_hits"],
+                    hits=entry["hits"],
+                    raw_hits=entry["raw_hits"],
+                    reused=True,
+                )
+            )
+            continue
+        if systemic_stop:
+            term_results.append(_term_record(term, "skipped"))
+            continue
+        term_at = _now_iso(queried_at)
+        try:
+            hits, requests, raw_hits = _search_term(
+                term,
+                max_pages=norm["max_pages"],
+                api_key=api_key,
+                opener=opener,
+                timeout=timeout,
+                before_request=before_request,
+            )
+        except YouTubeFetchError as exc:
+            if not multi:
+                # 旧版单词查询保持原行为：接口失败直接抛出，绝不记成空结果
+                raise
+            quota_stop = exc.kind == "quota_exceeded"
+            term_results.append(
+                _term_record(
+                    term,
+                    "failed",
+                    observed_at=term_at,
+                    kind=exc.kind,
+                    status_code=exc.status_code,
+                    error=(
+                        f"配额已用尽，已停止后续关键词与频道详情请求，未执行的词不计为零命中。{exc}"
+                        if quota_stop
+                        else str(exc)[:300]
+                    ),
+                )
+            )
+            if quota_stop:
+                systemic_stop = True
+            elif exc.kind != "http_error":
+                systemic_stop = True
+            continue
+        term_results.append(
+            _term_record(
+                term, "ok", observed_at=term_at, search_requests=requests, video_hits=raw_hits, hits=hits, raw_hits=raw_hits
+            )
+        )
+
+    videos_by_channel: dict[str, list[dict]] = {}
+    channel_order: list[str] = []
+    videos_total = 0
+    for result in term_results:
+        for hit in result.get("hits") or []:
+            cid = hit["channel_id"]
+            videos_total += 1
+            if cid not in videos_by_channel:
+                videos_by_channel[cid] = []
+                channel_order.append(cid)
+            existing = next((v for v in videos_by_channel[cid] if v["video_id"] == hit["video_id"]), None)
+            if existing is None:
+                existing = {
+                    "video_id": hit["video_id"],
+                    "title": hit["title"],
+                    "published_at": hit["published_at"],
+                    "url": hit["url"],
+                    "description": hit["description"],
+                }
+                if multi:
+                    existing.update(
+                        {
+                            "matched_terms": [],
+                            "observed_at": {},
+                            "source": "youtube search.list",
+                            "source_url": hit["url"],
+                        }
+                    )
+                videos_by_channel[cid].append(existing)
+            if multi and result["term"] not in existing["matched_terms"]:
+                existing["matched_terms"].append(result["term"])
+                existing["observed_at"][result["term"]] = result["observed_at"]
+
+    prior_channels: dict[str, dict] = {}
+    if resume_from is not None:
+        for ch in resume_from.get("channels") or []:
+            # channel_missing 是配额停止时未取到的频道信息，续查时须重新请求，不能沿用占位记录
+            if isinstance(ch, dict) and ch.get("channel_id") and not ch.get("channel_missing"):
+                prior_channels[ch["channel_id"]] = ch
 
     channels_map: dict[str, dict] = {}
     channel_requests = 0
-    for idx in range(0, len(channel_order), PAGE_SIZE):
-        batch = channel_order[idx : idx + PAGE_SIZE]
+    # 配额已用尽：不再发出任何频道详情请求，命中先以 channel_missing 占位存入未完成快照
+    quota_stopped = any(r.get("kind") == "quota_exceeded" for r in term_results)
+    fetch_ids = [] if quota_stopped else [cid for cid in channel_order if cid not in prior_channels]
+    for idx in range(0, len(fetch_ids), PAGE_SIZE):
+        batch = fetch_ids[idx : idx + PAGE_SIZE]
         if not batch:
             continue
         payload = _http_get_json(
@@ -436,12 +757,17 @@ def fetch_youtube_public(
                 "video_count": _safe_int(stats.get("videoCount")),
                 "view_count": _safe_int(stats.get("viewCount")),
                 "matched_videos": videos_by_channel.get(cid) or [],
+                "channel_observed_at": now_iso,
             }
 
     channels: list[dict] = []
     for cid in channel_order:
         if cid in channels_map:
             channels.append(channels_map[cid])
+        elif cid in prior_channels:
+            reused_channel = dict(prior_channels[cid])
+            reused_channel["matched_videos"] = videos_by_channel.get(cid) or []
+            channels.append(reused_channel)
         else:
             channels.append(
                 {
@@ -460,25 +786,53 @@ def fetch_youtube_public(
                 }
             )
 
+    failed_terms = [r["term"] for r in term_results if r["status"] == "failed"]
+    complete = not failed_terms and not systemic_stop
+    if not multi:
+        for ch in channels:
+            ch.pop("channel_observed_at", None)
+
+    all_videos = [v for cid in channel_order for v in videos_by_channel[cid]]
+    search_requests = sum(int(r.get("search_requests") or 0) for r in term_results if not r.get("reused"))
     snapshot = {
-        "schema_version": "youtube-public-v1",
+        "schema_version": "youtube-public-v2" if multi else "youtube-public-v1",
         "data_class": "operational",
         "platform": "youtube",
         "queried_at": now_iso,
         "expires_at": expires_at,
-        "query_params": {
-            "query": norm["query"],
-            "max_pages": norm["max_pages"],
-        },
+        "query_params": canonical_query_params(norm),
         "api_calls": {
             "search_list": search_requests,
             "channels_list": channel_requests,
         },
         "videos_total": videos_total,
         "unique_channels": len(channels),
-        "duplicate_video_hits": max(0, videos_total - len(channels)),
+        "duplicate_video_hits": (
+            max(0, videos_total - len(all_videos)) if multi else max(0, videos_total - len(channels))
+        ),
         "channels": channels,
     }
+    if multi:
+        for ch in channels:
+            matched: list[str] = []
+            for video in ch["matched_videos"]:
+                for term in video["matched_terms"]:
+                    if term not in matched:
+                        matched.append(term)
+            ch["matched_terms"] = matched
+        snapshot.update(
+            {
+                "complete": complete,
+                "unique_videos": len(all_videos),
+                "cross_term_videos": sum(1 for v in all_videos if len(v["matched_terms"]) > 1),
+                "reused_terms": [r["term"] for r in term_results if r.get("reused")],
+                "failed_terms": failed_terms,
+                "skipped_terms": [r["term"] for r in term_results if r["status"] == "skipped"],
+                "terms": [
+                    {k: v for k, v in r.items() if k not in ("hits", "raw_hits")} for r in term_results
+                ],
+            }
+        )
     return snapshot
 
 
@@ -659,6 +1013,8 @@ def evaluate_snapshot(snapshot: dict, filters: dict) -> dict:
             "unavailable_subscribers": hidden_subscribers_count + missing_subscribers_count,
         },
         "accounts": accounts,
+        # 多关键词探测的词状态随结果一起返回；旧版单词快照没有这些字段，保持原样
+        **{key: snapshot[key] for key in _MULTI_RESULT_KEYS if key in snapshot},
     }
 
 

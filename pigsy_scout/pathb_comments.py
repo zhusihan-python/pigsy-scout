@@ -840,18 +840,25 @@ class PathBCommentService:
         order: str = "relevance",
         before_request=None,
         now: str | None = None,
+        resume_token: str | None = None,
+        keep_paging: bool = False,
     ) -> dict:
+        """读一页顶层评论。resume_token + keep_paging 供定时增量续页：不占用也不改写手动批次的
+        分页进度，返回本页自己的 nextPageToken 与评论 ID；两者须同时用于 order=time。"""
+
         now_iso = now or utc_now_iso()
         self.purge_expired(now=now_iso)
         order = order if order in ALLOWED_ORDERS else "relevance"
+        if resume_token is not None and not (keep_paging and order == "time"):
+            raise CommentError("续页读取只用于按时间序的定时增量", kind="invalid_cursor")
         max_results = max(1, min(MAX_RESULTS_LIMIT, int(max_results or DEFAULT_MAX_RESULTS)))
 
         ctx = self.resolve_context(
             run_id, item_key, video_id, require_auth=True, allow_replay=False, allow_expired=False, now=now_iso,
         )
         prev = self.store.get_fetch(run_id, item_key, video_id) or {}
-        req_token = page_token.strip()
-        if req_token:
+        req_token = page_token.strip() if resume_token is None else resume_token.strip()
+        if req_token and resume_token is None:
             expected_token = str(prev.get("next_page_token") or "").strip()
             if not expected_token or req_token != expected_token:
                 raise CommentError("分页游标与当前视频已发出的下一页令牌不匹配，请从当前页继续", kind="invalid_cursor")
@@ -940,7 +947,7 @@ class PathBCommentService:
         prev_pages = int(prev.get("pages_fetched") or 0)
         next_token = str(payload.get("nextPageToken") or "").strip()
         is_repeat_first_page = (not req_token) and (prev_pages >= 1) and (prev.get("status") in (STATUS_OK, STATUS_EMPTY))
-        if is_repeat_first_page:
+        if is_repeat_first_page or keep_paging:
             pages_fetched = prev_pages
             effective_next_token = str(prev.get("next_page_token") or "")
             effective_truncated = int(prev.get("truncated") or 0)
@@ -982,6 +989,8 @@ class PathBCommentService:
             "fetch": fetch_row,
             "fetched_in_page": len(parsed),
             "next_page_token": effective_next_token,
+            "page_next_token": next_token,
+            "page_comment_ids": [c["comment_id"] for c in parsed if not c["is_reply"]],
         }
 
     def fetch_replies_page(

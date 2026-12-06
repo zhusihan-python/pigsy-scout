@@ -201,7 +201,8 @@ class YouTubeDiscoveryTests(unittest.TestCase):
                 key_file=key_file,
                 opener=_FakeOpener([], {}, fail_exc=http_err),
             )
-        self.assertEqual(cm.exception.kind, "http_error")
+        # 403 + quotaExceeded 属配额停止，须与普通 403 区分
+        self.assertEqual(cm.exception.kind, "quota_exceeded")
         self.assertEqual(cm.exception.status_code, 403)
         self.assertNotIn("TOP-SECRET-TOKEN-ABC", str(cm.exception))
 

@@ -4,6 +4,8 @@
 - POST /scouts/preview-youtube 与 /scouts/<id>/preview-youtube：新增/编辑页预览 YouTube 查询
 - POST /scouts/<id>/youtube-requery：重新查询 YouTube（拉取新快照并记录差异）
 - POST /scouts/<id>/youtube-rerun：用同一份快照重跑（不调 API，名单与计数一致）
+- POST /scouts/preview-youtube-terms 与 /scouts/<id>/preview-youtube-terms：离线预览实际词表与请求预算（不联网）
+- POST /scouts/<id>/youtube-retry-words：多关键词查询部分失败后，只补查未成功的词
 - POST /scouts/<id>/creator-marks：保存运营「值得跟进」标记与理由（本地持久化，不产生商机或确认）
 """
 
@@ -21,6 +23,10 @@ EDIT_PREVIEW_ROUTE = r"^/scouts/([A-Za-z0-9_-]+)/preview-youtube$"
 REQUERY_ROUTE = r"^/scouts/([A-Za-z0-9_-]+)/youtube-requery$"
 RERUN_ROUTE = r"^/scouts/([A-Za-z0-9_-]+)/youtube-rerun$"
 MARKS_ROUTE = r"^/scouts/([A-Za-z0-9_-]+)/creator-marks$"
+NEW_TERMS_ROUTE = r"^/scouts/preview-youtube-terms$"
+EDIT_TERMS_ROUTE = r"^/scouts/([A-Za-z0-9_-]+)/preview-youtube-terms$"
+RETRY_WORDS_ROUTE = r"^/scouts/([A-Za-z0-9_-]+)/youtube-retry-words$"
+RETRY_REF_PREFIX = "yt-retry:"
 
 
 def _views():
@@ -49,6 +55,8 @@ def parse_filter_form(form: dict) -> dict | None:
         return None
     return {
         "query": _form_str(form, "yt_query").strip(),
+        "seed_terms": _form_str(form, "yt_seed_terms").strip(),
+        "expansion_rules": _form_str(form, "yt_expansion_rules").strip(),
         "channel_country": _form_str(form, "yt_channel_country").strip(),
         "followers_min": _form_str(form, "yt_followers_min").strip(),
         "followers_max": _form_str(form, "yt_followers_max").strip(),
@@ -69,11 +77,18 @@ def filters_summary(filters: dict | None) -> list[tuple[str, str]]:
         sub_text = "不限"
     else:
         sub_text = f"{lo if lo is not None else 0:,}–{hi if hi is not None else '不限'}"
-    return [
-        ("YouTube 关键词", str(f.get("query") or "—")),
+    items: list[tuple[str, str]] = []
+    seeds = f.get("seed_terms") or []
+    if seeds:
+        items.append(("种子词", "、".join(str(x) for x in seeds)))
+        rules = f.get("expansion_rules") or []
+        items.append(("扩展规则", "；".join(str(x) for x in rules) if rules else "无（仅查询种子词）"))
+    else:
+        items.append(("YouTube 关键词", str(f.get("query") or "—")))
+    return items + [
         ("频道公开国家（snippet.country）", country_text),
         ("公开订阅数区间", f"{sub_text}（3 位有效数字向下取整）"),
-        ("单次查询页数", f"{f.get('max_pages', yt_discovery.DEFAULT_MAX_PAGES)} 页（每页最多 50 条视频）"),
+        ("单词查询页数", f"{f.get('max_pages', yt_discovery.DEFAULT_MAX_PAGES)} 页（每页最多 50 条视频）"),
     ]
 
 
@@ -83,6 +98,7 @@ def render_filter_box(
     visible: bool,
     preview_action: str,
     key_file: str | None = None,
+    terms_action: str = "",
 ) -> str:
     """渲染路径 B 新建/编辑页中的 YouTube 公开只读查询配置区块。"""
 
@@ -96,6 +112,10 @@ def render_filter_box(
     lo_val = "" if f.get("followers_min") in (None, "") else str(f.get("followers_min"))
     hi_val = "" if f.get("followers_max") in (None, "") else str(f.get("followers_max"))
     pages_val = str(f.get("max_pages") or yt_discovery.DEFAULT_MAX_PAGES)
+    seeds = f.get("seed_terms") or []
+    seeds_val = "\n".join(str(x) for x in seeds) if isinstance(seeds, list) else str(seeds)
+    rules = f.get("expansion_rules") or []
+    rules_val = "\n".join(str(x) for x in rules) if isinstance(rules, list) else str(rules)
 
     kstat = yt_discovery.key_status(key_file)
     key_badge = (
@@ -117,7 +137,7 @@ def render_filter_box(
         f'API 数据按 30 天期限自动清理，人工标记属于本地备注且不产生商机或确认。'
         f'</p>'
         f'<div class="grid-2">'
-        f'<label>搜索关键词（必填）'
+        f'<label>搜索关键词（旧版单关键词；改用种子词时留空）'
         f'<input type="text" name="yt_query" value="{e(f.get("query") or "")}" placeholder="例如 DIY woodworking jig">'
         f'</label>'
         f'<label>频道公开国家（两位 ISO 代码，可留空或逗号分隔）'
@@ -129,8 +149,16 @@ def render_filter_box(
         f'<label>公开订阅数上限（可留空）'
         f'<input type="text" name="yt_followers_max" value="{e(hi_val)}" placeholder="例如 100000">'
         f'</label>'
-        f'<label>单次查询页数（1–3 页，每页最多 50 条视频）'
+        f'<label>每个词查询页数（1–3 页，每页最多 50 条视频）'
         f'<input type="number" name="yt_max_pages" min="1" max="3" value="{e(pages_val)}">'
+        f'</label>'
+        f'</div>'
+        f'<div class="grid-2" style="margin-top:8px" id="youtube-terms-fields">'
+        f'<label>种子词（每行或逗号分隔一个，最多 {yt_discovery.MAX_SEED_TERMS} 个；填写后「搜索关键词」须留空）'
+        f'<textarea name="yt_seed_terms" rows="4" placeholder="例如 woodworking jig&#10;木工夹具">{e(seeds_val)}</textarea>'
+        f'</label>'
+        f'<label>扩展规则（可编辑，每行一条，用 {{seed}} 代表种子词，最多 {yt_discovery.MAX_EXPANSION_RULES} 条）'
+        f'<textarea name="yt_expansion_rules" rows="4" placeholder="例如 {{seed}} build&#10;{{seed}} plans">{e(rules_val)}</textarea>'
         f'</label>'
         f'</div>'
         f'<div style="margin-top:10px;display:flex;gap:8px;align-items:center">'
@@ -138,7 +166,16 @@ def render_filter_box(
         f'formnovalidate id="btn-preview-youtube">预览 YouTube 查询</button>'
         f'<span class="muted">实时调用 YouTube 公开接口并按上方条件试算，不保存也不入池。</span>'
         f'</div>'
-        f'</div>'
+        + (
+            f'<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+            f'<button type="submit" class="btn" formaction="{e(terms_action)}" formmethod="post" '
+            f'formnovalidate id="btn-preview-youtube-terms">预览词表与预算（不联网）</button>'
+            f'<span class="muted" id="youtube-terms-plan-anchor">只做本地校验：列出实际查询的词、去重结果和请求预算，不调用接口、不占配额。</span>'
+            f'</div>'
+            if terms_action
+            else ""
+        )
+        + f'</div>'
     )
 
 
@@ -152,9 +189,11 @@ def _render_videos_html(videos: list[dict], *, limit: int = 3) -> str:
         title = e(vid.get("title") or vid.get("video_id") or "")
         url = e(vid.get("url") or "")
         pub = e((vid.get("published_at") or "")[:10])
+        terms = vid.get("matched_terms") or []
+        terms_html = f' <span class="muted">命中词：{e("、".join(terms))}</span>' if terms else ""
         parts.append(
             f'<div><a href="{url}" target="_blank" rel="noopener noreferrer">{title}</a>'
-            f'{f" <span class=muted>({pub})</span>" if pub else ""}</div>'
+            f'{f" <span class=muted>({pub})</span>" if pub else ""}{terms_html}</div>'
         )
     if len(videos) > limit:
         parts.append(f'<div class="muted">另有 {len(videos) - limit} 条命中视频</div>')
@@ -200,6 +239,21 @@ def render_preview_block(preview_resp: dict) -> str:
         else ""
     )
 
+    incomplete_note = (
+        f'<div class="notice notice-warn" id="youtube-preview-incomplete" style="margin-top:8px">'
+        f'<strong>多关键词查询未完成：</strong>'
+        f'{len(res.get("failed_terms") or [])} 个词查询失败{("、" + e("、".join(res["failed_terms"]))) if res.get("failed_terms") else ""}，'
+        f'{len(res.get("skipped_terms") or [])} 个词未执行。以下只是已成功词的结果，不代表完整名单；保存并运行后可在运行页重试失败词。</div>'
+        if res.get("complete") is False
+        else ""
+    )
+    terms_line = (
+        f'<div class="muted" style="margin:4px 0 8px" id="youtube-preview-terms">'
+        f'实际词表 {len(res.get("terms") or [])} 个词 · 跨词同视频 {res.get("cross_term_videos", 0)} 条 · '
+        f'独立视频 {res.get("unique_videos", 0)} 条</div>'
+        if res.get("terms")
+        else ""
+    )
     rows_html = []
     for acc in res["accounts"][:50]:
         badge_cls = {
@@ -254,7 +308,7 @@ def render_preview_block(preview_resp: dict) -> str:
         f'待核实：<strong>{counts[discovery.UNKNOWN]}</strong>（缺国家 {bd.get("missing_country", 0)} / 隐藏订阅 {bd.get("hidden_subscribers", 0)} / 缺失订阅 {bd.get("missing_subscribers", 0)}） · '
         f'排除：<strong>{counts[discovery.EXCLUDED]}</strong>（国家不符 {bd.get("excluded_by_country", 0)} / 订阅不符 {bd.get("excluded_by_followers", 0)}；分项可重叠）'
         f'</p>'
-        f'{empty_note}{table_html}'
+        f'{terms_line}{empty_note}{incomplete_note}{table_html}'
         f'</div>'
     )
 
@@ -264,7 +318,7 @@ def render_run_block(run: dict, *, marks: dict[str, dict] | None = None, csrf_to
 
     summary = run.get("summary") or {}
     if summary.get("path_type") != "youtube_discovery":
-        return ""
+        return _render_partial_retry_block(run, csrf_token=csrf_token)
     v = _views()
     e = v.e
     marks = marks or {}
@@ -290,6 +344,15 @@ def render_run_block(run: dict, *, marks: dict[str, dict] | None = None, csrf_to
             f'<button type="submit" class="btn" id="btn-youtube-rerun">用同一份数据重跑</button>'
             f'</form>'
             if snap_id and not purged_at
+            else ""
+        )
+        + (
+            f'<form method="post" action="/scouts/{e(scout_id)}/youtube-retry-words" style="margin:0">'
+            f'<input type="hidden" name="csrf_token" value="{e(csrf_token)}">'
+            f'<input type="hidden" name="run_id" value="{e(run_id)}">'
+            f'<button type="submit" class="btn" id="btn-youtube-retry-words">重试失败词</button>'
+            f'</form>'
+            if summary.get("terms_complete") is False
             else ""
         )
         + f'<form method="post" action="/scouts/{e(scout_id)}/youtube-requery" style="margin:0">'
@@ -380,9 +443,173 @@ def render_run_block(run: dict, *, marks: dict[str, dict] | None = None, csrf_to
         f'排除 <strong>{summary.get("rejected", 0)}</strong>（国家不符 {bd.get("excluded_by_country", 0)} / 订阅不符 {bd.get("excluded_by_followers", 0)}；分项可重叠）'
         f'</p>'
         f'<p class="muted" id="youtube-run-filters" style="margin:4px 0 6px">{filters_html}</p>'
+        f'{_render_terms_status(summary)}'
         f'{actions_html}{purged_banner}{table_html}'
         f'</div>'
     )
+
+
+def _render_terms_status(summary: dict) -> str:
+    """运行页的多关键词状态表：每个词的结论、观察时间、命中数，以及哪些词沿用了续查前的结果。"""
+
+    terms = summary.get("terms") or []
+    if not terms:
+        return ""
+    e = _views().e
+    labels = {"ok": "成功", "failed": "失败", "skipped": "未执行"}
+    reused = summary.get("reused_terms") or []
+    rows = []
+    for rec in terms:
+        state = str(rec.get("status") or "")
+        note = "沿用续查前的命中与观察时间" if rec.get("term") in reused else ""
+        cls = "tag-pass" if state == "ok" else "tag-warn"
+        if state == "failed":
+            note = e(str(rec.get("error") or "")[:160])
+        rows.append(
+            f'<tr><td><code>{e(rec.get("term") or "")}</code></td>'
+            f'<td><span class="tag {cls}">{e(labels.get(state, state))}</span></td>'
+            f'<td>{e((rec.get("observed_at") or "")[:19].replace("T", " "))}</td>'
+            f'<td>{int(rec.get("video_hits") or 0)}</td>'
+            f'<td>{int(rec.get("search_requests") or 0)}</td>'
+            f'<td class="muted">{note}</td></tr>'
+        )
+    total = len(terms)
+    ok = sum(1 for t in terms if t.get("status") == "ok")
+    return (
+        f'<details id="youtube-run-terms" style="margin:6px 0"{" open" if ok < total else ""}>'
+        f'<summary>多关键词探测：{ok} / {total} 个词成功 · 跨词同视频 '
+        f'{int(summary.get("cross_term_videos") or 0)} 条 · 每条视频保留全部命中词、来源链接与观察时间</summary>'
+        f'<table><thead><tr><th>词</th><th>状态</th><th>观察时间（UTC）</th><th>视频命中</th>'
+        f'<th>search.list 成功页数</th><th>说明</th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
+        f'</details>'
+    )
+
+
+def _render_partial_retry_block(run: dict, *, csrf_token: str = "") -> str:
+    """多关键词查询部分失败而未生成名单的运行：说明已保留的内容，并给出只补查未成功词的入口。"""
+
+    if run.get("connector") != yt_discovery.CONNECTOR:
+        return ""
+    if not str(run.get("input_ref") or "").startswith("yt-snap:"):
+        return ""
+    e = _views().e
+    return (
+        f'<div class="card" id="youtube-partial-block" style="margin-top:16px;border-left:3px solid #d97706">'
+        f'<h3 style="margin-top:0">多关键词查询未完成，未生成名单</h3>'
+        f'<div class="notice notice-warn">{e(run.get("error_message") or "部分关键词查询失败")}</div>'
+        f'<p class="muted">已成功关键词的命中已保留为未完成快照（不用于生成名单）。'
+        f'「重试失败词」只补查未成功的词，成功的词沿用原命中与观察时间；「重新查询」会重查全部词。</p>'
+        f'<form method="post" action="/scouts/{e(run["scout_id"])}/youtube-retry-words" style="margin:0">'
+        f'<input type="hidden" name="csrf_token" value="{e(csrf_token)}">'
+        f'<input type="hidden" name="run_id" value="{e(run["run_id"])}">'
+        f'<button type="submit" class="btn btn-primary" id="btn-youtube-retry-words">重试失败词</button>'
+        f'</form>'
+        f'</div>'
+    )
+
+
+def render_terms_plan_block(plan_resp: dict) -> str:
+    """渲染离线词表与预算预览卡：实际查询的词、来源、去重结果、请求预算与剩余配额。"""
+
+    if not plan_resp:
+        return ""
+    v = _views()
+    e = v.e
+    if not plan_resp.get("ok"):
+        return (
+            f'<div class="notice notice-danger" id="youtube-terms-plan-error">'
+            f'<strong>词表校验未通过：</strong>{e(plan_resp.get("error") or "无法生成词表")}</div>'
+        )
+    plan = plan_resp["plan"]
+    quota = plan_resp.get("quota") or {}
+    budget = plan["budget"]
+    rows = [
+        f'<tr><td><code>{e(t["term"])}</code></td><td class="muted">{e("、".join(t["sources"]))}</td></tr>'
+        for t in plan["terms"]
+    ]
+    quota_note = ""
+    if quota:
+        covers = bool(quota.get("covers_budget"))
+        badge = (
+            '<span class="tag tag-pass">剩余配额覆盖上限</span>'
+            if covers
+            else (
+                f'<span class="tag tag-warn">按上限不足以跑完全部词（缺 {int(quota["shortfall"])} 次），'
+                f'运行会在配额用尽时停止并留下阻断记录。</span>'
+            )
+        )
+        quota_note = (
+            f'<p class="muted" style="margin:4px 0 0">数据源近 1 小时配额：已用 {quota.get("used_last_hour", 0)} / '
+            f'{quota.get("limit_per_hour", 0)}，剩余 <strong>{quota.get("remaining", 0)}</strong> 次。{badge}</p>'
+        )
+    dup = plan["duplicates_removed"]
+    return (
+        f'<div class="card" id="youtube-terms-plan" style="margin-bottom:16px;border-left:3px solid #7c3aed">'
+        f'<h3 style="margin-top:0">词表与预算预览（离线，未调用接口、未占用配额、未保存）</h3>'
+        f'<p class="muted" style="margin:4px 0 8px">'
+        f'模式：{"多关键词" if plan["mode"] == "multi" else "旧版单关键词"} · '
+        f'生成 {plan["generated_count"]} 个词，去重后 <strong>{plan["term_count"]}</strong> 个'
+        f'{f"（去掉重复 {dup} 个）" if dup else ""} · 每个词最多 {plan["max_pages"]} 页 × {plan["page_size"]} 条'
+        f'</p>'
+        f'<table><thead><tr><th>实际查询的词</th><th>来源</th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
+        f'<p class="muted" style="margin:8px 0 4px" id="youtube-terms-budget">'
+        f'请求预算（上限）：search.list ≤ <strong>{budget["search_requests_max"]}</strong> 次 + '
+        f'channels.list ≤ <strong>{budget["channels_requests_max"]}</strong> 次 = 合计 ≤ '
+        f'<strong>{budget["requests_max_total"]}</strong> 次；视频命中 ≤ {budget["videos_max"]} 条。'
+        f'分页提前结束或独立频道较少时实际请求数更少。</p>'
+        f'{quota_note}'
+        f'</div>'
+    )
+
+
+def _post_terms_preview(app, groups, _query, form):
+    """离线预览：不读密钥、不调接口、不占配额，仅校验词表并计算预算后回显编辑页。"""
+
+    v = _views()
+    wb = app.workbench
+    scout_id = groups[0] if groups else None
+    yt_raw = parse_filter_form(form)
+    if yt_raw is None:
+        plan_resp = {"ok": False, "error": "表单未包含 YouTube 查询条件"}
+    else:
+        try:
+            plan_resp = wb.plan_youtube_terms(_form_str(form, "source_id").strip(), filters=yt_raw)
+        except _wb_mod().WorkbenchError as exc:
+            plan_resp = {"ok": False, "error": str(exc)}
+    page = v.render_scout_editor(
+        wb,
+        path_type=(_form_str(form, "path_type") or ("creator" if not scout_id else "creator")),
+        form_values=form,
+        youtube_terms_plan=plan_resp,
+    )
+    return 200, "text/html; charset=utf-8", page.encode("utf-8")
+
+
+def _post_retry_words(app, groups, _query, form):
+    """只补查未完成快照中未成功的关键词；已成功词沿用原命中，不重复消耗配额。"""
+
+    wb = app.workbench
+    wb_mod = _wb_mod()
+    scout_id = groups[0]
+    run_id = _form_str(form, "run_id").strip()
+    try:
+        prev = _load_verified_youtube_run(wb, scout_id, run_id)
+        ref = str(prev.get("input_ref") or "")
+        snap_id = ref[len("yt-retry:"):] if ref.startswith(RETRY_REF_PREFIX) else ref[len("yt-snap:"):]
+        snap_id = snap_id.strip()
+        if not snap_id.startswith("ytsnap"):
+            raise wb_mod.WorkbenchError("原运行没有可续查的多关键词快照，请改用「重新查询 YouTube」。")
+        run = wb.start_run(
+            scout_id,
+            version_id=prev["version_id"],
+            trigger_kind="manual",
+            input_override=f"{RETRY_REF_PREFIX}{snap_id}",
+            expected_input_sha256=prev.get("input_sha256"),
+            sync=True,
+        )
+    except wb_mod.WorkbenchError as exc:
+        return _error_400(str(exc))
+    return _redirect(f"/runs/{run['run_id']}")
 
 
 def _comment_evidence_links(run_id: str, acc_key: str, videos: list[dict]) -> str:
@@ -607,6 +834,9 @@ def _mount(app) -> None:
     app.add_route("POST", REQUERY_ROUTE, _post_requery)
     app.add_route("POST", RERUN_ROUTE, _post_rerun)
     app.add_route("POST", MARKS_ROUTE, _post_marks)
+    app.add_route("POST", NEW_TERMS_ROUTE, lambda a, g, q, f: _post_terms_preview(a, (), q, f))
+    app.add_route("POST", EDIT_TERMS_ROUTE, _post_terms_preview)
+    app.add_route("POST", RETRY_WORDS_ROUTE, _post_retry_words)
 
 
 _REGISTERED = False

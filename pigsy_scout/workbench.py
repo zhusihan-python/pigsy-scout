@@ -2029,8 +2029,12 @@ def _validate_youtube_snapshot_row(
     query_params: dict,
     expected_sha256: str | None = None,
     now: str | None = None,
+    allow_incomplete: bool = False,
 ) -> dict:
-    """校验显式或历史锁定的 YouTube 快照：归属、来源、查询参数/页数、TTL 与哈希必须全部一致。"""
+    """校验显式或历史锁定的 YouTube 快照：归属、来源、查询参数/页数、TTL 与哈希必须全部一致。
+
+    多关键词的未完成快照（含失败或未执行的词）只能作为「续查」的起点，不能直接生成名单。
+    """
 
     if snap_row is None:
         raise WorkbenchError(
@@ -2066,6 +2070,10 @@ def _validate_youtube_snapshot_row(
     if yt_discovery.is_expired(payload.get("expires_at"), now):
         raise WorkbenchError(
             f"指定的 YouTube 快照内容已超过保留期限：{snapshot_id}，不能回退联网，请点击「重新查询 YouTube」。"
+        )
+    if payload.get("complete") is False and not allow_incomplete:
+        raise WorkbenchError(
+            f"YouTube 快照 {snapshot_id} 含查询失败的关键词，是不完整数据，不能用于生成名单；请点击「重试失败词」或「重新查询 YouTube」。"
         )
     snap_qp = snap_row.get("query_params") or {}
     payload_qp = payload.get("query_params") or {}
@@ -2135,9 +2143,13 @@ def _run_youtube_discovery(
     expected_sha = (run_row.get("input_sha256") or "").strip() or None
 
     force_requery = input_ref == "yt-requery"
-    explicit_snap_id = input_ref[len("yt-snap:"):].strip() if input_ref.startswith("yt-snap:") else None
+    retry_snap_id = input_ref[len("yt-retry:"):].strip() if input_ref.startswith("yt-retry:") else None
+    explicit_snap_id = (
+        input_ref[len("yt-snap:"):].strip() if input_ref.startswith("yt-snap:") else retry_snap_id
+    )
 
     snapshot = None
+    resume_from = None
     snapshot_id = None
     snap_hash = None
     reused_snapshot = False
@@ -2152,7 +2164,12 @@ def _run_youtube_discovery(
             source_id=source["source_id"],
             query_params=query_params,
             expected_sha256=expected_sha,
+            allow_incomplete=retry_snap_id is not None,
         )
+        if retry_snap_id:
+            # 续查只以未完成快照为起点：已成功的词复用原命中，其余词重新查询后另存新快照
+            resume_from = snap_row["payload"]
+            snapshot = None
         snapshot_id = snap_row["snapshot_id"]
         snap_hash = snap_row["payload_sha256"]
         reused_snapshot = True
@@ -2184,11 +2201,12 @@ def _run_youtube_discovery(
                 key_file=wb.youtube_api_key_file,
                 opener=wb.youtube_opener,
                 before_request=before_request,
+                resume_from=resume_from,
             )
         except yt_discovery.YouTubeError as exc:
             raise WorkbenchError(str(exc)) from None
         except (_RateLimitBlocked, _AuthRevoked) as exc:
-            # 分页取数中途被限流或撤权：说明已发请求数与未保存状态，不记成"零取数"
+            # 逐词/分页取数中途被限流或撤权：说明已发请求数与未保存状态，不记成"零取数"
             sent = performed["search_list"] + performed["channels_list"]
             if sent:
                 stop_note = (
@@ -2210,6 +2228,17 @@ def _run_youtube_discovery(
         snapshot_id = saved["snapshot_id"]
         snap_hash = saved["payload_sha256"]
         reused_snapshot = False
+        if snapshot.get("complete") is False:
+            failed = snapshot.get("failed_terms") or []
+            skipped = snapshot.get("skipped_terms") or []
+            done = len(snapshot.get("terms") or []) - len(failed) - len(skipped)
+            parts = [f"{len(failed)} 个关键词查询失败（{'、'.join(failed)}）"]
+            if skipped:
+                parts.append(f"{len(skipped)} 个关键词未执行（{'、'.join(skipped[:5])}{'…' if len(skipped) > 5 else ''}）")
+            raise WorkbenchError(
+                f"多关键词查询未完成：{'，'.join(parts)}。已保留 {done} 个成功关键词的命中，"
+                "未生成名单，也不会用不完整数据生成名单；请在运行页点击「重试失败词」只补查未成功的词。"
+            )
 
     if after_pool_commit_hook is not None:
         after_pool_commit_hook(run_row["run_id"])
@@ -2281,6 +2310,13 @@ def _run_youtube_discovery(
         "accounts_total": result["unique_channels"],
         "unique_accounts": result["unique_channels"],
         "duplicates": result["duplicate_video_hits"],
+        "multi_term": bool(snapshot.get("terms")),
+        "terms": snapshot.get("terms") or [],
+        "terms_complete": snapshot.get("complete", True),
+        "failed_terms": snapshot.get("failed_terms") or [],
+        "skipped_terms": snapshot.get("skipped_terms") or [],
+        "reused_terms": snapshot.get("reused_terms") or [],
+        "cross_term_videos": snapshot.get("cross_term_videos", 0),
         "discovered_accounts": len(result["hit_keys"]),
         "discovered_keys": result["hit_keys"],
         "passed": result["counts"][discovery.HIT],
@@ -3138,6 +3174,32 @@ class WorkbenchStore:
             raise WorkbenchError(str(exc)) from None
         return {"ok": True, "auth": auth, "rate_limit": None, "preview": preview, "error": None}
 
+    def plan_youtube_terms(self, source_id: str, *, filters: dict) -> dict:
+        """离线预览实际词表与请求预算：只做本地校验与只读配额查询，不读密钥、不发起网络请求。"""
+
+        source = self.get_source(source_id)
+        if source["connector"] != cfg_mod.YOUTUBE_PUBLIC_CONNECTOR:
+            raise WorkbenchError(f"数据源「{source['name']}」不是 YouTube 公开只读连接器")
+        try:
+            plan = yt_discovery.plan_terms(filters)
+        except yt_discovery.YouTubeConfigError as exc:
+            raise WorkbenchError(str(exc)) from None
+        quota = self.check_rate_limit(source_id, source["rate_limit_per_hour"])
+        remaining = max(0, int(quota["limit_per_hour"]) - int(quota["used_last_hour"]))
+        budget = plan["budget"]
+        return {
+            "ok": True,
+            "offline": True,
+            "source_id": source_id,
+            "plan": plan,
+            "quota": {
+                **quota,
+                "remaining": remaining,
+                "covers_budget": remaining >= budget["requests_max_total"],
+                "shortfall": max(0, budget["requests_max_total"] - remaining),
+            },
+        }
+
     def save_youtube_snapshot(
         self,
         *,
@@ -3242,7 +3304,7 @@ class WorkbenchStore:
                 qparams = json.loads(d["query_params_json"])
             except (TypeError, ValueError):
                 continue
-            if not isinstance(payload, dict):
+            if not isinstance(payload, dict) or payload.get("complete") is False:
                 continue
             if yt_discovery.is_expired(payload.get("expires_at"), now_iso):
                 continue
@@ -4463,8 +4525,12 @@ class WorkbenchStore:
                 else str(prev_summary.get("snapshot_id") or "").strip()
             )
             if snap_id:
-                retry_input = f"yt-snap:{snap_id}"
-                retry_sha = prev.get("input_sha256") or prev_summary.get("snapshot_sha256")
+                snap_row = self.get_youtube_snapshot(snap_id)
+                incomplete = bool(snap_row) and (snap_row.get("payload") or {}).get("complete") is False
+                retry_input = f"yt-retry:{snap_id}" if incomplete else f"yt-snap:{snap_id}"
+                retry_sha = prev.get("input_sha256") or prev_summary.get("snapshot_sha256") or (
+                    snap_row["payload_sha256"] if snap_row else None
+                )
             elif prev_ref == "yt-requery":
                 retry_input = "yt-requery"
                 retry_sha = None

@@ -54,6 +54,21 @@ try:
     pathb_analysis_ui.register()
 except Exception:  # noqa: BLE001 - 可选模块
     pathb_analysis_ui = None
+try:
+    from . import pathb_aggregate_ui  # noqa: F401 - 导入即注册 P1 跨视频需求聚合路由
+    pathb_aggregate_ui.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    pathb_aggregate_ui = None
+try:
+    from . import pathb_supply_ui  # noqa: F401 - 导入即注册 P1 竞争与供给路由
+    pathb_supply_ui.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    pathb_supply_ui = None
+try:
+    from . import scout_schedule_ui  # noqa: F401 - 导入即注册 P1 定时增量路由
+    scout_schedule_ui.register()
+except Exception:  # noqa: BLE001 - 可选模块
+    scout_schedule_ui = None
 
 
 PATH_LABELS = {
@@ -300,6 +315,9 @@ def render_topbar(active_tab: str = "scouts") -> str:
         ("demands", "需求线索", "/demand-pilot"),
         ("creator-discovery", "路径 B · 发现博主", "/creator-discovery"),
         ("pathb-demands", "路径 B · 单条需求", "/demands"),
+        ("pathb-aggregate", "路径 B · 需求聚合", "/pathb/aggregate"),
+        ("pathb-supply", "路径 B · 竞争与供给", "/pathb/supply"),
+        ("schedules", "定时增量", "/schedules"),
     ]
     nav_links = []
     for key, label, href in tabs:
@@ -1016,6 +1034,7 @@ def render_scout_editor(
     error: str = "",
     discovery_preview: dict | None = None,
     youtube_preview: dict | None = None,
+    youtube_terms_plan: dict | None = None,
     preset: str = "",
 ) -> str:
     """新增或编辑 Scout 的 9 阶段配置页（对齐 design/scout-editor-v3.png）。
@@ -1128,9 +1147,15 @@ def render_scout_editor(
             yt_filters,
             visible=(effective_path == "creator" and selected_is_youtube),
             preview_action=(f'/scouts/{scout["scout_id"]}/preview-youtube' if is_edit else "/scouts/preview-youtube"),
+            terms_action=(f'/scouts/{scout["scout_id"]}/preview-youtube-terms' if is_edit else "/scouts/preview-youtube-terms"),
             key_file=getattr(wb, "youtube_api_key_file", None),
         )
         if youtube_discovery_ui is not None and effective_path == "creator"
+        else ""
+    )
+    youtube_terms_html = (
+        youtube_discovery_ui.render_terms_plan_block(youtube_terms_plan)
+        if youtube_discovery_ui is not None and youtube_terms_plan
         else ""
     )
     youtube_preview_html = (
@@ -1279,7 +1304,7 @@ def render_scout_editor(
             f'<input id="f-op-file" type="text" name="source_operator_file" value="{e(operator_default)}" data-endpoint-field="operator_file" placeholder="留空则使用所选数据源的文件路径">'
             '<div class="hint">例如 <code>fixtures/m2/simulated-creator-base.json</code>；文件须带逐条授权出处记录。</div></div>'
             "</div>"
-            f"{discovery_filter_box}{youtube_preview_html}{youtube_filter_box}</div>"
+            f"{discovery_filter_box}{youtube_terms_html}{youtube_preview_html}{youtube_filter_box}</div>"
         )
     panel_source += (
         '<div class="field" style="margin-top:14px"><label for="f-manual-note">人工核查 / 合规备注</label>'
@@ -2612,7 +2637,12 @@ def render_run_detail(
         pathb_analysis_ui.render_run_block(run, wb=wb, replay_only=bool(getattr(wb, "replay_only", False)))
         if pathb_analysis_ui is not None else ""
     )
-    body = (head + in_progress_tip + err_tip + stats_strip + meta_card + compare_card + items_card
+    aggregate_link = (
+        f'<p style="margin:8px 0 0"><a class="btn" href="/pathb/aggregate?scout_id={e(run["scout_id"])}">跨视频需求聚合（本 Scout）</a></p>'
+        if pathb_aggregate_ui is not None and run.get("connector") == "youtube_public_api"
+        else ""
+    )
+    body = (head + in_progress_tip + err_tip + stats_strip + meta_card + compare_card + items_card + aggregate_link
             + creator_discovery_ui.render_run_block(run) + yt_block + analysis_block)
     return render_page(f"运行 {run_id}", body, active_tab="batches", notice=notice, error=error)
 

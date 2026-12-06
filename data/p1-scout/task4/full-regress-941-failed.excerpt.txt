@@ -1,0 +1,30 @@
+摘录说明（如实）
+- 来源：2026-12-06T17:13:29Z–17:22:31Z 的全量回归，941 项，失败 1 项，exit=1。
+- 原始日志 data/p1-scout/task4/full-regress.log 已被随后启动的新一轮全量回归覆盖（同一文件名，启动前未先留副本，属操作疏漏）。
+- 以下为失败当时从原日志读出的片段原文（grep -n "^FAIL: test_page_separates" -A 22 的输出，行宽截断至 220 字符），不是完整日志。
+- 同一时段的元数据保留在 full-regress.meta / full-regress-after.meta 的新一轮内容之前，见下方抄录。
+
+=== 原日志片段 ===
+8:FAIL: test_page_separates_budget_deferral_from_real_failures (test_scout_schedule.ScheduleTests.test_page_separates_budget_deferral_from_real_failures)
+9-----------------------------------------------------------------------
+10-Traceback (most recent call last):
+11-  File "/Volumes/ExternalSD/projects/pigsy-scout/tests/test_scout_schedule.py", line 426, in test_page_separates_budget_deferral_from_real_failures
+12-    self.assertIn("部分失败", row(failed["run_id"]))
+13-    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+14-AssertionError: '部分失败' not found in '<code>sch-b1bf198a5ef0</code></td><td>2026-12-07T12:30:00Z → 2026-12-07T12:30:00Z</td><td>tick</td><td>预算已用完，剩余待续</td><td>5</td><td><form method="post" action="/schedules/runs/sch-
+15-
+16-----------------------------------------------------------------------
+17-Ran 941 tests in 541.641s
+18-
+19-FAILED (failures=1)
+20-版本 intent-mnb-1+d256ac84d447
+（其后为识别模块的样本统计输出，与失败无关，略）
+
+=== 当时读到的元数据 ===
+start 2026-12-06T17:13:29Z
+aa2f6e2
+133395a9f065e9ca7f885d28e10e0b050a8f76d7097bbfee6b57530669fd2be1  data/p1-scout/task4/code-sha256.txt
+end 2026-12-06T17:22:31Z
+after 2026-12-06T17:22:31Z
+133395a9f065e9ca7f885d28e10e0b050a8f76d7097bbfee6b57530669fd2be1  data/p1-scout/task4/code-sha256.txt
+changed_files_after_run=0
