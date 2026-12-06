@@ -435,3 +435,260 @@ class AggregateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class IntentReadingTests(unittest.TestCase):
+    """意图判读、需求对象选择与视频上下文（全部为合成的类比样例，不含真实评论原文）。"""
+
+    NOW = "2026-12-07T12:00:00Z"
+    VID = "vidINT000001"
+    TITLE = "Building a Dado Jig for the Router"
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self.wb, _key, self.run1, self.item, _vid = _setup_workbench(self.tmp)
+        self.svc = agg.PathBAggregateService(self.wb)
+        self._lexicon = AggregateTests._lexicon.__get__(self)
+        self._lexicon(
+            {"细条夹具": ["thin strip jig"], "数据槽夹具": ["dado jig"], "木工夹具": ["jig", "fixture"], "台锯": ["table saw"]},
+            {"开槽": ["dado"], "直切": ["straight"]},
+        )
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def _add(self, comment, text, *, video=VID, published="2026-11-20T10:00:00Z", cid="UCfan9"):
+        aid = "ana-" + hashlib.sha256(f"intent|{video}|{comment}".encode()).hexdigest()[:40]
+        signal = {"published_at": published, "comment_url": f"https://y.example/c/{comment}",
+                  "video_url": f"https://y.example/watch?v={video}"}
+        with contextlib.closing(sqlite3.connect(self.wb.db_path)) as conn, conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO pathb_analyses (analysis_id, source_kind, video_id, comment_id, run_id, item_key, "
+                "evidence_url, video_url, author_display, text, signal_json, intent_json, screen_json, supplements_json, "
+                "decision, status, data_class, expires_at, analyzed_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pat', ?, ?, '{}', '{}', '[]', 'hold', 'candidate', 'operational', "
+                "'2099-01-01T00:00:00Z', '2026-12-03T10:00:00Z', '2026-12-03T10:00:00Z')",
+                (aid, pathb_analysis.KIND_YOUTUBE, video, comment, self.run1, ITEM, signal["comment_url"],
+                 signal["video_url"], text, json.dumps(signal)),
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO pathb_comment_items (run_id, item_key, video_id, comment_id, author_display, "
+                "author_channel_id, text_original, fetched_at, expires_at) VALUES (?, ?, ?, ?, 'Pat', ?, ?, "
+                "'2026-12-03T10:00:00Z', '2099-01-01T00:00:00Z')",
+                (self.run1, ITEM, video, comment, cid, text),
+            )
+
+    def _snapshot(self, *, expires="2099-01-01T00:00:00Z", purged=None, scout_id="scout-b1", title=TITLE):
+        payload = json.dumps({"channels": [{"matched_videos": [{"video_id": self.VID, "title": title}]}]})
+        with contextlib.closing(sqlite3.connect(self.wb.db_path)) as conn, conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO youtube_snapshots (snapshot_id, scout_id, source_id, query_params_json, queried_at, "
+                "expires_at, videos_total, unique_channels, payload_json, payload_sha256, purged_at) VALUES "
+                "('snap-001', ?, 'src-yt-test', '{}', '2026-12-01T00:00:00Z', ?, 1, 1, ?, 'sha', ?)",
+                (scout_id, expires, payload, purged),
+            )
+
+    def _members(self, text, **kwargs):
+        self._add("c1", text, **kwargs)
+        view = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW)
+        self.assertEqual(len(view["groups"]), 1)
+        return view["groups"][0]["members"][0]
+
+    def test_keyword_matches_whole_word_only_and_longest_label_wins(self):
+        self.assertEqual(agg.match_facet("my jigsaw slipped", {"木工夹具": ["jig"]}), (agg.UNLABELED, []))
+        self.assertEqual(agg.match_facet("two jigs & a fixture", {"木工夹具": ["jig", "fixture"]}), ("木工夹具", ["jig", "fixture"]))
+        self.assertEqual(agg.match_facet("买了夹具", {"夹具": ["夹具"]}), ("夹具", ["夹具"]))
+        self.assertEqual(agg.match_facet("a Thin  Strip Jig", {"木工夹具": ["jig"], "细条夹具": ["thin strip jig"]}),
+                         ("木工夹具", ["jig", "thin strip jig"]), msg="match_facet 仍返回全部命中；选标签用 best_facet")
+        self.assertEqual(agg.best_facet("a thin strip jig", {"木工夹具": ["jig"], "细条夹具": ["thin strip jig"]}),
+                         ("细条夹具", ["thin strip jig"]))
+
+    def test_generic_words_and_creator_actions_are_not_demand(self):
+        for text in ("Thanks for your time and effort to make these videos",
+                     "I need to watch this again later",
+                     "Making a few slots would help Matchfit users",
+                     "I made three of these last year",
+                     "That can help my order"):
+            with self.subTest(text=text):
+                self.assertEqual(agg.read_intent(text)["intent"], agg.INTENT_UNKNOWN)
+                self.assertEqual(agg.read_intent(text)["signals"], [])
+
+    def test_first_person_make_is_diy_including_curly_apostrophes(self):
+        for text in ("I’m gonna build one of these tonight",
+                     "I\u2019ll be making a pair for the shop",
+                     "On my 'to make' list.",
+                     "Been meaning to make a few and this pushed me to start",
+                     "Now I should stop being lazy and go make one",
+                     "I need to catch up with making one first, then I'll make this too"):
+            with self.subTest(text=text):
+                self.assertEqual(agg.read_intent(text)["intent"], agg.INTENT_DIY)
+        self.assertTrue(all(s["rule"] == agg.INTENT_DIY for s in agg.read_intent("I'm going to build this")["signals"]))
+
+    def test_purchase_patterns_and_existing_product_mentions(self):
+        for text in ("Can I pay you to build me one?",
+                     "Do you take commissions? I'd be interested in buying one.",
+                     "Where can I buy this? I need two.",
+                     "Are these for sale as a finished unit?",
+                     "Do you sell these? How much are they?"):
+            with self.subTest(text=text):
+                self.assertEqual(agg.read_intent(text)["intent"], agg.INTENT_PURCHASE)
+        for text in ("It's even easier to buy the undersized bits made for plywood",
+                     "This brand makes a handy guide block. That was my impulse buy last year.",
+                     "I've just got this table saw and love it",
+                     "The track saw is great; highly recommended for anyone who can justify it",
+                     "I bought one of these two years ago",
+                     "You should just buy the commercial version instead of building it"):
+            with self.subTest(text=text):
+                reading = agg.read_intent(text)
+                self.assertNotEqual(reading["intent"], agg.INTENT_PURCHASE)
+                self.assertTrue(reading["existing_product"])
+                self.assertIn("existing_product", [s["rule"] for s in reading["signals"]])
+
+    def test_to_make_list_is_not_treated_as_existing_product(self):
+        reading = agg.read_intent("On my 'to make' list for the dovetail jig")
+        self.assertEqual(reading["intent"], agg.INTENT_DIY)
+        self.assertFalse(reading["existing_product"])
+        self._snapshot()
+        m = self._members("On my to make list for the thin strip jig")
+        self.assertEqual((m["product"], m["product_alternates"]), ("细条夹具", []))
+
+    def test_digital_requests_and_creator_requests_are_not_purchase(self):
+        self.assertEqual(agg.read_intent("It would be good to have a cut list for this")["intent"], agg.INTENT_DIGITAL)
+        self.assertEqual(agg.read_intent("Can you share the dimensions as a PDF?")["intent"], agg.INTENT_DIGITAL)
+        self.assertEqual(agg.read_intent("Any chance you have a link for the template? I'm building one now")["intent"],
+                         agg.INTENT_DIY, msg="既自制又求资料时主意图取自制")
+        self.assertEqual(agg.read_intent("Please make a pastel one next")["intent"], agg.INTENT_OTHER)
+        self.assertIn("请博主制作", agg.read_intent("Please make a pastel one next")["signals"][0]["label"])
+
+    def test_purchase_uncertainties_joking_tone_and_old_comment(self):
+        reading = agg.read_intent("Can I pay you to make me one lol", published_at="2026-11-20T10:00:00Z", now=self.NOW)
+        self.assertEqual(reading["uncertainties"], ["带调侃语气，未必是认真的购买请求"])
+        reading = agg.read_intent("Do you do commissions? I would be interested in buying one.",
+                                  published_at="2019-10-22T10:00:00Z", now=self.NOW)
+        self.assertTrue(any(u.startswith("评论发布已超过 180 天") for u in reading["uncertainties"]), reading["uncertainties"])
+        self.assertIn("购买对象用「one / this」指代，具体产品需结合视频核实", reading["uncertainties"])
+        self.assertEqual(agg.read_intent("I'd like to buy two of these, shipping to Ireland",
+                                         published_at="2026-12-01T10:00:00Z", now=self.NOW)["uncertainties"], [])
+
+    def test_object_named_in_comment_beats_video_context(self):
+        self._snapshot()
+        m = self._members("Thanks for the thin strip jig. I'm going to make this as soon as I use my table saw again!")
+        self.assertEqual((m["intent"], m["product"], m["product_basis"]), (agg.INTENT_DIY, "细条夹具", agg.BASIS_COMMENT))
+        # 评论没写用途：按视频标题推断并标注来源
+        self.assertEqual((m["use"], m["use_basis"]), ("开槽", agg.BASIS_CONTEXT))
+        self.assertIn("table saw", [w for a in m["product_alternates"] for w in a["words"]])
+        self.assertEqual(m["product_alternates"][0]["note"], agg.ALTERNATE_EXISTING)
+
+    def test_demonstrative_object_uses_video_title_and_is_marked_as_inferred(self):
+        self._snapshot()
+        m = self._members("I must build this!")
+        self.assertEqual((m["intent"], m["product"], m["product_basis"]), (agg.INTENT_DIY, "数据槽夹具", agg.BASIS_CONTEXT))
+        self.assertEqual(m["use"], "开槽")
+        self.assertEqual(m["video_title"], self.TITLE)
+        self.assertFalse(m["context_unavailable"])
+
+    def test_video_context_needs_a_demand_expression(self):
+        self._snapshot()
+        m = self._members("Beautiful filming, always a pleasure to watch")
+        self.assertEqual((m["intent"], m["product"], m["product_basis"]), (agg.INTENT_UNKNOWN, agg.UNLABELED, agg.BASIS_NONE))
+        self.assertEqual(m["video_title"], "")
+        # 没有需求表达时，提及的在售品照常标注为产品，但意图不是购买
+        m = self._members("This brand makes a handy guide block")
+        self.assertEqual((m["intent"], m["product_basis"]), (agg.INTENT_OTHER, agg.BASIS_NONE))
+
+    def test_expired_purged_or_foreign_snapshot_is_not_used(self):
+        for kwargs in ({"expires": "2026-12-06T00:00:00Z"}, {"purged": "2026-12-05T00:00:00Z"}, {"scout_id": "scout-other"}):
+            with self.subTest(**kwargs):
+                self._snapshot(**kwargs)
+                self._add("c-" + str(len(kwargs)) + kwargs.get("expires", "")[:6] + (kwargs.get("scout_id") or ""), "I'll be building one of these")
+                m = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW)["groups"][0]["members"][-1]
+                self.assertEqual((m["product"], m["product_basis"]), (agg.UNLABELED, agg.BASIS_NONE))
+                self.assertTrue(m["context_unavailable"])
+        with contextlib.closing(sqlite3.connect(self.wb.db_path)) as conn, conn:
+            conn.execute("DELETE FROM youtube_snapshots")
+            conn.execute("DELETE FROM pathb_analyses WHERE comment_id LIKE 'c-%'")
+        view = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW)
+        self.assertEqual(view["context_unavailable"], 0)
+
+    def test_object_after_verb_named_in_comment_wins_over_context(self):
+        self._snapshot()
+        m = self._members("Great video. I'll be building this jig this weekend")
+        self.assertEqual((m["product"], m["product_basis"], m["context_product"]),
+                         ("木工夹具", agg.BASIS_COMMENT, "数据槽夹具"))
+
+    def test_intent_filter_and_distribution(self):
+        self._add("c1", "I'd like to buy one of these")
+        self._add("c2", "I'm going to make one", cid="UCfan8")
+        self._add("c3", "Lovely video as always", cid="UCfan7")
+        view = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW)
+        self.assertEqual(view["by_intent"], {"purchase": 1, "diy": 1, "digital": 0, "other": 0, "unknown": 1})
+        self.assertEqual(view["totals"]["evidence"], 3)
+        only = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW, intent=agg.INTENT_PURCHASE)
+        self.assertEqual(only["totals"]["evidence"], 1)
+        self.assertEqual(only["evidence_before_filter"], 3)
+        self.assertEqual(only["by_intent"]["unknown"], 1, msg="分布按筛选前的全部可见证据统计")
+        self.assertEqual(only["intent_filter"], "purchase")
+        self.assertEqual(only["groups"][0]["purchase_count"], 1)
+        with self.assertRaises(agg.AggregateError):
+            self.svc.aggregate("scout-b1", decision="hold", now=self.NOW, intent="anything")
+
+    def test_manual_override_still_applies_and_is_shown(self):
+        self._add("c1", "I'd like to buy one of these, shipping to Ireland")
+        view = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW)
+        key = view["groups"][0]["members"][0]["evidence_key"]
+        split = self.svc.split("scout-b1", key, group_label="手动组", reason="运营核实为另一产品", by="op",
+                               data_class="operational", now=self.NOW)
+        m = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW)["groups"][0]["members"][0]
+        self.assertEqual((m["product"], m["auto_product"], m["intent"]), ("手动组", agg.UNLABELED, agg.INTENT_PURCHASE))
+        self.assertTrue(m["override"])
+        self.svc.restore("scout-b1", key, data_class="operational", now=self.NOW)
+        restored = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW)
+        self.assertEqual(restored["override_count"], 0)
+        self.assertEqual(restored["by_intent"]["purchase"], 1)
+        self.assertEqual(restored["groups"][0]["members"][0]["override"], None)
+
+    def test_revoked_evidence_is_excluded_from_intent_counts(self):
+        self._add("c1", "I'd like to buy one of these")
+        with contextlib.closing(sqlite3.connect(self.wb.db_path)) as conn, conn:
+            conn.execute("UPDATE runs SET summary_json = json_set(summary_json, '$.auth_blocked', true) WHERE run_id = ?",
+                         (self.run1,))
+        view = self.svc.aggregate("scout-b1", decision="hold", now=self.NOW)
+        self.assertEqual(view["by_intent"]["purchase"], 0)
+        self.assertEqual(view["totals"]["evidence"], 0)
+        self.assertTrue(view["excluded"]["access"])
+
+    def test_web_page_shows_intent_basis_filter_and_keeps_split_form(self):
+        self._snapshot()
+        self._add("c1", "Can I pay you to make me one lol")
+        self._add("c2", "On my 'to make' list.", cid="UCfan8")
+        self._add("c3", "Nice video", cid="UCfan7")
+        store = webstore.Store(Path(__file__).resolve().parent.parent / "fixtures" / "web-demo", "replay")
+        store.startup()
+        app = web.App(store, workbench=self.wb)
+        host = "127.0.0.1:8932"
+        status, _, body = app.get("/pathb/aggregate?scout_id=scout-b1&decision=hold", host)
+        html = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        assert_balanced_html(self, html)
+        self.assertIn('id="aggregate-intents"', html)
+        self.assertIn("实体购买意图 1", html)
+        self.assertIn('data-intent="purchase"', html)
+        self.assertIn("「Can I pay you to make me one lol」", html)
+        self.assertIn("带调侃语气，未必是认真的购买请求", html)
+        self.assertIn("视频上下文推断（视频标题", html)
+        self.assertIn('<th>意图与依据</th>', html)
+        self.assertIn('id="aggregate-intent-select"', html)
+        self.assertIn("评论里没有可识别的购买、自制或资料请求表达，未归类", html)
+        self.assertIn('action="/pathb/aggregate/split"', html)
+        status, _, body = app.get(f"/pathb/aggregate?scout_id=scout-b1&decision=hold&intent=purchase", host)
+        html = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        assert_balanced_html(self, html)
+        self.assertIn('id="aggregate-intent-filter"', html)
+        self.assertIn("共 1 条", html)
+        self.assertNotIn('data-intent="diy"', html)
+        self.assertIn("实体购买意图 1，自制意向 1", html)
+        status, _, body = app.get("/pathb/aggregate?scout_id=scout-b1&decision=hold&intent=bogus", host)
+        self.assertEqual(status, 200)
+        self.assertIn("意图筛选取值无效", body.decode("utf-8"))
+

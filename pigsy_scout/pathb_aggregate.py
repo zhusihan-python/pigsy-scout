@@ -7,11 +7,16 @@
 - 独立表达者按评论原始表的作者频道 ID 计数；只有显示名的单列（同名不保证同人），身份未知的单列，不计入独立人数。
 - 每条候选先按来源**当前**授权与保留期限复核：撤权或过期的候选不进入聚合，因此结果会随复核自动重算。
 - 人工拆分/改组保存为覆盖记录（带理由与操作人），下次计算时生效；可恢复自动归组。
+- 每条候选另判读意图（实体购买 / 自制 / 数字资料 / 非需求表达 / 未识别），只看评论本身，按子句给依据；
+  没有明确表达就留在「未识别」，不靠上下文补成需求。
+- 产品与用途标注依据来源：评论明确表达，或仅在对视频中的对象有需求表达时按视频标题推断；推断单独标注。
+  视频标题取自该运行绑定的 YouTube 快照，快照到期或已清理时不推断。
 """
 
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
 import sqlite3
@@ -64,9 +69,79 @@ OVERRIDE_ACTIONS = (OVERRIDE_SPLIT, OVERRIDE_RESTORE)
 # 转载/复制识别：归一化后达到此长度的相同文本视为同一份表达
 COPY_TEXT_MIN_LENGTH = 80
 
+# 意图判读与依据来源
+INTENT_PURCHASE = "purchase"
+INTENT_DIY = "diy"
+INTENT_DIGITAL = "digital"
+INTENT_OTHER = "other"
+INTENT_UNKNOWN = "unknown"
+INTENTS = (INTENT_PURCHASE, INTENT_DIY, INTENT_DIGITAL, INTENT_OTHER, INTENT_UNKNOWN)
+INTENT_LABELS = {
+    INTENT_PURCHASE: "实体购买意图", INTENT_DIY: "自制意向", INTENT_DIGITAL: "数字资料请求",
+    INTENT_OTHER: "非需求表达", INTENT_UNKNOWN: "未识别",
+}
+BASIS_COMMENT = "comment_explicit"
+BASIS_CONTEXT = "video_context"
+BASIS_NONE = "none"
+BASIS_LABELS = {BASIS_COMMENT: "评论明确表达", BASIS_CONTEXT: "视频上下文推断", BASIS_NONE: "未识别"}
+ALTERNATE_EXISTING = "已有商品或已持有"
+ALTERNATE_MENTION = "提及但非需求对象"
+ALTERNATE_LABELS = {ALTERNATE_EXISTING: "已有商品或已持有，不计为需求对象", ALTERNATE_MENTION: "提及但非需求对象"}
+SIGNAL_EXCERPT_LIMIT = 90
+
 _DIMENSION_RE = re.compile(r"\b(\d+(?:\.\d+)?(?:\s*/\s*\d+)?)\s*(mm|cm|m|in|inch|inches|\"|mil)\b", re.I)
 _QUANTITY_RE = re.compile(r"\b(\d{1,5})\s*(?:of these|of them|of those|pcs|pieces|units|sets?|packs?|copies)\b", re.I)
 _SET_OF_RE = re.compile(r"\bset of (\d{1,4})\b", re.I)
+
+# 关键词按整词匹配：英文关键词不压在更长的单词里（jig 不命中 jigsaw），允许复数 s；中文关键词不受影响
+_KEYWORD_EDGE = r"(?<![A-Za-z0-9_]){}(?![A-Za-z0-9_])"
+
+
+def _keyword_pattern(word: str) -> re.Pattern:
+    body = r"\s+".join(re.escape(part) for part in str(word).split())
+    return re.compile(_KEYWORD_EDGE.format(body + "(?:s)?"), re.I)
+
+
+# ---- 意图判读：全部针对评论文本的子句 ----
+_CLAUSE_SPLIT_RE = re.compile(r"(?<=[.!?;])\s+|\s*\n\s*")
+_AUX = (
+    "(?:really |definitely |def |finally |just |also |still |currently |now |am |be |been |will |have |to |gonna |"
+    "going to |need to |want to |wanna |must |should |can |could |would |catch up with |ll |ve |m |'m |'ll |'ve |"
+    "always wanted to |been meaning to |definitely going to )*"
+)
+_VERB = r"(?:mak(?:e|ing)|build(?:ing)?|creat(?:e|ing)|assembl(?:e|ing)|put together)"
+_FIRST_PERSON = r"(?:i|im|i'm|i am|ive|i've|i will|i'll|id|i'd|i would)"
+# 自制：第一人称 + 情态/副词 + 制作动词。单独的 make、need 等泛词不构成依据。
+_DIY_RE = re.compile(rf"\b{_FIRST_PERSON} {_AUX}{_VERB}\b", re.I)
+_DIY_LIST_RE = re.compile(r"\b(?:been (?:meaning|planning|wanting) to (?:make|build|create)|on my ['\"]?to[- ]make)\b", re.I)
+_DIY_GO_RE = re.compile(r"\bi\b[^.!?;]{0,30}\bgo (?:make|build)\b", re.I)
+# 实体购买：本人想买、愿付钱，或问博主是否出售/接单
+_PURCHASE_RE = re.compile(
+    r"\b(?:can (?:i|we) (?:pay|buy|purchase|order)|pay you|willing to pay|(?:i|i'd|i would|i will|i'll) "
+    r"(?:like to |want to |love to |am interested in )?(?:buy|purchase|order)(?:ing)?|interested in (?:buying|purchasing|ordering)|"
+    r"(?:do|does) you (?:do|take|accept|offer) commissions?|(?:do|does) you sell|(?:are|is) (?:these|they|this|it) "
+    r"(?:for sale|available|sold)|(?<!not )for sale|where can (?:i|we) (?:buy|get|find)|how much (?:is|are|does|do|would|will)|"
+    r"what(?:'s| is) the price|willing to buy|can (?:i|we) (?:buy|purchase|order) (?:one|this|it|these|them|a)|buying one)\b", re.I)
+# 已有商品或已持有：推荐在售品、回顾过往购买、已持有的工具。命中时不判为购买，提及的品名不计为需求对象。
+_EXISTING_RE = re.compile(
+    r"\b(?:(?:i|ive|i've|i have|we) (?:just |already |recently )?(?:bought|purchased|ordered|got (?:this|that|one|the|a|an|mine|it|myself)|"
+    r"picked (?:this|one|it) up)|easier to buy|instead of (?:buying|building|making)|impulse buy|(?:makes|sells) a|highly recommend(?:ed)?|"
+    r"recommend (?:anyone|it|this|them)|can'?t justify|don'?t (?:buy|need to buy)|not even think about|(?:use|using) my)\b", re.I)
+# 数字资料：切割清单、图纸、尺寸、教程
+_DIGITAL_RE = re.compile(r"\b(?:cut list|plans?|dimensions?|measurements?|templates?|tutorials?|tut|pdf)\b", re.I)
+_DIGITAL_ASK_RE = re.compile(r"\b(?:have|get|send|share|post|link|need|good to have|any chance|can (?:i|you|u)|where|how to)\b", re.I)
+# 请博主制作某物：内容点播还是求实物不明，归非需求表达并保留不确定项
+_CREATOR_REQUEST_RE = re.compile(r"\b(?:please|pls|plz|pl[s]+|can (?:you|u)|could you|would you)\b[^.!?;]{0,20}\bmake\b", re.I)
+_JOKING_RE = re.compile(r"\b(?:lol|lmao|haha+|jk|just kidding)\b|[😂🤣😆😅😉😋]", re.I)
+# 制作/购买动词后的宾语：代词（this/one/it…）说明对象指代视频中的东西
+_OBJECT_RE = re.compile(
+    rf"\b(?:{_VERB}|buy(?:ing)?|purchas(?:e|ing)|order(?:ing)?)\s+(?:me\s+)?(?:an? |the |my |one of |some of |a few of |up )*"
+    r"(?:\b(this|that|these|those|it|one|them|something)\b)?\s*([^.!?;]{0,40})", re.I)
+# 宾语片段到第一个从属连词/介词为止：「make this as soon as I use my table saw」的宾语是 this，不是台锯
+_OBJECT_CUT_RE = re.compile(
+    r"\b(?:as|when|if|so|then|before|after|until|because|and|but|or|to|for|with|on|in|at|of|first|next|right|right now|now)\b", re.I)
+# 评论发布超过这个天数时，购买意图带「发布已久」不确定项
+PURCHASE_STALE_DAYS = 180
 
 
 class AggregateError(Exception):
@@ -129,19 +204,159 @@ def lexicon_to_text(facet: dict) -> str:
 
 
 def match_facet(text: str, facet: dict) -> tuple[str, list[str]]:
-    """返回首个命中的标签及命中的全部关键词；未命中为「未识别」。"""
+    """返回首个命中的标签及命中的全部关键词；未命中为「未识别」。关键词按整词匹配，子串不算（jig 不命中 jigsaw）。"""
 
-    hay = (text or "").casefold()
     matched: list[str] = []
     label = UNLABELED
     for candidate, words in facet.items():
         for word in words:
-            if word.casefold() in hay:
+            if _keyword_pattern(word).search(text or ""):
                 if label == UNLABELED:
                     label = candidate
                 if word not in matched:
                     matched.append(word)
     return label, matched
+
+
+def best_facet(text: str, facet: dict) -> tuple[str, list[str]]:
+    """同 match_facet，但多个标签命中时取关键词最长的那个（细条切割夹具优先于木工夹具）。"""
+
+    hits = [(len(str(w).replace(" ", "")), i, label, str(w))
+            for i, (label, words) in enumerate(facet.items()) for w in words if _keyword_pattern(w).search(text or "")]
+    if not hits:
+        return UNLABELED, []
+    hits.sort(key=lambda h: (-h[0], h[1]))
+    best = hits[0]
+    return best[2], [w for _, _, label, w in sorted(hits, key=lambda h: (h[1], h[3])) if label == best[2]]
+
+
+def split_clauses(text: str) -> list[str]:
+    # 评论里的弯引号（I’m、I’ll）按直引号处理
+    return [c.strip() for c in _CLAUSE_SPLIT_RE.split(str(text or "").replace("\u2019", "'")) if c and c.strip()]
+
+
+def _excerpt(text: str) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= SIGNAL_EXCERPT_LIMIT else text[:SIGNAL_EXCERPT_LIMIT - 1] + "…"
+
+
+def read_clauses(text: str) -> list[dict]:
+    """把评论拆成子句，逐句标出意图规则、是否提及已有商品、制作/购买动词的宾语。"""
+
+    clauses = []
+    for index, raw in enumerate(split_clauses(text)):
+        rules = []
+        if _DIY_RE.search(raw) or _DIY_LIST_RE.search(raw) or _DIY_GO_RE.search(raw):
+            rules.append(INTENT_DIY)
+        if _PURCHASE_RE.search(raw):
+            rules.append(INTENT_PURCHASE)
+        if _DIGITAL_RE.search(raw) and _DIGITAL_ASK_RE.search(raw):
+            rules.append(INTENT_DIGITAL)
+        if _CREATOR_REQUEST_RE.search(raw):
+            rules.append("creator_request")
+        existing = bool(_EXISTING_RE.search(raw))
+        # 同一句里说「买 X 更省事」「与其买」是在推荐在售品，不是本人要买
+        if existing and INTENT_PURCHASE in rules:
+            rules.remove(INTENT_PURCHASE)
+        obj = _OBJECT_RE.search(raw)
+        object_chunk, demonstrative = "", ""
+        if obj:
+            demonstrative = (obj.group(1) or "").lower()
+            object_chunk = _OBJECT_CUT_RE.split(obj.group(2) or "", 1)[0].strip()
+        clauses.append({"index": index, "text": raw, "rules": rules, "existing": existing,
+                        "demand": any(r in (INTENT_PURCHASE, INTENT_DIY, INTENT_DIGITAL) for r in rules),
+                        "creator_request": "creator_request" in rules,
+                        "object_chunk": object_chunk, "demonstrative": demonstrative})
+    return clauses
+
+
+def read_intent(text: str, *, published_at: str = "", now: str = "") -> dict:
+    """按子句判读意图并给出依据。多种表达并存时取 实体购买 > 自制 > 数字资料 > 非需求表达；无依据即「未识别」。"""
+
+    clauses = read_clauses(text)
+    signals: list[dict] = []
+    for clause in clauses:
+        for rule in clause["rules"]:
+            label = "请博主制作（内容或实物不明）" if rule == "creator_request" else INTENT_LABELS[rule]
+            signals.append({"rule": rule, "label": label, "clause": _excerpt(clause["text"])})
+        if clause["existing"]:
+            signals.append({"rule": "existing_product", "label": "提及已有商品或已持有", "clause": _excerpt(clause["text"])})
+    found = [i for i in INTENTS if any(r == i for c in clauses for r in c["rules"])]
+    if found:
+        intent = found[0]
+    elif any(c["existing"] or c["creator_request"] for c in clauses):
+        intent = INTENT_OTHER
+    else:
+        intent = INTENT_UNKNOWN
+    uncertainties: list[str] = []
+    if intent == INTENT_PURCHASE:
+        purchase_clauses = [c["text"] for c in clauses if INTENT_PURCHASE in c["rules"]]
+        if any(_JOKING_RE.search(c) for c in purchase_clauses):
+            uncertainties.append("带调侃语气，未必是认真的购买请求")
+        # 购买的对象只是「one / this」这类指代，具体是什么要靠视频上下文
+        if any(c["demonstrative"] and not c["object_chunk"].strip() for c in clauses if INTENT_PURCHASE in c["rules"]):
+            uncertainties.append("购买对象用「one / this」指代，具体产品需结合视频核实")
+        if published_at and now:
+            try:
+                age_days = (datetime.fromisoformat(now.replace("Z", "+00:00"))
+                            - datetime.fromisoformat(published_at.replace("Z", "+00:00"))).days
+            except ValueError:
+                age_days = None
+            if age_days is not None and age_days > PURCHASE_STALE_DAYS:
+                uncertainties.append(f"评论发布已超过 {PURCHASE_STALE_DAYS} 天（{age_days} 天），当前是否仍有效未知")
+    existing = any(c["existing"] for c in clauses)
+    return {"intent": intent, "signals": signals, "uncertainties": uncertainties, "existing_product": existing,
+            # 对象靠指代或 unspecified 时，才允许用视频标题推断
+            "contextual": any(c["demand"] or c["creator_request"] for c in clauses)}
+
+
+def select_facet(clauses: list[dict], facet: dict, *, video_title: str, contextual: bool) -> dict:
+    """选出一个标签并说明依据来源。
+
+    1. 需求子句里制作/购买动词后的宾语；
+    2. 其余子句里的提及——有需求表达时跳过已有商品子句（已持有的工具不是需求对象），没有需求表达时照常取；
+    3. 视频标题——仅当评论对视频中的对象有需求表达而评论里没有可用提及；
+    4. 都没有则未识别。
+    """
+
+    def hit(text: str) -> tuple[str, list[str]]:
+        return best_facet(text, facet) if text else (UNLABELED, [])
+
+    alternates: list[dict] = []
+    context_label, context_words = hit(video_title) if contextual else (UNLABELED, [])
+    # 已有商品子句里的品名先全部记下：后面无论从哪一步选中，这些都不会被当成需求对象
+    if contextual:
+        for clause in clauses:
+            if clause["existing"]:
+                label, words = hit(clause["text"])
+                if label != UNLABELED and (label, ALTERNATE_EXISTING) not in {(a["label"], a["note"]) for a in alternates}:
+                    alternates.append({"label": label, "words": words, "note": ALTERNATE_EXISTING})
+    for clause in clauses:
+        if clause["demand"]:
+            # 「making the mitre saw jig」宾语写了名字；「building this jig」虽带名词，仍以评论里的词为准
+            label, words = hit(clause["object_chunk"])
+            if label != UNLABELED:
+                return {"label": label, "words": words, "basis": BASIS_COMMENT, "alternates": alternates,
+                        "context_label": context_label, "context_words": context_words}
+    for clause in clauses:
+        if clause["demand"] and not clause["existing"]:
+            label, words = hit(clause["text"])
+            if label != UNLABELED:
+                return {"label": label, "words": words, "basis": BASIS_COMMENT, "alternates": alternates,
+                        "context_label": context_label, "context_words": context_words}
+    for clause in clauses:
+        label, words = hit(clause["text"])
+        if label == UNLABELED:
+            continue
+        if clause["existing"] and contextual:
+            continue
+        return {"label": label, "words": words, "basis": BASIS_COMMENT, "alternates": alternates,
+                "context_label": context_label, "context_words": context_words}
+    if context_label != UNLABELED:
+        return {"label": context_label, "words": context_words, "basis": BASIS_CONTEXT, "alternates": alternates,
+                "context_label": context_label, "context_words": context_words}
+    return {"label": UNLABELED, "words": [], "basis": BASIS_NONE, "alternates": alternates,
+            "context_label": context_label, "context_words": context_words}
 
 
 def extract_specs(text: str) -> list[str]:
@@ -316,10 +531,47 @@ class PathBAggregateService:
         except Exception:
             raise AggregateError("Scout 不存在") from None
 
-    def _member(self, row: dict, lexicon: dict, override: dict | None) -> dict:
+    def _video_titles(self, scout_id: str, run: dict, now: str | None) -> dict[str, str]:
+        """该运行绑定的 YouTube 快照里的视频标题。快照不属于本 Scout、已清理、已过期或无法解析时不返回。"""
+
+        snapshot_id = str((run.get("summary") or {}).get("snapshot_id") or "")
+        if not snapshot_id:
+            return {}
+        try:
+            with self.store._conn() as conn:
+                row = conn.execute(
+                    "SELECT scout_id, expires_at, purged_at, payload_json FROM youtube_snapshots WHERE snapshot_id = ?",
+                    (snapshot_id,),
+                ).fetchone()
+        except sqlite3.OperationalError:
+            return {}
+        if row is None or row["scout_id"] != scout_id or row["purged_at"] or not row["payload_json"]:
+            return {}
+        at = now or now_iso()
+        if not (str(row["expires_at"]) > at):
+            return {}
+        try:
+            payload = json.loads(row["payload_json"])
+        except ValueError:
+            return {}
+        titles = {}
+        for channel in payload.get("channels") or []:
+            for video in channel.get("matched_videos") or []:
+                if video.get("video_id") and video.get("title"):
+                    titles[str(video["video_id"])] = html.unescape(str(video["title"]))
+        return titles
+
+    def _member(self, row: dict, lexicon: dict, override: dict | None, video_title: str, now: str | None) -> dict:
         text = str(row.get("text") or "")
-        product, matched_product = match_facet(text, lexicon.get("product") or {})
-        use, matched_use = match_facet(text, lexicon.get("use") or {})
+        signal = row.get("signal") or {}
+        reading = read_intent(text, published_at=str(signal.get("published_at") or ""), now=now or now_iso())
+        clauses = read_clauses(text)
+        chosen_product = select_facet(clauses, lexicon.get("product") or {}, video_title=video_title,
+                                      contextual=reading["contextual"])
+        chosen_use = select_facet(clauses, lexicon.get("use") or {}, video_title=video_title,
+                                  contextual=reading["contextual"])
+        product, matched_product = chosen_product["label"], chosen_product["words"]
+        use, matched_use = chosen_use["label"], chosen_use["words"]
         auto_product = product
         if override:
             product = override["group_label"]
@@ -327,7 +579,6 @@ class PathBAggregateService:
         id_class, identity_key = identity_class(
             self.store.author_channel_id(row["video_id"], row["comment_id"]), row.get("author_display") or ""
         )
-        signal = row.get("signal") or {}
         return {
             "evidence_key": evidence_key(row["video_id"], row["comment_id"]),
             "analysis_id": row["analysis_id"],
@@ -350,6 +601,19 @@ class PathBAggregateService:
             "use": use,
             "matched_product": matched_product,
             "matched_use": matched_use,
+            "product_basis": chosen_product["basis"],
+            "use_basis": chosen_use["basis"],
+            "product_alternates": chosen_product["alternates"],
+            "context_product": chosen_product["context_label"],
+            "context_use": chosen_use["context_label"],
+            "video_title": video_title if reading["contextual"] else "",
+            # 评论想推断上下文但快照不可用：不推断，单列出来
+            "context_unavailable": bool(reading["contextual"] and not video_title),
+            "intent": reading["intent"],
+            "intent_label": INTENT_LABELS[reading["intent"]],
+            "intent_signals": reading["signals"],
+            "uncertainties": reading["uncertainties"],
+            "existing_product": reading["existing_product"],
             "specs": specs,
             "spec_signature": "；".join(specs),
             "override": dict(override) if override else None,
@@ -358,11 +622,16 @@ class PathBAggregateService:
         }
 
     def aggregate(self, scout_id: str, *, data_class: str = "operational", decision: str = "review",
-                  now: str | None = None) -> dict:
-        """现算需求组。授权、期限、词表、覆盖记录或候选有变化，下一次调用即体现。"""
+                  now: str | None = None, intent: str = "") -> dict:
+        """现算需求组。授权、期限、词表、覆盖记录或候选有变化，下一次调用即体现。
+
+        `intent` 非空时只保留该意图的证据；意图分布按筛选前的全部可见证据统计。
+        """
 
         if decision not in value_screen.DECISIONS:
             raise AggregateError("候选结论取值无效")
+        if intent and intent not in INTENTS:
+            raise AggregateError("意图筛选取值无效")
         scout = self._scout(scout_id)
         lexicon = self.store.get_lexicon(scout_id)
         overrides = {o["evidence_key"]: o for o in self.store.list_overrides(scout_id, data_class)}
@@ -376,6 +645,7 @@ class PathBAggregateService:
         skipped_archived = 0
         seen: dict[str, dict] = {}
         duplicates: list[dict] = []
+        titles_by_run: dict[str, dict[str, str]] = {}
 
         for run in runs:
             for row in self.analysis.store.list_analyses(run_id=run["run_id"], source_kind=analysis_mod.KIND_YOUTUBE):
@@ -401,11 +671,22 @@ class PathBAggregateService:
                     seen[key]["run_ids"].append(run["run_id"])
                     duplicates.append({"evidence_key": key, "run_id": run["run_id"], "video_id": row["video_id"]})
                     continue
-                seen[key] = self._member(row, lexicon, overrides.get(key))
+                if run["run_id"] not in titles_by_run:
+                    titles_by_run[run["run_id"]] = self._video_titles(scout_id, run, now)
+                seen[key] = self._member(
+                    row, lexicon, overrides.get(key),
+                    titles_by_run[run["run_id"]].get(row["video_id"], ""), now,
+                )
                 seen[key]["run_ids"] = [run["run_id"]]
 
-        members = list(seen.values())
-        copied_count = mark_copies(members)
+        all_members = list(seen.values())
+        by_intent = {i: sum(1 for m in all_members if m["intent"] == i) for i in INTENTS}
+        by_basis = {b: {f: sum(1 for m in all_members if m[f"{f}_basis"] == b) for f in FACETS}
+                    for b in (BASIS_COMMENT, BASIS_CONTEXT, BASIS_NONE)}
+        context_unavailable = sum(1 for m in all_members if m["context_unavailable"])
+        # 转载标注要在筛选前做全量比较，筛选后的视图才不会把被筛掉的原始表达漏掉
+        copied_count = mark_copies(all_members)
+        members = [m for m in all_members if not intent or m["intent"] == intent]
         for member in members:
             member.pop("text", None)
 
@@ -443,13 +724,19 @@ class PathBAggregateService:
                 "spec_subgroups": subgroups,
                 "spec_conflict": sum(1 for sig in by_spec if sig) > 1,
                 "basis": sorted({w for m in group_members for w in m["matched_product"] + m["matched_use"]}),
+                "by_intent": {i: sum(1 for m in group_members if m["intent"] == i) for i in INTENTS},
+                "purchase_count": sum(1 for m in group_members if m["intent"] == INTENT_PURCHASE),
+                "product_basis": {b: sum(1 for m in group_members if m["product_basis"] == b)
+                                  for b in (BASIS_COMMENT, BASIS_CONTEXT, BASIS_NONE)},
+                "context_unavailable": sum(1 for m in group_members if m["context_unavailable"]),
                 "manual_count": sum(1 for m in group_members if m["override"]),
                 "members": sorted(
                     group_members,
                     key=lambda m: (m["is_copy"], m["identity_class"] != "channel", m["author_display"], m["video_id"]),
                 ),
             })
-        groups.sort(key=lambda g: (-g["expressers"], -g["evidence_count"], g["product"], g["use"]))
+        # 表达实体购买意图的组排前，其余沿用原顺序
+        groups.sort(key=lambda g: (-g["purchase_count"], -g["expressers"], -g["evidence_count"], g["product"], g["use"]))
         return {
             "scout_id": scout_id,
             "scout_name": scout.get("name") or scout_id,
@@ -465,6 +752,12 @@ class PathBAggregateService:
             "copies": copied_count,
             "override_applied": sum(1 for m in members if m["override"]),
             "duplicates": duplicates,
+            "intent_filter": intent,
+            "intent_filter_label": INTENT_LABELS[intent] if intent else "",
+            "by_intent": by_intent,
+            "by_basis": by_basis,
+            "context_unavailable": context_unavailable,
+            "evidence_before_filter": len(all_members),
             "excluded": {"by_decision": skipped_decision, "other_data_class": skipped_class,
                          "archived": skipped_archived, "access": excluded_access},
             "groups": groups,

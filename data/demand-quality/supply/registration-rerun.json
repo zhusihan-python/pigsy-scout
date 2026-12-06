@@ -1,0 +1,258 @@
+{
+ "registered": [
+  {
+   "db": "jig",
+   "group": {
+    "product": "细条切割夹具",
+    "use": "细条切割",
+    "evidence": 1,
+    "expressers": 1,
+    "by_intent": {
+     "purchase": 0,
+     "diy": 1,
+     "digital": 0,
+     "other": 0,
+     "unknown": 0
+    }
+   },
+   "source_id": "sup-e87b07927d30a8c2acf2c4ff",
+   "created": false,
+   "repeat_created": false,
+   "match": "exact",
+   "url": "https://www.rockler.com/rockler-thin-rip-table-saw-jig",
+   "title": "Rockler Thin-Rip Table Saw Jig（Item #70948）",
+   "market": "美国 Rockler 官网",
+   "price": "39.99",
+   "currency": "USD",
+   "observed_at": "2026-12-06T17:50:30Z",
+   "status": "verify",
+   "status_label": "待核实",
+   "basis": [
+    "已有现货尚未比较实际用途：有现货不等于已满足"
+   ],
+   "fresh_exact": 1,
+   "cost": {
+    "amount": 39.99,
+    "currency": "USD",
+    "source_id": "sup-e87b07927d30a8c2acf2c4ff"
+   },
+   "cost_state": "known"
+  },
+  {
+   "db": "desk",
+   "group": {
+    "product": "桌面收纳盒",
+    "use": "桌面收纳",
+    "evidence": 3,
+    "expressers": 3,
+    "by_intent": {
+     "purchase": 1,
+     "diy": 1,
+     "digital": 0,
+     "other": 1,
+     "unknown": 0
+    }
+   },
+   "source_id": "sup-e1466b974e4d75f330dbb88c",
+   "created": false,
+   "repeat_created": false,
+   "match": "similar",
+   "url": "https://www.amazon.com/dp/B0FDFZD8MX",
+   "title": "Solid Walnut Wood Desk Drawer Organizer – 1/2 Tier Desktop Storage Box（Amazon B0FDFZD8MX）",
+   "market": "Amazon 美国站 第三方卖家",
+   "price": "460.09",
+   "currency": "CNY",
+   "observed_at": "2026-12-06T17:52:11Z",
+   "status": "verify",
+   "status_label": "待核实",
+   "basis": [
+    "没有未过期的现货（精确命中）来源，无法判断是否已满足",
+    "只有相似品：相似不等于满足，也不等于缺口"
+   ],
+   "fresh_exact": 0,
+   "cost": null,
+   "cost_state": "unknown"
+  },
+  {
+   "db": "holdout",
+   "group": {
+    "product": "木工夹具",
+    "use": "未识别",
+    "evidence": 5,
+    "expressers": 5,
+    "by_intent": {
+     "purchase": 1,
+     "diy": 2,
+     "digital": 0,
+     "other": 0,
+     "unknown": 2
+    }
+   },
+   "source_id": "sup-7a32216e57c66e3d54582934",
+   "created": false,
+   "repeat_created": false,
+   "match": "similar",
+   "url": "https://www.zeiners.com/doit/tools.html",
+   "title": "Do-It Professional Wire Former（5501）",
+   "market": "美国 Zeiners 官网",
+   "price": "209.99",
+   "currency": "USD",
+   "observed_at": "2026-12-06T17:50:26Z",
+   "status": "verify",
+   "status_label": "待核实",
+   "basis": [
+    "没有未过期的现货（精确命中）来源，无法判断是否已满足",
+    "只有相似品：相似不等于满足，也不等于缺口"
+   ],
+   "fresh_exact": 0,
+   "cost": null,
+   "cost_state": "unknown"
+  },
+  {
+   "db": "holdout",
+   "group": {
+    "product": "木工夹具",
+    "use": "未识别",
+    "evidence": 5,
+    "expressers": 5,
+    "by_intent": {
+     "purchase": 1,
+     "diy": 2,
+     "digital": 0,
+     "other": 0,
+     "unknown": 2
+    }
+   },
+   "source_id": "sup-320a2fd2a21d5848015e35b5",
+   "created": false,
+   "repeat_created": false,
+   "match": "similar",
+   "url": "https://fishing3d.com/p/wire-bending-jig",
+   "title": "Fishing3D Wire Bending Jig（F3D-WS-JIG，3D 打印文件）",
+   "market": "美国 Fishing3D 官网（数字商品）",
+   "price": "6",
+   "currency": "USD",
+   "observed_at": "2026-12-06T17:50:28Z",
+   "status": "verify",
+   "status_label": "待核实",
+   "basis": [
+    "没有未过期的现货（精确命中）来源，无法判断是否已满足",
+    "只有相似品：相似不等于满足，也不等于缺口"
+   ],
+   "fresh_exact": 0,
+   "cost": null,
+   "cost_state": "unknown"
+  }
+ ],
+ "unlinked_or_blocked": [
+  {
+   "item": "Milescraft DrillBlock 等三款钻孔导向块",
+   "url": "https://milescraft.com/product/drillblock/",
+   "http": 403,
+   "result": "受阻：Cloudflare 拒绝访问，未绕过；搜索摘要中的价格未经一手核实，不登记"
+  },
+  {
+   "item": "Grovemade Wood Desk Shelf（胡桃木桌面临时收纳架）",
+   "url": "https://grovemade.com/product/wood-desk-shelf/",
+   "http": 403,
+   "result": "受阻：Cloudflare 拒绝访问，未绕过；不登记"
+  },
+  {
+   "item": "Barlow's Tackle 台式线材弯制器目录",
+   "url": "https://barlowstackle.com/tools-for-fishing-and-for-making-luring-fishing-lures/table-top-wire-benders",
+   "http": 404,
+   "result": "受阻：搜索给出的链接不存在；首页可访问但无法把价格对应到具体型号，不登记"
+  },
+  {
+   "item": "lurepartsonline.com 线材工具目录",
+   "url": "https://www.lurepartsonline.com/Lure-Making/Wire-Wire-Forms-Tools",
+   "http": 0,
+   "result": "受阻：连接被重置"
+  },
+  {
+   "item": "Etsy / Wayfair / Walmart / Target / Container Store 桌面收纳搜索页",
+   "url": "见 fetch-log.txt D7、D9–D12",
+   "http": "超时 / 429 / 机器人验证页",
+   "result": "受阻：未取得商品数据，不登记"
+  }
+ ],
+ "fetch_log": [
+  "J1-barlows 2026-12-06T17:50:13Z 404 https://barlowstackle.com/tools-for-fishing-and-for-making-luring-fishing-lures/table-top-wire-benders 35879 1.826349",
+  "J2-milescraft 2026-12-06T17:50:14Z 403 https://milescraft.com/product/drillblock/ 86 1.008505",
+  "D1-grovemade 2026-12-06T17:50:15Z 403 https://grovemade.com/product/wood-desk-shelf/ 2174 1.019345",
+  "J3-barlows-root 2026-12-06T17:50:25Z 200 https://barlowstackle.com/ 37245 1.948023",
+  "J4-zeiners 2026-12-06T17:50:26Z 200 https://www.zeiners.com/doit/tools.html 5201 1.455085",
+  "J5-lureparts 2026-12-06T17:50:27Z 000 https://www.lurepartsonline.com/Lure-Making/Wire-Wire-Forms-Tools 0 0.854180",
+  "J6-fishing3d 2026-12-06T17:50:28Z 200 https://fishing3d.com/p/wire-bending-jig 2149 1.499586",
+  "J7-rockler 2026-12-06T17:50:30Z 200 https://www.rockler.com/rockler-thin-rip-table-saw-jig 130191 1.335015",
+  "D2-balolo 2026-12-06T17:50:30Z 000 https://balolo.io/products/walnut-desk-dock 0 0.143936",
+  "D3-ikea 2026-12-06T17:50:30Z 000 https://www.ikea.com/us/en/p/lagkap desk top white-70498892/ 0 0.000000",
+  "D4-woolnut 2026-12-06T17:51:07Z 404 https://www.woolnut.com/products/desk-collection 58871 3.043843",
+  "D5-journey 2026-12-06T17:51:07Z 000 https://journey-official.com/products/desk-organizer 0 0.138689",
+  "D6-nativeunion 2026-12-06T17:51:08Z 404 https://www.nativeunion.com/collections/desk 90075 1.633295",
+  "D7-etsy 2026-12-06T17:51:33Z 000 https://www.etsy.com/market/solid_walnut_desk_organizer 0 25.006271",
+  "D8-ikea-search 2026-12-06T17:51:35Z 200 https://www.ikea.com/us/en/search/?q=desk%20organizer 124935 1.335411",
+  "D9-containerstore 2026-12-06T17:51:36Z 307 https://www.containerstore.com/s/desk-organizers/1 5645 0.820199",
+  "D10-wayfair 2026-12-06T17:51:36Z 429 https://www.wayfair.com/keyword.php?keyword=wood+desk+organizer 5929 0.674059",
+  "D11-walmart 2026-12-06T17:51:37Z 200 https://www.walmart.com/blocked?url=L3NlYXJjaD9xPXdvb2QrZGVzaytvcmdhbml6ZXI=&uuid=ac0d1d19-f19d-11f1-bf8c-dd32bde703a3&vid=&g=b 3173 0.673535",
+  "D12-target 2026-12-06T17:51:38Z 200 https://www.target.com/s?searchTerm=wood+desk+organizer 35829 1.227857",
+  "D13-hippodream 2026-12-06T17:51:39Z 000 https://hippodream.com/products/wood-desk-organizer 0 0.450340",
+  "D14-grovemade2 2026-12-06T17:51:39Z 403 https://grovemade.com/desk-shelf-system/ 2175 0.639893",
+  "D15-amazon 2026-12-06T17:51:41Z 200 https://www.amazon.com/s?k=solid+walnut+desk+organizer 199144 1.683193",
+  "D16-amazon-B0FDFZD8MX 2026-12-06T17:52:11Z 200 https://www.amazon.com/dp/B0FDFZD8MX 316093 2.095690"
+ ],
+ "counts_jig": {
+  "before": {
+   "pathb_supply_sources": 1,
+   "pathb_supply_comparisons": 0,
+   "pathb_supply_decisions": 0,
+   "pathb_supply_tasks": 0,
+   "pathb_demands": 0,
+   "pathb_analyses": 21
+  },
+  "after": {
+   "pathb_supply_sources": 1,
+   "pathb_supply_comparisons": 0,
+   "pathb_supply_decisions": 0,
+   "pathb_supply_tasks": 0,
+   "pathb_demands": 0,
+   "pathb_analyses": 21
+  }
+ },
+ "counts_desk": {
+  "before": {
+   "pathb_supply_sources": 1,
+   "pathb_supply_comparisons": 0,
+   "pathb_supply_decisions": 0,
+   "pathb_supply_tasks": 0,
+   "pathb_demands": 0,
+   "pathb_analyses": 11
+  },
+  "after": {
+   "pathb_supply_sources": 1,
+   "pathb_supply_comparisons": 0,
+   "pathb_supply_decisions": 0,
+   "pathb_supply_tasks": 0,
+   "pathb_demands": 0,
+   "pathb_analyses": 11
+  }
+ },
+ "counts_holdout": {
+  "before": {
+   "pathb_supply_sources": 3,
+   "pathb_supply_comparisons": 1,
+   "pathb_supply_decisions": 2,
+   "pathb_supply_tasks": 1,
+   "pathb_demands": 0,
+   "pathb_analyses": 32
+  },
+  "after": {
+   "pathb_supply_sources": 3,
+   "pathb_supply_comparisons": 1,
+   "pathb_supply_decisions": 2,
+   "pathb_supply_tasks": 1,
+   "pathb_demands": 0,
+   "pathb_analyses": 32
+  }
+ }
+}

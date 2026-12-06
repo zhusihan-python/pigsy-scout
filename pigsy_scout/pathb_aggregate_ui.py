@@ -5,6 +5,8 @@
 - POST /pathb/aggregate/split                            把一条证据拆到指定组（须填理由与操作人）
 - POST /pathb/aggregate/restore                          撤销该证据的人工拆分
 - POST /pathb/aggregate/lexicon                          保存该 Scout 的产品/用途词表（版本递增）
+
+?intent= 可只看某一意图的证据（purchase / diy / digital / other / unknown）
 """
 
 from __future__ import annotations
@@ -70,10 +72,46 @@ def _identity_badge(member: dict) -> str:
     return '<span class="tag tag-muted" title="无作者频道 ID 且未显示昵称">身份未知</span>'
 
 
+def _intent_cell(m: dict) -> str:
+    """意图、命中的子句依据与不确定项。依据是评论子句的摘录，只有授权与期限复核通过的证据才会到这里。"""
+
+    e = _views().e
+    cls = "tag tag-warn" if m["intent"] == core.INTENT_PURCHASE else "tag tag-muted"
+    parts = [f'<span class="{cls}" data-intent="{e(m["intent"])}">{e(m["intent_label"])}</span>']
+    for signal in m["intent_signals"]:
+        parts.append(f'<div class="muted" data-signal="{e(signal["rule"])}">{e(signal["label"])}：「{e(signal["clause"])}」</div>')
+    if not m["intent_signals"]:
+        parts.append('<div class="muted">评论里没有可识别的购买、自制或资料请求表达，未归类</div>')
+    for note in m["uncertainties"]:
+        parts.append(f'<div class="muted">不确定：{e(note)}</div>')
+    return "".join(parts)
+
+
+def _basis_text(m: dict) -> str:
+    """归并依据：产品与用途各自来自评论明确表达、视频上下文推断，还是未识别。"""
+
+    e = _views().e
+    out = []
+    for facet in core.FACETS:
+        label = m[facet]
+        words = m[f"matched_{facet}"]
+        basis = core.BASIS_LABELS[m[f"{facet}_basis"]]
+        if label == core.UNLABELED and not words:
+            out.append(f'{core.FACET_LABELS[facet]}：未识别')
+        else:
+            source = f'视频标题「{e(m["video_title"])}」' if m[f"{facet}_basis"] == core.BASIS_CONTEXT else "评论"
+            out.append(f'{core.FACET_LABELS[facet]}「{e(label)}」：{basis}（{source}命中 {e("、".join(words))}）')
+        if m[f"{facet}_basis"] != core.BASIS_CONTEXT and m[f"context_{facet}"] != core.UNLABELED:
+            out.append(f'{core.FACET_LABELS[facet]}（视频上下文）：{e(m[f"context_{facet}"])}，评论未据此归类')
+    for alt in m["product_alternates"]:
+        out.append(f'{core.FACET_LABELS["product"]}「{e(alt["label"])}」：{core.ALTERNATE_LABELS[alt["note"]]}（命中 {e("、".join(alt["words"]))}）')
+    return "；".join(out)
+
+
 def _member_row(m: dict, scout_id: str, data_class: str, decision: str = "review") -> str:
     e = _views().e
     override = m.get("override")
-    basis = "、".join(m["matched_product"] + m["matched_use"]) or "词表未命中"
+    basis = _basis_text(m)
     if override:
         basis += f'；<span class="tag tag-warn">人工改组</span> 原自动归组「{e(override["auto_label"])}」，理由：{e(override["reason"])}（{e(override["by"])}）'
     back = aggregate_url(scout_id, data_class=data_class, decision=decision)  # 操作后回到当前结论视图
@@ -108,11 +146,16 @@ def _member_row(m: dict, scout_id: str, data_class: str, decision: str = "review
         f'入池 {e((m["analyzed_at"] or "")[:10] or "—")}</div>'
         f'<div class="muted">来源运行：{e("、".join(m["run_ids"]))}</div></td>'
         f'<td>{e(m["excerpt"])}</td>'
+        f'<td>{_intent_cell(m)}</td>'
         f'<td class="muted">{basis}</td>'
         f'<td>{e(m["spec_signature"] or "—")}</td>'
         f'<td>{actions}</td>'
         f'</tr>'
     )
+
+
+def _intent_breakdown(by_intent: dict) -> str:
+    return "，".join(f"{core.INTENT_LABELS[i]} {by_intent[i]}" for i in core.INTENTS)
 
 
 def render_groups(view: dict, *, data_class: str) -> str:
@@ -141,6 +184,15 @@ def render_groups(view: dict, *, data_class: str) -> str:
         f'已有归档引用 {excluded.get("archived", 0)} 条。</p>'
         + (f'<div class="notice notice-warn" id="aggregate-excluded"><strong>按当前授权与期限排除：</strong><ul>{access_rows}</ul></div>'
            f'<p class="muted">撤权或到期后重新打开即重算，被排除的证据不再出现在任何组里。</p>' if access_rows else "")
+        + f'<p id="aggregate-intents">意图（筛选前的全部可见证据 {view["evidence_before_filter"]} 条）：{e(_intent_breakdown(view["by_intent"]))}；'
+        f'产品依据：评论明确 {view["by_basis"][core.BASIS_COMMENT]["product"]} 条 · 视频上下文推断 {view["by_basis"][core.BASIS_CONTEXT]["product"]} 条 · '
+        f'未识别 {view["by_basis"][core.BASIS_NONE]["product"]} 条'
+        + (f' · <span class="tag tag-muted">视频快照不可用、未推断 {view["context_unavailable"]} 条</span>' if view["context_unavailable"] else "")
+        + '</p>'
+        + (f'<div class="notice notice-info" id="aggregate-intent-filter">当前只显示意图为「{e(view["intent_filter_label"])}」的证据，'
+           f'共 {totals["evidence"]} 条；意图判读只看评论本身，未识别的不计入任何一类。</div>' if view.get("intent_filter") else "")
+        + '<p class="muted">意图只按评论里明确写出的表达判读；提及已有商品、推荐在售品、求图纸或教程、打算自制都不算实体购买意图。'
+          '产品或用途来自视频标题时会标为「视频上下文推断」。</p>'
         + (f'<div class="notice notice-info" id="aggregate-nolexicon">当前 Scout 还没有产品/用途词表，全部候选落在「未识别」。'
            f'请在下方填写词表后保存。</div>' if view["lexicon_empty"] else "")
         + f'<p class="muted">{e(view.get("funnel_note") or "")}。</p>'
@@ -169,6 +221,10 @@ def render_groups(view: dict, *, data_class: str) -> str:
             + (f' · 身份未知 {g["unknown_identity"]} 条' if g["unknown_identity"] else "")
             + (f' · 转载/复制 {g["copies"]} 条（不另计）' if g.get("copies") else "")
             + (f' · 人工改组 {g["manual_count"]} 条' if g["manual_count"] else "")
+            + (f' · <span class="tag tag-warn">其中实体购买意图 {g["purchase_count"]} 条</span>' if g["purchase_count"] else "")
+            + f'<br>意图分布：{e(_intent_breakdown(g["by_intent"]))}'
+            + f'<br>产品依据：评论明确 {g["product_basis"][core.BASIS_COMMENT]} 条 · 视频上下文推断 {g["product_basis"][core.BASIS_CONTEXT]} 条 · 未识别 {g["product_basis"][core.BASIS_NONE]} 条'
+            + (f' · <span class="tag tag-muted">视频快照不可用、未推断 {g["context_unavailable"]} 条</span>' if g["context_unavailable"] else "")
             + f'<br>归并依据：{e("、".join(g["basis"]) or "词表未命中（人工指定）")}</p>'
             + (f'<div class="notice notice-warn" id="spec-conflict-{e(g["group_id"])}">规格冲突：组内有 '
                f'{len([s for s in g["spec_subgroups"] if s["spec"] != "规格未提及"])} 种不同规格，已按规格分开，不合并计数。</div>'
@@ -176,7 +232,7 @@ def render_groups(view: dict, *, data_class: str) -> str:
             + '<table><thead><tr><th>规格</th><th>证据</th><th>独立表达者</th></tr></thead>'
             f'<tbody>{"".join(sub_rows)}</tbody></table>'
             + '<details><summary>查看证据与人工拆分</summary>'
-            '<table><thead><tr><th>表达者</th><th>证据链接与时间</th><th>原文摘录</th><th>归并依据</th><th>规格</th><th>人工纠错</th></tr></thead>'
+            '<table><thead><tr><th>表达者</th><th>证据链接与时间</th><th>原文摘录</th><th>意图与依据</th><th>归并依据</th><th>规格</th><th>人工纠错</th></tr></thead>'
             f'<tbody>{"".join(_member_row(m, scout_id, data_class, view["decision"]) for m in g["members"])}</tbody></table></details>'
             f'</section>'
         )
@@ -187,7 +243,8 @@ def render_lexicon_form(scout_id: str, view: dict) -> str:
     e = _views().e
     return (
         '<section class="card" id="aggregate-lexicon"><h3 style="margin-top:0">归组词表（每行「标签: 关键词, 关键词」）</h3>'
-        '<p class="muted">关键词按原文不区分大小写匹配。保存后版本递增，聚合结果立即重算；人工拆分不受词表变更影响。</p>'
+        '<p class="muted">关键词按整词、不区分大小写匹配（jig 不命中 jigsaw，复数自动兼容）。保存后版本递增，聚合结果立即重算；人工拆分不受词表变更影响。</p>'
+        '<p class="muted">产品词表同时用于视频标题：评论用「this / one」指代视频里的东西时，按标题推断并标注来源；评论里写了名字的以评论为准。</p>'
         '<form method="post" action="/pathb/aggregate/lexicon">'
         f'<input type="hidden" name="scout_id" value="{e(scout_id)}">'
         f'<input type="hidden" name="back" value="{e(aggregate_url(scout_id, data_class=view["data_class"]))}">'
@@ -212,11 +269,16 @@ def render_body(app, view: dict, *, data_class: str) -> str:
     dec_opts = "".join(
         f'<option value="{code}"{" selected" if code == view["decision"] else ""}>{e(label)}</option>' for code, label in DECISIONS
     )
+    intent_opts = '<option value=""' + (' selected' if not view.get("intent_filter") else "") + '>全部意图</option>' + "".join(
+        f'<option value="{code}"{" selected" if code == view.get("intent_filter") else ""}>{e(core.INTENT_LABELS[code])}</option>'
+        for code in core.INTENTS
+    )
     toolbar = (
         '<form method="get" action="/pathb/aggregate" class="inline-form" id="aggregate-toolbar">'
         f'<select name="scout_id">{opts}</select>'
         f'<select name="data_class" aria-label="数据类别">{class_opts}</select>'
         f'<select name="decision" aria-label="候选结论">{dec_opts}</select>'
+        f'<select name="intent" aria-label="意图筛选" id="aggregate-intent-select">{intent_opts}</select>'
         '<button type="submit" class="btn">查看聚合</button></form>'
     )
     body = (
@@ -240,7 +302,8 @@ def _get_page(app, _groups, query, _form):
         return _page(app, "跨视频需求聚合", '<section class="card"><p class="muted">还没有 Scout。</p></section>',
                      notice=str(query.get("msg") or ""), error=str(query.get("err") or ""))
     try:
-        view = svc.aggregate(scout_id, data_class=data_class, decision=_form_str(query, "decision") or "review")
+        view = svc.aggregate(scout_id, data_class=data_class, decision=_form_str(query, "decision") or "review",
+                             intent=_form_str(query, "intent"))
     except core.AggregateError as exc:
         return _page(app, "跨视频需求聚合", f'<section class="card"><div class="notice notice-danger">{_views().e(str(exc))}</div></section>',
                      error=str(query.get("err") or ""))
