@@ -43,6 +43,7 @@ DEFAULT_FILTERS = {
     "followers_min": None,
     "followers_max": None,
     "max_pages": DEFAULT_MAX_PAGES,
+    "published_days": None,
 }
 
 # 多关键词探测：种子词与扩展规则的数量上限，以及扩展去重后的词表总量上限（预算硬顶）。
@@ -50,6 +51,8 @@ MAX_SEED_TERMS = 8
 MAX_EXPANSION_RULES = 8
 MAX_TERMS = 40
 MAX_TERM_LENGTH = 200
+# 仅看近期视频：search.list 的 publishedAfter 取「查询时刻向前 N 天」，本地硬顶 365 天。
+MAX_PUBLISHED_DAYS = 365
 SEED_PLACEHOLDER = "{seed}"
 TERM_SOURCE_SEED = "种子词"
 TERM_SOURCE_QUERY = "关键词"
@@ -246,6 +249,9 @@ def normalize_filters(raw: dict | None, *, require_query: bool = True) -> dict:
         max_pages = DEFAULT_MAX_PAGES
     if max_pages > MAX_PAGES_LIMIT:
         raise YouTubeConfigError(f"单次最多查询 {MAX_PAGES_LIMIT} 页（每页 50 条视频）")
+    published_days = _parse_int_opt(src.get("published_days"), "仅看近几天", minimum=1)
+    if published_days is not None and published_days > MAX_PUBLISHED_DAYS:
+        raise YouTubeConfigError(f"「仅看近几天」最多 {MAX_PUBLISHED_DAYS} 天")
 
     return {
         "query": query,
@@ -255,7 +261,21 @@ def normalize_filters(raw: dict | None, *, require_query: bool = True) -> dict:
         "followers_min": lo,
         "followers_max": hi,
         "max_pages": max_pages,
+        "published_days": published_days,
     }
+
+
+def published_after(filters: dict, queried_at: str) -> str:
+    """按查询时刻算出 publishedAfter（RFC 3339，UTC）。未设置「仅看近几天」时返回空串，即不加时间条件。"""
+
+    norm = normalize_filters(filters, require_query=True)
+    days = norm["published_days"]
+    if not days:
+        return ""
+    moment = datetime.fromisoformat(str(queried_at).replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return (moment - timedelta(days=days)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _parse_term_list(raw, label: str, *, max_items: int) -> list[str]:
@@ -358,13 +378,18 @@ def canonical_query_params(filters: dict) -> dict:
 
     norm = normalize_filters(filters, require_query=True)
     if is_multi_term(norm):
-        return {
+        params = {
             "seed_terms": norm["seed_terms"],
             "expansion_rules": norm["expansion_rules"],
             "terms": [t["term"] for t in expand_terms(norm)],
             "max_pages": norm["max_pages"],
         }
-    return {"query": norm["query"], "max_pages": norm["max_pages"]}
+    else:
+        params = {"query": norm["query"], "max_pages": norm["max_pages"]}
+    if norm["published_days"]:
+        # 未设置时不写入该键，旧版快照的参数哈希不变
+        params["published_days"] = norm["published_days"]
+    return params
 
 
 def _http_get_json(
@@ -465,6 +490,7 @@ def _search_term(
     opener,
     timeout: float,
     before_request,
+    published_after: str = "",
 ) -> tuple[list[dict], int, int]:
     """对单个词执行 search.list 分页查询，返回（按 videoId 去重的命中、成功返回的页数、原始条数）。"""
 
@@ -479,6 +505,8 @@ def _search_term(
             "q": term,
             "maxResults": str(PAGE_SIZE),
         }
+        if published_after:
+            params["publishedAfter"] = published_after
         if page_token:
             params["pageToken"] = page_token
         payload = _http_get_json(
@@ -631,6 +659,7 @@ def fetch_youtube_public(
                 opener=opener,
                 timeout=timeout,
                 before_request=before_request,
+                published_after=published_after(norm, now_iso),
             )
         except YouTubeFetchError as exc:
             if not multi:

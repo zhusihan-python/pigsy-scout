@@ -24,7 +24,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from . import pathb_analysis as analysis_mod
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import ocds
 from . import value_screen
@@ -152,6 +152,31 @@ class AggregateError(Exception):
 
 def now_iso() -> str:
     return ocds.format_utc(datetime.now(timezone.utc).replace(microsecond=0))
+
+
+MAX_RECENT_DAYS = 3650
+RECENT_CHOICES = ((0, "发布时间不限"), (30, "近 30 天"), (90, "近 90 天"), (180, "近 180 天"))
+
+
+def in_recent_window(published_at: str, collected_at: str, days: int) -> bool:
+    """评论发布时间是否落在「采集时刻向前 days 天」之内，两端都算在内。
+
+    发布时间或采集时间缺失、无法解析时返回 False：缺时间的证据不冒充近期。
+    """
+
+    if not published_at or not collected_at or days <= 0:
+        return False
+    try:
+        published = datetime.fromisoformat(str(published_at).replace("Z", "+00:00"))
+        collected = datetime.fromisoformat(str(collected_at).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=timezone.utc)
+    if collected.tzinfo is None:
+        collected = collected.replace(tzinfo=timezone.utc)
+    start = collected - timedelta(days=days)
+    return start <= published <= collected
 
 
 def evidence_key(video_id: str, comment_id: str) -> str:
@@ -622,16 +647,19 @@ class PathBAggregateService:
         }
 
     def aggregate(self, scout_id: str, *, data_class: str = "operational", decision: str = "review",
-                  now: str | None = None, intent: str = "") -> dict:
+                  now: str | None = None, intent: str = "", recent_days: int = 0) -> dict:
         """现算需求组。授权、期限、词表、覆盖记录或候选有变化，下一次调用即体现。
 
         `intent` 非空时只保留该意图的证据；意图分布按筛选前的全部可见证据统计。
+        `recent_days` 大于 0 时只保留发布时间在「采集时刻（入池时间）向前 N 天」内的证据；发布时间缺失的不算近期。
         """
 
         if decision not in value_screen.DECISIONS:
             raise AggregateError("候选结论取值无效")
         if intent and intent not in INTENTS:
             raise AggregateError("意图筛选取值无效")
+        if isinstance(recent_days, bool) or not isinstance(recent_days, int) or not 0 <= recent_days <= MAX_RECENT_DAYS:
+            raise AggregateError("近期筛选天数无效")
         scout = self._scout(scout_id)
         lexicon = self.store.get_lexicon(scout_id)
         overrides = {o["evidence_key"]: o for o in self.store.list_overrides(scout_id, data_class)}
@@ -687,6 +715,12 @@ class PathBAggregateService:
         # 转载标注要在筛选前做全量比较，筛选后的视图才不会把被筛掉的原始表达漏掉
         copied_count = mark_copies(all_members)
         members = [m for m in all_members if not intent or m["intent"] == intent]
+        recent_before = len(members)
+        for member in members:
+            # 入池时间即该评论的采集时刻（读取与判读在同一步完成）
+            member["collected_at"] = member["analyzed_at"]
+            member["recent"] = in_recent_window(member["published_at"], member["collected_at"], recent_days) if recent_days else None
+        members = [m for m in members if not recent_days or m["recent"]]
         for member in members:
             member.pop("text", None)
 
@@ -754,6 +788,9 @@ class PathBAggregateService:
             "duplicates": duplicates,
             "intent_filter": intent,
             "intent_filter_label": INTENT_LABELS[intent] if intent else "",
+            "recent_filter": recent_days,
+            "recent_before": recent_before,
+            "recent_missing_time": sum(1 for m in all_members if not m["published_at"]),
             "by_intent": by_intent,
             "by_basis": by_basis,
             "context_unavailable": context_unavailable,

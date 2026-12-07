@@ -10,6 +10,11 @@
 - 每次判定追加一行（带输入指纹），补入证据后重算可追溯两次决定。
 - 供给核实任务存独立表：同一组同时最多一条未关闭任务，重复操作不重复建任务，
   不进入商业验证任务与商机漏斗。
+- 国内供应商成本核查另存独立表：只登记厂家公开阶梯价（公开参考）或实际报价（实报），
+  零售价、零或非有限单价拒绝登记。按目标数量核算可用单价与批次成本（十进制、按分舍入）；
+  低于起订量、跨币种、过期、起订量未知、规格未核对一致一律不可用；税、运、打样、包装任一
+  未含时批次总成本保持未知，不按零处理。公开参考与实报分列，不合并、不替换上面的现货最低价。
+- 市场对照（同类但不是本需求）永远不算目标需求可用，不进入估算，只给参考货值。
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ import sqlite3
 import uuid
 from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -134,7 +140,55 @@ CREATE TABLE IF NOT EXISTS pathb_supply_tasks (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pathb_supply_tasks_open
     ON pathb_supply_tasks (scout_id, data_class, group_id) WHERE status = 'open';
+CREATE TABLE IF NOT EXISTS pathb_supplier_costs (
+    cost_id      TEXT PRIMARY KEY,
+    scout_id     TEXT NOT NULL,
+    data_class   TEXT NOT NULL,
+    group_id     TEXT NOT NULL,
+    relation     TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    supplier     TEXT NOT NULL,
+    url          TEXT NOT NULL,
+    observed_at  TEXT NOT NULL,
+    valid_until  TEXT NOT NULL DEFAULT '',
+    channel      TEXT NOT NULL,
+    currency     TEXT NOT NULL,
+    unit         TEXT NOT NULL,
+    spec_text    TEXT NOT NULL DEFAULT '',
+    spec_state   TEXT NOT NULL DEFAULT 'unknown',
+    difference   TEXT NOT NULL DEFAULT '',
+    moq          INTEGER,
+    tiers_json   TEXT NOT NULL,
+    tax          TEXT NOT NULL,
+    freight      TEXT NOT NULL,
+    sample       TEXT NOT NULL,
+    packaging    TEXT NOT NULL,
+    note         TEXT NOT NULL DEFAULT '',
+    fingerprint  TEXT NOT NULL,
+    recorded_at  TEXT NOT NULL,
+    recorded_by  TEXT NOT NULL DEFAULT '',
+    UNIQUE (scout_id, data_class, group_id, fingerprint)
+);
 """
+
+RELATION_MATCHED = "matched"
+RELATION_MARKET = "market"
+RELATION_LABELS = {RELATION_MATCHED: "匹配本需求", RELATION_MARKET: "市场对照（不匹配本需求）"}
+KIND_REFERENCE = "reference"
+KIND_QUOTE = "quote"
+KIND_LABELS = {KIND_REFERENCE: "公开参考", KIND_QUOTE: "实报"}
+COST_KINDS = (KIND_REFERENCE, KIND_QUOTE)
+CHANNELS = ("factory", "wholesale", "trade", "unknown")
+CHANNEL_LABELS = {"factory": "厂家", "wholesale": "批发", "trade": "贸易商", "unknown": "渠道未知"}
+SPEC_MATCHED, SPEC_DIFFERENT, SPEC_UNKNOWN = "matched", "different", "unknown"
+SPEC_STATES = (SPEC_MATCHED, SPEC_DIFFERENT, SPEC_UNKNOWN)
+# 顺序即表单默认项在前：未核对在前，避免默认就算核对一致
+SPEC_LABELS = {SPEC_UNKNOWN: "规格未核对", SPEC_DIFFERENT: "规格有差异", SPEC_MATCHED: "规格一致"}
+CENT = Decimal("0.01")
+INCLUDED, SEPARATE, UNKNOWN = "included", "separate", "unknown"
+MISSING_ITEMS = {"tax": "税", "freight": "运费", "sample": "打样", "packaging": "包装"}
+ITEM_LABELS = {INCLUDED: "已含", SEPARATE: "另计", UNKNOWN: "未知"}
+MAX_COST_TEXT = {"supplier": 80, "unit": 10, "spec": 300, "difference": 300, "note": 300}
 
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _CLASS_LABELS = {"simulated": "模拟", "operational": "真实", "recorded": "录制"}
@@ -219,6 +273,47 @@ def check_price(raw, currency: str) -> tuple[float | None, str]:
     if not code:
         return None, ""  # 有金额无币种：不能当作已知成本
     return value, code
+
+
+def parse_unit_price(raw: str) -> Decimal:
+    """阶梯单价：有限且大于 0 的十进制数。零占位、负数、NaN、无穷一律拒绝。"""
+
+    try:
+        price = Decimal(str(raw or "").strip().replace(",", ""))
+    except InvalidOperation:
+        raise SupplyError("单价须为数字") from None
+    if not price.is_finite() or price <= 0:
+        raise SupplyError("单价须为大于 0 的数字：零占位、负数或非有限值不能登记为成本")
+    return price
+
+
+def round_cent(amount: Decimal) -> str:
+    """金额按分显式舍入（四舍五入），返回十进制字符串。"""
+
+    return str(amount.quantize(CENT, rounding=ROUND_HALF_UP))
+
+
+def check_tiers(raw: str, moq: int | None) -> tuple[int, list[dict]]:
+    """解析阶梯价「数量档:单价」，每行一档。返回 (起订量, 档位)；起订量以首档为准，与填写的 MOQ 不一致即拒绝。"""
+
+    tiers: list[tuple[int, Decimal]] = []
+    for line in str(raw or "").replace("\r", "\n").split("\n"):
+        parts = [p.strip() for p in re.split(r"[:：\t]+|\s+", line.strip()) if p.strip()]
+        if not parts:
+            continue
+        if len(parts) != 2 or not parts[0].replace(",", "").isdigit():
+            raise SupplyError(f"阶梯价格式无法识别：{line.strip()[:30]}（每行一档，写成 数量:单价）")
+        if int(parts[0].replace(",", "")) < 1:
+            raise SupplyError("阶梯价的数量须不小于 1")
+        tiers.append((int(parts[0].replace(",", "")), parse_unit_price(parts[1])))
+    if not tiers:
+        raise SupplyError("请至少填写一档阶梯价；没有价格请不要登记成本")
+    if [q for q, _ in tiers] != sorted({q for q, _ in tiers}):
+        raise SupplyError("阶梯价的数量档须递增且不重复")
+    first = tiers[0][0]
+    if moq is not None and moq != first:
+        raise SupplyError(f"首档起量（{first}）必须等于起订量（{moq}）")
+    return first, [{"min_qty": q, "price": format(p, "f")} for q, p in tiers]
 
 
 class PathBSupplyStore:
@@ -361,6 +456,29 @@ class PathBSupplyStore:
                 raise SupplyError(f"供给核实任务 #{task_id} 不存在或已关闭")
             saved = conn.execute("SELECT * FROM pathb_supply_tasks WHERE task_id = ?", (task_id,)).fetchone()
         return dict(saved)
+
+    def add_supplier_cost(self, row: dict) -> tuple[dict, bool]:
+        cols = ("cost_id", "scout_id", "data_class", "group_id", "relation", "kind", "supplier", "url", "observed_at",
+                "valid_until", "channel", "currency", "unit", "spec_text", "spec_state", "difference", "moq", "tiers_json", "tax",
+                "freight", "sample", "packaging", "note", "fingerprint", "recorded_at", "recorded_by")
+        with self._conn() as conn:
+            cur = conn.execute(
+                f"INSERT OR IGNORE INTO pathb_supplier_costs ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                tuple(row[c] for c in cols),
+            )
+            saved = conn.execute(
+                "SELECT * FROM pathb_supplier_costs WHERE scout_id = ? AND data_class = ? AND group_id = ? AND fingerprint = ?",
+                (row["scout_id"], row["data_class"], row["group_id"], row["fingerprint"]),
+            ).fetchone()
+        return dict(saved), cur.rowcount == 1
+
+    def list_supplier_costs(self, scout_id: str, data_class: str, group_id: str) -> list[dict]:
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM pathb_supplier_costs WHERE scout_id = ? AND data_class = ? AND group_id = ? "
+                "ORDER BY relation DESC, kind, observed_at, cost_id", (scout_id, data_class, group_id),
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def linked_demands(self, scout_id: str, data_class: str, video_ids: list[str]) -> list[dict]:
         """回链原估算：该 Scout、该数据类别下，命中同一视频的单条需求及其估算与验证任务。"""
@@ -507,6 +625,87 @@ class PathBSupplyService:
             "extra_json": json.dumps({"offers": len(offers), "priced_offers": len(priced)}, ensure_ascii=False),
             "fingerprint": fingerprint, "recorded_at": at, "recorded_by": operator,
         })
+
+    # ---------------------------------------------------------------- 国内供应商成本
+
+    def add_supplier_cost(self, scout_id: str, data_class: str, decision: str, group_id: str, form: dict, *,
+                          by: str, now: str | None = None) -> tuple[dict, bool]:
+        """登记国内供应商阶梯价（公开参考）或实际报价（实报）。零售价拒绝；缺项记为未知，不补零。"""
+
+        at = now or now_iso()
+        self._group(scout_id, data_class, decision, group_id, at)
+        operator = _required(by, "操作人", 40)
+        relation = _first(form.get("relation")) or RELATION_MATCHED
+        kind = _first(form.get("kind")) or KIND_REFERENCE
+        if relation not in (RELATION_MATCHED, RELATION_MARKET):
+            raise SupplyError("匹配关系取值无效")
+        if kind not in COST_KINDS:
+            raise SupplyError("成本来源类型取值无效")
+        channel = _first(form.get("channel")) or "unknown"
+        if channel == "retail":
+            raise SupplyError("零售价不能登记为成本：请登记厂家阶梯价或实际报价")
+        if channel not in CHANNELS:
+            raise SupplyError("渠道类型取值无效")
+        observed = parse_instant(_first(form.get("observed_at")))
+        if not observed:
+            raise SupplyError("请填写观察时间")
+        valid_until = parse_instant(_first(form.get("valid_until")))
+        currency = _first(form.get("currency")).strip().upper()
+        if not _CURRENCY_RE.fullmatch(currency):
+            raise SupplyError("币种须为 3 位字母代码（如 CNY）：没有币种不能登记成本")
+        spec_state = _first(form.get("spec_state")) or SPEC_UNKNOWN
+        if spec_state not in SPEC_STATES:
+            raise SupplyError("规格核对取值无效")
+        unit = _required(_first(form.get("unit")), "计价单位", MAX_COST_TEXT["unit"])
+        raw_moq = _first(form.get("moq")).replace(",", "").strip()
+        if raw_moq and not raw_moq.isdigit():
+            raise SupplyError("起订量须为正整数；未知请留空")
+        moq, tiers = check_tiers(_first(form.get("tiers")), int(raw_moq) if raw_moq else None)
+        items = {key: (_first(form.get(key)) or UNKNOWN) for key in MISSING_ITEMS}
+        bad = [k for k, v in items.items() if v not in (INCLUDED, SEPARATE, UNKNOWN)]
+        if bad:
+            raise SupplyError("税 / 运 / 打样 / 包装的取值无效")
+        fields = {
+            "relation": relation, "kind": kind, "supplier": _required(_first(form.get("supplier")), "供应商", MAX_COST_TEXT["supplier"]),
+            "url": check_url(_first(form.get("url"))), "observed_at": observed, "valid_until": valid_until, "channel": channel,
+            "currency": currency, "unit": unit, "spec_text": _text(_first(form.get("spec")), MAX_COST_TEXT["spec"]),
+            "spec_state": spec_state, "difference": _text(_first(form.get("difference")), MAX_COST_TEXT["difference"]), "moq": moq, "tiers": tiers, **items,
+            "note": _text(_first(form.get("note")), MAX_COST_TEXT["note"]),
+        }
+        fingerprint = _sha(fields)[:24]
+        return self.store.add_supplier_cost({
+            **fields, "tiers_json": json.dumps(tiers, ensure_ascii=False), "cost_id": "cost-" + fingerprint,
+            "scout_id": scout_id, "data_class": data_class, "group_id": group_id, "fingerprint": fingerprint,
+            "recorded_at": at, "recorded_by": operator,
+        })
+
+    def cost_check(self, scout_id: str, data_class: str, decision: str, group_id: str, quantity, *, currency: str = "",
+                   now: str | None = None) -> dict:
+        """按目标数量核算国内供应商成本。逐条给出可用与否及原因；不跨记录相加，不跨币种合并。"""
+
+        at = now or now_iso()
+        group = self._group(scout_id, data_class, decision, group_id, at)
+        try:
+            qty = int(str(quantity).replace(",", "").strip())
+        except ValueError:
+            raise SupplyError("目标数量须为正整数") from None
+        if qty < 1:
+            raise SupplyError("目标数量须为正整数")
+        want = str(currency or "").strip().upper()
+        if want and not _CURRENCY_RE.fullmatch(want):
+            raise SupplyError("币种须为 3 位字母代码")
+        rows = [check_cost_row(r, qty, want, at) for r in self.store.list_supplier_costs(scout_id, data_class, group_id)]
+        usable = [r for r in rows if r["usable"]]  # 市场对照永远不在其中
+        return {
+            "quantity": qty, "currency": want, "generated_at": at,
+            "reference": [r for r in rows if r["relation"] == RELATION_MATCHED and r["kind"] == KIND_REFERENCE],
+            "quote": [r for r in rows if r["relation"] == RELATION_MATCHED and r["kind"] == KIND_QUOTE],
+            "market": [r for r in rows if r["relation"] == RELATION_MARKET],
+            "usable_count": len(usable), "usable_currencies": sorted({r["currency"] for r in usable}),
+            # 估算入口只回链本需求的匹配记录；市场对照不进入估算
+            "demands": self.store.linked_demands(scout_id, data_class, [m["video_id"] for m in group["members"]])
+            if any(r["relation"] == RELATION_MATCHED for r in rows) else [],
+        }
 
     # ---------------------------------------------------------------- 比较
 
@@ -660,6 +859,8 @@ class PathBSupplyService:
             "sources": sources, "comparisons": rows, "lookups": lookups,
             "fresh_exact": len(fresh_exact), "gap_features": sorted(set(gap_features)),
             "cost": cost, "cost_state": cost_state,
+            "supplier_costs": [{**r, "tiers": json.loads(r["tiers_json"] or "[]")}
+                               for r in self.store.list_supplier_costs(scout_id, data_class, group_id)],
             "demands": self.store.linked_demands(scout_id, data_class, [m["video_id"] for m in group["members"]]),
             "decisions": self.store.list_decisions(scout_id, data_class, group_id),
             "tasks": self.store.list_tasks(scout_id, data_class, group_id),
@@ -715,6 +916,55 @@ class PathBSupplyService:
             raise SupplyError("该任务不属于当前需求组，不能在这里关闭")
         return self.store.close_task(int(task_id), outcome=_required(outcome, "核实结果", 500),
                                      by=str(by or ""), at=now or now_iso())
+
+
+def check_cost_row(row: dict, quantity: int, currency: str, now: str) -> dict:
+    """单条国内供应商成本在目标数量下的核算。任何一项不满足即不可用并写明原因；缺项不按零。
+
+    - 关系为市场对照：永远 usable=False，不进入估算；其余条件都满足时只给参考货值。
+    - 规格未核对一致（未核对或有差异）阻断：价格再合适也不能当作本需求的成本。
+    """
+
+    tiers = json.loads(row["tiers_json"] or "[]")
+    out = {**row, "tiers": tiers, "usable": False, "reason": "", "unit_price": None, "goods_amount": None,
+           "batch_amount": None, "missing": [], "reference_goods": None}
+    market = row["relation"] == RELATION_MARKET
+    if source_state(row, now) != "fresh":
+        out["reason"] = "资料已过期（超过 30 天）" if source_state(row, now) == "stale" else "观察时间缺失或晚于当前时间"
+        return out
+    if row["valid_until"] and _instant(row["valid_until"]) <= _instant(now):
+        out["reason"] = "报价有效期已过"
+        return out
+    if currency and row["currency"] != currency:
+        out["reason"] = f"币种不同（{row['currency']}），不与 {currency} 合并"
+        return out
+    if row["moq"] is None:
+        out["reason"] = "起订量未知，不能判断目标数量是否可下"
+        return out
+    if quantity < row["moq"]:
+        out["reason"] = f"低于起订量 {row['moq']} {row['unit']}"
+        return out
+    tier = max((t for t in tiers if t["min_qty"] <= quantity), key=lambda t: t["min_qty"], default=None)
+    if tier is None:
+        out["reason"] = "没有覆盖目标数量的价格档"
+        return out
+    goods = round_cent(Decimal(quantity) * Decimal(tier["price"]))
+    if market:
+        out["reference_goods"] = {"quantity": quantity, "unit_price": tier["price"], "goods": goods, "currency": row["currency"]}
+        out["reason"] = "市场对照：不匹配本需求，不算目标需求可用，不进入估算"
+        return out
+    if row["spec_state"] != SPEC_MATCHED:
+        out["reason"] = ("规格有差异，不能当作本需求的成本" if row["spec_state"] == SPEC_DIFFERENT
+                         else "规格未核对，核对一致前不能使用")
+        return out
+    out.update({"usable": True, "unit_price": tier["price"], "tier_min_qty": tier["min_qty"], "goods_amount": goods})
+    out["missing"] = [MISSING_ITEMS[k] + ITEM_LABELS.get(row.get(k), UNKNOWN) for k in MISSING_ITEMS if row.get(k) != INCLUDED]
+    out["batch_amount"] = None if out["missing"] else goods  # 缺项保持未知，不按零
+    return out
+
+
+def _instant(raw: str) -> datetime:
+    return datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
 
 
 def source_state(source: dict, now: str) -> str:

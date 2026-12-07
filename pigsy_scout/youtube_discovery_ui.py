@@ -62,6 +62,7 @@ def parse_filter_form(form: dict) -> dict | None:
         "followers_max": _form_str(form, "yt_followers_max").strip(),
         "max_pages": _form_str(form, "yt_max_pages", str(yt_discovery.DEFAULT_MAX_PAGES)).strip()
         or str(yt_discovery.DEFAULT_MAX_PAGES),
+        "published_days": _form_str(form, "yt_published_days").strip(),
     }
 
 
@@ -89,6 +90,7 @@ def filters_summary(filters: dict | None) -> list[tuple[str, str]]:
         ("频道公开国家（snippet.country）", country_text),
         ("公开订阅数区间", f"{sub_text}（3 位有效数字向下取整）"),
         ("单词查询页数", f"{f.get('max_pages', yt_discovery.DEFAULT_MAX_PAGES)} 页（每页最多 50 条视频）"),
+        ("仅看近几天（视频发布时间）", str(f["published_days"]) if f.get("published_days") else "不限"),
     ]
 
 
@@ -112,6 +114,7 @@ def render_filter_box(
     lo_val = "" if f.get("followers_min") in (None, "") else str(f.get("followers_min"))
     hi_val = "" if f.get("followers_max") in (None, "") else str(f.get("followers_max"))
     pages_val = str(f.get("max_pages") or yt_discovery.DEFAULT_MAX_PAGES)
+    days_val = "" if f.get("published_days") in (None, "") else str(f.get("published_days"))
     seeds = f.get("seed_terms") or []
     seeds_val = "\n".join(str(x) for x in seeds) if isinstance(seeds, list) else str(seeds)
     rules = f.get("expansion_rules") or []
@@ -151,6 +154,9 @@ def render_filter_box(
         f'</label>'
         f'<label>每个词查询页数（1–3 页，每页最多 50 条视频）'
         f'<input type="number" name="yt_max_pages" min="1" max="3" value="{e(pages_val)}">'
+        f'</label>'
+        f'<label>仅看近几天发布的视频（可留空＝不限；最多 {yt_discovery.MAX_PUBLISHED_DAYS} 天）'
+        f'<input type="number" name="yt_published_days" min="1" max="{yt_discovery.MAX_PUBLISHED_DAYS}" value="{e(days_val)}" placeholder="例如 90">'
         f'</label>'
         f'</div>'
         f'<div class="grid-2" style="margin-top:8px" id="youtube-terms-fields">'

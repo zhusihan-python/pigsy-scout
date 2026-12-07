@@ -191,6 +191,9 @@ def render_groups(view: dict, *, data_class: str) -> str:
         + '</p>'
         + (f'<div class="notice notice-info" id="aggregate-intent-filter">当前只显示意图为「{e(view["intent_filter_label"])}」的证据，'
            f'共 {totals["evidence"]} 条；意图判读只看评论本身，未识别的不计入任何一类。</div>' if view.get("intent_filter") else "")
+        + (f'<div class="notice notice-info" id="aggregate-recent-filter">当前只显示评论发布时间在采集时刻向前 {view["recent_filter"]} 天内（含两端）的证据，'
+           f'共 {totals["evidence"]} 条，筛选前 {view["recent_before"]} 条；发布时间缺失的 {view["recent_missing_time"]} 条不算近期。'
+           f'每条证据的「发布」「入池」日期与原帖链接见下表，可逐条核对。</div>' if view.get("recent_filter") else "")
         + '<p class="muted">意图只按评论里明确写出的表达判读；提及已有商品、推荐在售品、求图纸或教程、打算自制都不算实体购买意图。'
           '产品或用途来自视频标题时会标为「视频上下文推断」。</p>'
         + (f'<div class="notice notice-info" id="aggregate-nolexicon">当前 Scout 还没有产品/用途词表，全部候选落在「未识别」。'
@@ -273,12 +276,18 @@ def render_body(app, view: dict, *, data_class: str) -> str:
         f'<option value="{code}"{" selected" if code == view.get("intent_filter") else ""}>{e(core.INTENT_LABELS[code])}</option>'
         for code in core.INTENTS
     )
+    recent_days = int(view.get("recent_filter") or 0)
+    recent_opts = "".join(
+        f'<option value="{code}"{" selected" if code == recent_days else ""}>{label}</option>'
+        for code, label in core.RECENT_CHOICES
+    )
     toolbar = (
         '<form method="get" action="/pathb/aggregate" class="inline-form" id="aggregate-toolbar">'
         f'<select name="scout_id">{opts}</select>'
         f'<select name="data_class" aria-label="数据类别">{class_opts}</select>'
         f'<select name="decision" aria-label="候选结论">{dec_opts}</select>'
         f'<select name="intent" aria-label="意图筛选" id="aggregate-intent-select">{intent_opts}</select>'
+        f'<select name="recent_days" aria-label="近期筛选" id="aggregate-recent-select">{recent_opts}</select>'
         '<button type="submit" class="btn">查看聚合</button></form>'
     )
     body = (
@@ -302,8 +311,12 @@ def _get_page(app, _groups, query, _form):
         return _page(app, "跨视频需求聚合", '<section class="card"><p class="muted">还没有 Scout。</p></section>',
                      notice=str(query.get("msg") or ""), error=str(query.get("err") or ""))
     try:
+        recent_raw = _form_str(query, "recent_days").strip()
+        if recent_raw and recent_raw not in {str(code) for code, _label in core.RECENT_CHOICES}:
+            return _page(app, "跨视频需求聚合", '<section class="card"><div class="notice notice-danger">近期筛选取值无效</div></section>',
+                         error=str(query.get("err") or ""))
         view = svc.aggregate(scout_id, data_class=data_class, decision=_form_str(query, "decision") or "review",
-                             intent=_form_str(query, "intent"))
+                             intent=_form_str(query, "intent"), recent_days=int(recent_raw or 0))
     except core.AggregateError as exc:
         return _page(app, "跨视频需求聚合", f'<section class="card"><div class="notice notice-danger">{_views().e(str(exc))}</div></section>',
                      error=str(query.get("err") or ""))
