@@ -10,14 +10,16 @@ export interface MetaState {
   failed: boolean
   /** 数据来源类别（运营数据或模拟数据），由页面随 meta 报上来 */
   origin: string | null
+  /** 页面当前不读取数据（如所需能力缺失），页头不写成「读取中」 */
+  idle: boolean
 }
 
 // 页面把最近一次响应的 meta 报给页头，用于常显数据来源标识
 const SetterContext = createContext<(state: MetaState) => void>(() => {})
-const MetaContext = createContext<MetaState>({ meta: null, failed: false, origin: null })
+const MetaContext = createContext<MetaState>({ meta: null, failed: false, origin: null, idle: false })
 
 export function MetaProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<MetaState>({ meta: null, failed: false, origin: null })
+  const [state, setState] = useState<MetaState>({ meta: null, failed: false, origin: null, idle: false })
   return (
     <MetaContext.Provider value={state}>
       <SetterContext.Provider value={setState}>{children}</SetterContext.Provider>
@@ -25,11 +27,11 @@ export function MetaProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function useReportMeta(meta: ReportMeta | undefined, failed = false, origin: string | null = null) {
+export function useReportMeta(meta: ReportMeta | undefined, failed = false, origin: string | null = null, idle = false) {
   const set = useContext(SetterContext)
   useEffect(() => {
-    set({ meta: meta ?? null, failed, origin })
-  }, [meta, failed, origin, set])
+    set({ meta: meta ?? null, failed, origin, idle })
+  }, [meta, failed, origin, idle, set])
 }
 
 export function useMeta(): MetaState {

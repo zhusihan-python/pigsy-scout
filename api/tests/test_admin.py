@@ -1146,13 +1146,13 @@ class SanitizationAndContractTest(AdminTestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         spec = json.loads((REPO / "api" / "openapi.json").read_text(encoding="utf-8"))
         admin_paths = [p for p in spec["paths"] if p.startswith("/api/v1/admin/")]
-        self.assertEqual(len(admin_paths), 15)
+        self.assertEqual(len(admin_paths), 19)  # M4 的 15 个 + M5 商机中心 4 个（列表、详情、动作、Demo 文本）
         m3_paths = [p for p in spec["paths"] if not p.startswith("/api/v1/admin/")]
         self.assertEqual(sorted(m3_paths), [
             "/api/v1/health", "/api/v1/metrics", "/api/v1/opportunities",
             "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"])
         write_ops = [f"{m} {p}" for p in admin_paths for m in spec["paths"][p] if m in ("post", "put")]
-        self.assertEqual(len(write_ops), 9)
+        self.assertEqual(len(write_ops), 10)  # M4 的 9 个 + M5 的商机动作提交
 
 
 class BackgroundLoopTest(unittest.TestCase):

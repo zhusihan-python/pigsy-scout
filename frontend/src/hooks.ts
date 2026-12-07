@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQueries, useQuery, useQueryClient, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query'
 import {
   ApiError,
   TRANSPORT,
@@ -7,9 +7,17 @@ import {
   createBody,
   editBody,
   newIdempotencyKey,
+  pagesOf,
   runsRefetchInterval,
   type DataMode,
+  type LoadedPages,
+  type ListItem,
+  type ManageActionBody,
+  type ManageActionDraft,
+  type ManageActionResult,
+  type OpportunityPageData,
   type OpportunityQuery,
+  type Status,
   type AdminRunDetail,
   type AdminScoutDetail,
   type Envelope,
@@ -46,14 +54,113 @@ export function useHealth() {
   })
 }
 
-export function useOpportunities(mode: DataMode, query: OpportunityQuery) {
+// 商机列表页的读取结果：演示样例、M3 只读列表或管理商机列表
+export type { OpportunityPageData }
+export type OpportunityResult = { data: OpportunityPageData; meta: { mode: string; as_of: string } }
+type Reader = (query: OpportunityQuery, signal?: AbortSignal) => Promise<OpportunityResult>
+
+/**
+ * 数据来源：manage 为管理商机（工作台数据，id 为 wbop-…，只有开放管理的实例可读），否则为 M3 只读列表。
+ * 两者是不同的数据与 id，查询键的范围段把它们分开，同一数据模式下不共用缓存。
+ */
+function pageReader(mode: DataMode, manage: boolean): { scope: 'manage' | 'm3'; read: Reader } {
+  if (!manage) return { scope: 'm3', read: (query, signal) => apiFor(mode).getOpportunities(query, signal) }
+  const center = apiFor(mode).opportunityCenter!
+  return { scope: 'manage', read: (query, signal) => center.list(query, signal) }
+}
+
+/** 商机列表；看板视图下 enabled=false，不与各分组查询重复发请求 */
+export function useOpportunities(mode: DataMode, query: OpportunityQuery, enabled = true, manage = false) {
+  const { scope, read } = pageReader(mode, manage)
   return useQuery({
-    queryKey: ['opportunities', mode, query],
-    queryFn: ({ signal }) => apiFor(mode).getOpportunities(query, signal),
+    queryKey: ['opportunities', mode, scope, query],
+    queryFn: ({ signal }) => read(query, signal),
+    enabled,
     placeholderData: (previous, previousQuery) => sameMode(mode, previous, previousQuery),
     retry: 1,
     refetchOnWindowFocus: false,
   })
+}
+
+// ===== M5 商机看板（各分组走与列表相同的接口与参数；查询键与列表同构，同筛选同页共用缓存）=====
+
+export type OpportunityBoardPage = { status: Status; page: number }
+
+/** 每个分组的第 1..N 页各占一个查询位；顺序为分组顺序，再按页码 */
+export function boardPages(groups: readonly Status[], loaded: LoadedPages): OpportunityBoardPage[] {
+  return groups.flatMap((status) =>
+    Array.from({ length: pagesOf(loaded, status) }, (_, i) => ({ status, page: i + 1 })),
+  )
+}
+
+/**
+ * 看板数据：结果顺序与 boardPages 一致。useQueries 的 placeholderData 拿不到上一批查询
+ * （query-core 5.108.6 类型定义：previousData 与 previousQuery 恒为 undefined），所以筛选变化时
+ * 各列直接回到加载态，不保留旧数据；已加载的页在“加载更多”期间查询键不变，数据自然保留。
+ */
+export function useOpportunityBoard(
+  mode: DataMode,
+  query: OpportunityQuery,
+  groups: readonly Status[],
+  loaded: LoadedPages,
+  enabled = true,
+  manage = false,
+) {
+  const pages = useMemo(() => boardPages(groups, loaded), [groups, loaded])
+  const { scope, read } = pageReader(mode, manage)
+  const queries: UseQueryOptions<OpportunityResult, Error>[] = pages.map(({ status, page }) => ({
+    queryKey: ['opportunities', mode, scope, { ...query, status, page }],
+    queryFn: ({ signal }) => read({ ...query, status, page }, signal),
+    enabled,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  }))
+  return useQueries({ queries })
+}
+
+type ColumnResult = UseQueryResult<OpportunityResult, Error>
+
+/** 一列：某个状态分组已加载的各页 */
+export interface BoardColumn {
+  status: Status
+  /** 第 1..N 页，顺序即页码 */
+  slots: ColumnResult[]
+  items: ListItem[]
+  /** 首屏尚未返回或失败时为 null */
+  total: number | null
+  pageCount: number
+  /** 首屏失败：整列显示错误 */
+  firstError: unknown | null
+  /** 后续页失败：保留已加载的卡片，在列尾给出重试 */
+  moreError: unknown | null
+  fetchingMore: boolean
+}
+
+/** results 与 pages 顺序一致（见 boardPages）；分组顺序即列顺序 */
+export function boardColumns(groups: readonly Status[], pages: OpportunityBoardPage[], results: ColumnResult[], pageSize: number): BoardColumn[] {
+  const columns: BoardColumn[] = []
+  let offset = 0
+  for (const status of groups) {
+    let end = offset
+    while (end < pages.length && pages[end]!.status === status) end++
+    const slots = results.slice(offset, end)
+    const first = slots[0]
+    const last = slots[slots.length - 1]
+    const total = first?.data?.data.total ?? null
+    const failed = slots.find((slot) => slot.isError)
+    columns.push({
+      status,
+      slots,
+      items: slots.flatMap<ListItem>((slot) => slot.data?.data.items ?? []),
+      total,
+      pageCount: total === null ? 1 : Math.max(1, Math.ceil(total / pageSize)),
+      firstError: first?.isError ? first.error : null,
+      moreError: !first?.isError && failed ? failed.error : null,
+      fetchingMore: last?.isFetching ?? false,
+    })
+    offset = end
+  }
+  return columns
 }
 
 /** 商机详情：演示为样例扩展，真实按 ID 读取；切换模式时旧详情随查询键作废 */
@@ -236,14 +343,19 @@ export function useRunItems(mode: DataMode, runId: string | undefined) {
   })
 }
 
-export function useAdminMutation<TData, TVars>(mutationFn: (vars: TVars) => Promise<TData>, invalidate: readonly unknown[]) {
+export function useAdminMutation<TData, TVars>(
+  mutationFn: (vars: TVars) => Promise<TData>,
+  invalidate: readonly unknown[],
+  onSuccess?: (data: TData) => void,
+) {
   const client = useQueryClient()
   // 双击保护：同一变更挂起期间的再次 mutate 直接忽略。浏览器里同任务的双击可能在 React
   // 把按钮置为禁用之前触发两次 mutate，仅靠 disabled 不够；结束（成功或失败）才复位。
   const inFlight = useRef(false)
   const mutation = useMutation({
     mutationFn,
-    onSuccess: () => {
+    onSuccess: (data) => {
+      onSuccess?.(data)
       // 写成功后让列表、详情、运行历史与能力回到服务状态；不在界面本地改数据
       for (const key of invalidate) void client.invalidateQueries({ queryKey: key as unknown[] })
     },
@@ -325,6 +437,51 @@ export function useRetryRun(mode: DataMode, scoutId?: string) {
     scoutId
       ? [['scouts-manage'], ['admin-run', mode], ['scout-runs', mode], ['scout-manage', mode, scoutId], ['scout-schedule-runs', mode, scoutId]]
       : [['scouts-manage'], ['admin-run', mode], ['scout-runs', mode]],
+  )
+}
+
+// ===== M5 管理商机详情与动作（/api/v1/admin/opportunities/*）=====
+
+/** 管理商机详情：溯源字段、可执行动作与版本都来自这里；刷新直达时只凭 id 读取 */
+export function useManageOpportunityDetail(mode: DataMode, id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['opportunity-manage', mode, id],
+    queryFn: () => apiFor(mode).opportunityCenter!.detail(id!),
+    enabled: !!id && enabled && apiFor(mode).opportunityCenter !== undefined,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** Demo 文本：时间线里展开某条 Demo 时才读取 */
+export function useDemoContent(mode: DataMode, opportunityId: string | undefined, eventId: string | null) {
+  return useQuery({
+    queryKey: ['opportunity-demo', mode, opportunityId, eventId],
+    queryFn: () => apiFor(mode).opportunityCenter!.demo(opportunityId!, eventId!),
+    enabled: !!opportunityId && !!eventId && apiFor(mode).opportunityCenter !== undefined,
+    retry: 1,
+    refetchOnWindowFocus: false,
+    staleTime: Infinity,
+  })
+}
+
+/**
+ * 提交管理动作。成功后把响应里刷新过的详情写回缓存，并让列表、看板与计数回到服务状态。
+ * 幂等键在请求体里，按意图分配：同一份载荷的重送复用上次的键（网络失败后是否已到达服务端未知，
+ * 重放返回原记录）；载荷变了（包括冲突后换用新版本）就是新的意图，换新键。
+ */
+export function useOpportunityAction(mode: DataMode, id: string) {
+  const client = useQueryClient()
+  const intent = useRef<{ digest: string; key: string } | null>(null)
+  return useAdminMutation<Envelope<ManageActionResult>, ManageActionDraft>(
+    (draft) => {
+      const digest = JSON.stringify(draft)
+      if (intent.current?.digest !== digest) intent.current = { digest, key: newIdempotencyKey() }
+      return apiFor(mode).opportunityCenter!.submitAction(id, { ...draft, idempotency_key: intent.current.key } as ManageActionBody)
+    },
+    [['opportunities', mode]],
+    // 缓存里的形状与详情读取一致（data 是商机详情）：提交响应的 data 是 { action, opportunity }，要取其中的 opportunity
+    (result) => client.setQueryData(['opportunity-manage', mode, id], { data: result.data.opportunity, meta: result.meta }),
   )
 }
 

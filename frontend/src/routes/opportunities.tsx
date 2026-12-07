@@ -1,50 +1,68 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { createColumnHelper, rowPaginationFeature, rowSortingFeature, tableFeatures, useTable, } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, LoaderCircle, Search, X } from 'lucide-react'
 import {
+  LOADED_PARAM,
+  OPPORTUNITY_VIEWS,
+  SCOUT_PARAM,
+  VIEW_LABEL,
+  boardGroups,
+  continueInList,
+  formatLoaded,
+  parseLoaded,
+  readView,
   ORDERS,
   PATH_LABEL,
   PATH_TYPES,
   SORTS,
   STATUSES,
   statusLabel,
+  apiFor,
+  isManagePage,
   isRealItem,
   isRealPage,
   type DataMode,
   type ListItem,
   type OpportunityQuery,
+  type SortOrder,
   type PathType,
   type Status,
   type SortField,
 } from '@/api'
 import { formatBeijing } from '@/lib/utils'
-import { useOpportunities } from '@/hooks'
+import { boardColumns, boardPages, useAdminCapability, useOpportunities, useOpportunityBoard, type OpportunityResult } from '@/hooks'
 import { useDataMode, withMode } from '@/data-mode'
 import { useReportMeta } from '@/meta-context'
 import { PathBadge, StatusBadge } from '@/components/badges'
-import { EmptyCard, QueryState } from '@/components/data-state'
+import { OpportunityThumbnail } from '@/components/opportunity-thumbnail'
+import { EmptyCard, ErrorCard, QueryState } from '@/components/data-state'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { OpportunityDrawer } from './opportunity-drawer'
+import { OpportunityDrawer, type DrawerPanel } from './opportunity-drawer'
+import { OpportunityBoard } from './opportunity-board'
 
 const PAGE_SIZES = [10, 20, 50] as const
 const ALL = 'all'
 const DENSITY_KEY = 'pigsy.tableDensity'
+type Density = 'standard' | 'compact'
 // 类名必须是完整的静态字符串，Tailwind 才会生成对应样式
-const DENSITY_CLASS = {
+const DENSITY_CLASS: Record<Density, string> = {
   compact: '[&_td]:py-1 [&_th]:py-1',
   standard: '[&_td]:py-2.5 [&_th]:py-2',
-} as const
+}
+/** 默认紧凑；只有用户明确选过“标准”才用标准 */
+const readDensity = (): Density => (localStorage.getItem(DENSITY_KEY) === 'standard' ? 'standard' : 'compact')
 
 function isOneOf<T extends string>(values: readonly T[], value: string | null): T | undefined {
   return values.find((v) => v === value)
 }
 
-/** 筛选、排序、分页与选中项全部放在 URL，深链、刷新与返回都能还原 */
+/** 筛选、排序、分页与选中项全部放在 URL，深链、刷新与返回都能还原；列表与看板共用同一份 */
 function readQuery(params: URLSearchParams): OpportunityQuery {
   const size = Number(params.get('page_size'))
   return {
@@ -83,13 +101,16 @@ const columnsFor = (mode: DataMode) => helper.columns([
   helper.accessor('title', {
     header: '商机',
     cell: ({ row, getValue }) => (
-      <>
-        <span className="font-semibold">{getValue()}</span>
-        <span className="block text-xs text-ink-3">
-          {row.original.id}
-          {isRealItem(row.original) && ` · ${row.original.batch_label} · ${row.original.source}`}
+      <span className="flex min-w-0 items-start gap-2.5">
+        <OpportunityThumbnail item={row.original} size="sm" className="mt-0.5" />
+        <span className="min-w-0">
+          <span className="block font-semibold">{getValue()}</span>
+          <span className="block text-xs text-ink-3">
+            {row.original.id}
+            {isRealItem(row.original) && ` · ${row.original.batch_label} · ${row.original.source}`}
+          </span>
         </span>
-      </>
+      </span>
     ),
   }),
   helper.accessor('path_type', {
@@ -113,39 +134,68 @@ const columns = columnsFor('demo')
 
 const REAL_COLUMNS = columnsFor('real')
 
-const FILTER_KEYS = ['q', 'path_type', 'status', 'today_only', 'active_only', 'batch_id'] as const
+const FILTER_KEYS = ['q', 'path_type', 'status', 'today_only', 'active_only', 'batch_id', SCOUT_PARAM] as const
+// 这些参数不改变数据范围，看板已加载的页保持；其余任何变化都收回到每组第 1 页
+const KEEPS_LOADED: readonly string[] = ['view', 'selected', 'page', LOADED_PARAM, 'mode']
 
-export function OpportunitiesPage() {
-  const [params, setParams] = useSearchParams()
-  const mode = useDataMode()
-  const key = params.toString()
-  const query = useMemo(() => readQuery(new URLSearchParams(key)), [key])
-  const update = (patch: Params, resetPage = true) =>
-    setParams((prev) => writeParams(prev, resetPage ? { page: undefined, ...patch } : patch), { preventScrollReset: true })
-  const clear = () => setParams((prev) => writeParams(prev, { q: undefined, path_type: undefined, status: undefined, today_only: undefined, active_only: undefined, batch_id: undefined, page: undefined }), { preventScrollReset: true })
+type Update = (patch: Params, resetPage?: boolean) => void
 
-  // 搜索输入先留在本地，停顿后再写入 URL，避免每敲一个字就发请求
-  const [draft, setDraft] = useState(query.q ?? '')
-  useEffect(() => setDraft(query.q ?? ''), [query.q])
-  useEffect(() => {
-    const next = draft.trim() || undefined
-    const timer = setTimeout(() => {
-      if (next !== query.q) setParams((prev) => writeParams(prev, { q: next, page: undefined }), { preventScrollReset: true })
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [draft, query.q, setParams])
+const SORT_OPTIONS: { value: string; label: string; sort: SortField; order: SortOrder }[] = [
+  { value: 'created_at-desc', label: '入池时间 · 由新到旧', sort: 'created_at', order: 'desc' },
+  { value: 'created_at-asc', label: '入池时间 · 由旧到新', sort: 'created_at', order: 'asc' },
+  { value: 'title-asc', label: '标题 · 正序', sort: 'title', order: 'asc' },
+  { value: 'title-desc', label: '标题 · 倒序', sort: 'title', order: 'desc' },
+]
 
-  const [density, setDensity] = useState<'standard' | 'compact'>(() => (localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'standard'))
-  const toggleDensity = () => setDensity((d) => { localStorage.setItem(DENSITY_KEY, d === 'compact' ? 'standard' : 'compact'); return d === 'compact' ? 'standard' : 'compact' })
+/** 看板没有表头可点，排序由同一组选项给出；写入的仍是列表共用的 sort / order 参数 */
+function SortSelect({ sort, order, onChange }: { sort: SortField; order: SortOrder; onChange: (sort: SortField, order: SortOrder) => void }) {
+  return (
+    <Select
+      items={SORT_OPTIONS.map((option) => ({ label: option.label, value: option.value }))}
+      value={`${sort}-${order}`}
+      onValueChange={(v) => {
+        const next = SORT_OPTIONS.find((option) => option.value === v)
+        if (next) onChange(next.sort, next.order)
+      }}
+    >
+      <SelectTrigger size="sm" className="w-44" aria-label="排序"><SelectValue /></SelectTrigger>
+      <SelectContent>{SORT_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+    </Select>
+  )
+}
 
-  const result = useOpportunities(mode, query)
-  useReportMeta(result.data?.meta, result.isError)
-  const selectedId = params.get('selected')
+function PageSizeSelect({ value, onChange, label }: { value: number; onChange: (size: number) => void; label: string }) {
+  return (
+    <Select items={PAGE_SIZES.map((n) => ({ label: `每页 ${n} 条`, value: String(n) }))} value={String(value)} onValueChange={(v) => onChange(Number(v))}>
+      <SelectTrigger size="sm" aria-label={label}><SelectValue /></SelectTrigger>
+      <SelectContent>{PAGE_SIZES.map((n) => <SelectItem key={n} value={String(n)}>每页 {n} 条</SelectItem>)}</SelectContent>
+    </Select>
+  )
+}
+
+function OpportunityList({
+  mode,
+  query,
+  params,
+  result,
+  selectedId,
+  update,
+  density,
+  filtered,
+  onClear,
+}: {
+  mode: DataMode
+  query: OpportunityQuery
+  params: URLSearchParams
+  result: ReturnType<typeof useOpportunities>
+  selectedId: string | null
+  update: Update
+  density: Density
+  filtered: boolean
+  onClear: () => void
+}) {
   const page = result.data?.data
   const items: ListItem[] = page?.items ?? EMPTY
-  const selectedItem = items.find((i) => i.id === selectedId)
-  // 真实模式按批次筛选；只有一个批次时不显示选择器
-  const batches = mode === 'real' && page && isRealPage(page) ? page.batches : []
 
   const table = useTable({
     features,
@@ -173,7 +223,6 @@ export function OpportunitiesPage() {
 
   const total = result.data?.data.total ?? 0
   const pageCount = Math.max(1, Math.ceil(total / query.page_size))
-  const filtered = FILTER_KEYS.some((k) => params.has(k))
 
   // 以下是渲染函数而非组件，避免在渲染期间创建组件导致状态重置
   const renderSortHead = (id: SortField, label: string) => {
@@ -194,6 +243,253 @@ export function OpportunitiesPage() {
       </TableHead>
     )
   }
+
+  return (
+    <QueryState
+      query={result}
+      label="商机列表"
+      skeleton={
+        <div className="overflow-hidden rounded-lg border border-border bg-white" aria-hidden>
+          {Array.from({ length: 6 }, (_, i) => <div key={i} className="border-b border-[#e8ebe7] last:border-0"><div className="h-10 bg-muted/60" /></div>)}
+        </div>
+      }
+    >
+      {({ data, meta }) => (
+        data.total === 0 ? (
+          <EmptyCard title="没有符合条件的商机" action={filtered ? <Button variant="outline" size="sm" onClick={onClear}>清除筛选</Button> : undefined}>
+            {filtered ? '当前筛选没有匹配结果。' : '这一批还没有商机入池。'}
+          </EmptyCard>
+        ) : (
+          <>
+            {/* 标题较长时表格在容器内横向滚动，摘要列不被裁掉 */}
+            <div className={`hidden overflow-x-auto rounded-lg border border-border bg-white md:block ${result.isFetching ? 'opacity-70 transition-opacity' : 'transition-opacity'}`}>
+              <Table data-density={density} className={DENSITY_CLASS[density]}>
+                <TableHeader>
+                  <TableRow>
+                    {renderSortHead('title', '商机')}
+                    {table.getHeaderGroups()[0]?.headers.filter((h) => h.column.id !== 'title').map((header) =>
+                      header.column.id === 'created_at' ? (
+                        <Fragment key={header.id}>{renderSortHead('created_at', '入池时间')}</Fragment>
+                      ) : (
+                        <TableHead key={header.id} colSpan={header.colSpan}>
+                          {header.isPlaceholder ? null : (header.column.columnDef.header as string)}
+                        </TableHead>
+                      ),
+                    )}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {table.getRowModel().rows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-ink-2">此页没有数据，请回到前面的页。</TableCell>
+                    </TableRow>
+                  )}
+                  {table.getRowModel().rows.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.original.id === selectedId ? 'selected' : undefined}
+                      className="cursor-pointer border-b border-[#e8ebe7] last:border-0 hover:bg-[#f6f8f5] data-[state=selected]:bg-pine-soft"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('a,button')) return
+                        update({ selected: row.original.id }, false)
+                      }}
+                    >
+                      {row.getAllCells().map((cell) => (
+                        <TableCell key={cell.id}>
+                          {cell.column.id === 'title' ? (
+                            <Link
+                              to={{ search: withMode(mode, writeParams(params, { selected: row.original.id }).toString()) }}
+                              aria-label={`查看商机 ${row.original.title}`}
+                              className="rounded underline-offset-2 hover:underline focus-visible:outline-pine"
+                            >
+                              <table.FlexRender cell={cell} />
+                            </Link>
+                          ) : (
+                            <table.FlexRender cell={cell} />
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            <ul className="grid gap-2 md:hidden" aria-busy={result.isFetching}>
+              {items.map((item) => (
+                <li key={item.id} className="rounded-lg border border-border bg-white px-3.5 py-2.5">
+                  <span className="flex items-start gap-2.5">
+                    <OpportunityThumbnail item={item} size="sm" className="mt-0.5" />
+                    <span className="min-w-0">
+                      <Link
+                        to={{ search: withMode(mode, writeParams(params, { selected: item.id }).toString()) }}
+                        className="rounded font-semibold underline-offset-2 hover:underline focus-visible:outline-pine"
+                      >
+                        {item.title}
+                      </Link>
+                      <span className="mt-1.5 flex flex-wrap gap-1.5"><PathBadge type={pathType(item)} /><StatusBadge status={statusType(item)} mode={mode} /></span>
+                      <span className="mt-1.5 block text-[13px] text-ink-2">{item.summary}</span>
+                      <span className="mt-1 block text-xs text-ink-3">{item.id}{isRealItem(item) && ` · ${item.batch_label} · ${item.source}`} · {formatBeijing(item.created_at)} 入池</span>
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <nav aria-label="分页" className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+              <Button variant="outline" size="sm" disabled={query.page <= 1} onClick={() => update({ page: query.page - 1 }, false)} aria-label="上一页"><ChevronLeft /></Button>
+              <span className="tabular-nums">第 {query.page} / {pageCount} 页</span>
+              <Button variant="outline" size="sm" disabled={query.page >= pageCount} onClick={() => update({ page: query.page + 1 }, false)} aria-label="下一页"><ChevronRight /></Button>
+              <PageSizeSelect value={query.page_size} onChange={(size) => update({ page_size: size })} label="每页条数" />
+              <span className="ml-auto text-xs text-ink-2" role="status">
+                {result.isFetching && <LoaderCircle className="mr-1 inline size-3.5 animate-spin" aria-hidden />}
+                共 {total} 条 · 截至 {formatBeijing(meta.as_of)} 北京时间
+              </span>
+            </nav>
+          </>
+        )
+      )}
+    </QueryState>
+  )
+}
+
+export function OpportunitiesPage() {
+  const [params, setParams] = useSearchParams()
+  const mode = useDataMode()
+  const client = useQueryClient()
+  const key = params.toString()
+  const query = useMemo(() => readQuery(new URLSearchParams(key)), [key])
+  const view = readView(params)
+  const isBoard = view === 'board'
+  const loadedKey = params.get(LOADED_PARAM)
+  const loaded = useMemo(() => parseLoaded(loadedKey), [loadedKey])
+
+  /** 改筛选、排序或每页条数时回到第 1 页并收起看板多加载的页；视图、选中项、页码与已加载页自身的变化保留它们 */
+  const update = useCallback<Update>(
+    (patch, resetPage = true) =>
+      setParams(
+        (prev) => {
+          const next = writeParams(prev, resetPage ? { page: undefined, ...patch } : patch)
+          if (Object.keys(patch).some((k) => !KEEPS_LOADED.includes(k))) next.delete(LOADED_PARAM)
+          return next
+        },
+        { preventScrollReset: true },
+      ),
+    [setParams],
+  )
+  const clear = () =>
+    update({ q: undefined, path_type: undefined, status: undefined, today_only: undefined, active_only: undefined, batch_id: undefined, [SCOUT_PARAM]: undefined })
+
+  // 搜索输入先留在本地，停顿后再写入 URL，避免每敲一个字就发请求
+  const [draft, setDraft] = useState(query.q ?? '')
+  useEffect(() => setDraft(query.q ?? ''), [query.q])
+  useEffect(() => {
+    const next = draft.trim() || undefined
+    const timer = setTimeout(() => {
+      if (next !== query.q) update({ q: next })
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [draft, query.q, update])
+
+  const [density, setDensity] = useState<Density>(readDensity)
+  const toggleDensity = () =>
+    setDensity((d) => {
+      const next = d === 'compact' ? 'standard' : 'compact'
+      localStorage.setItem(DENSITY_KEY, next)
+      return next
+    })
+
+  // 数据来源：真实模式下先读能力发现，明确 write_enabled 才读管理商机（工作台数据），否则沿用 M3 只读列表。
+  // 能力读取期间不发列表请求，避免先读一次只读列表再切到管理数据；读取失败时整页给出错误，不悄悄回退到只读列表。
+  const center = apiFor(mode).opportunityCenter
+  const capability = useAdminCapability(mode)
+  const centerUsable = center !== undefined && apiFor(mode).manage !== undefined
+  const manage = centerUsable && capability.data?.write_enabled === true
+  const settling = centerUsable && capability.isPending
+  const capabilityFailed = centerUsable && capability.isError
+  const origin = manage ? (capability.data?.replay_only ? 'replay' : 'workbench') : null
+
+  // 按探测定位只走管理商机：只读列表会忽略该参数，结果不能当作该探测的商机。管理接口必须回显同一范围才展示
+  const scoutId = params.get(SCOUT_PARAM) || undefined
+  const scoutQuery = useMemo(() => (scoutId && manage && center ? center.scoutQuery(scoutId) : undefined), [center, manage, scoutId])
+  const scopedQuery = useMemo(() => (scoutQuery ? { ...query, ...scoutQuery } : query), [query, scoutQuery])
+  const scoutUnsupported = scoutId !== undefined && !manage && !settling && !capabilityFailed
+  const readable = !settling && !capabilityFailed && !scoutUnsupported
+
+  const { status: statusFilter, active_only: activeOnly } = query
+  const groups = useMemo(() => boardGroups(statusFilter, activeOnly), [statusFilter, activeOnly])
+  const pages = useMemo(() => boardPages(groups, loaded), [groups, loaded])
+  const result = useOpportunities(mode, scopedQuery, readable && !isBoard, manage)
+  const boardResults = useOpportunityBoard(mode, scopedQuery, groups, loaded, readable && isBoard, manage)
+  const boardCols = boardColumns(groups, pages, boardResults, query.page_size)
+  // 真实模式的批次选项取自该模式下任意一份已缓存的列表响应（列表或任一分组）：重新请求期间
+  // 看板没有占位数据，若只看当前响应，批次选择器会在每次改筛选时被卸载再挂载。只有一个批次时不显示选择器
+  const cachedPage = client
+    .getQueriesData<OpportunityResult>({ queryKey: ['opportunities', mode] })
+    .map(([, cached]) => cached?.data)
+    .find((page) => page !== undefined && (isRealPage(page) || isManagePage(page)))
+  const batches = mode === 'real' && cachedPage ? cachedPage.batches : []
+  const managePages = [result.data?.data, ...boardResults.map((slot) => slot.data?.data)].filter(isManagePage)
+  const scoutPage = managePages.find((page) => page.scout_id === scoutId)
+  // 响应必须回显同一探测范围；不是管理响应或没有回显都视为未确认
+  const echoed = (page: OpportunityResult['data'] | undefined): boolean => isManagePage(page) && center!.scoutScopeOf(page) === scoutId
+  const scopeMismatch =
+    scoutId !== undefined && manage && (
+      (!isBoard && result.data !== undefined && !echoed(result.data.data)) ||
+      (isBoard && boardResults.some((slot) => slot.data !== undefined && !echoed(slot.data.data)))
+    )
+  const scoutBlocked = scoutUnsupported || scopeMismatch
+
+  const boardMeta = boardResults.find((slot) => slot.data !== undefined)?.data?.meta
+  useReportMeta(
+    isBoard ? boardMeta : result.data?.meta,
+    isBoard ? boardMeta === undefined && boardResults.some((slot) => slot.isError) : result.isError,
+    origin,
+    // 能力读取中、读取失败或接口不支持按探测定位时整页不读取，页头不写成“读取中”
+    settling || capabilityFailed || scoutUnsupported,
+  )
+
+  const selectedId = params.get('selected')
+  const selectedItem = (isBoard ? boardCols.flatMap((column) => column.items) : result.data?.data.items ?? EMPTY).find((i) => i.id === selectedId)
+
+  // 拖放的本地预演，不改查询缓存：确认面板结束前，卡片在源列不显示、在目标列顶部显示占位。
+  // 未成功（失败、返回或关闭抽屉）即撤掉占位，卡片回到源列原位置；成功后等各列按服务端刷新完再撤，卡片落在新列。
+  type Moving = { id: string; to: Status; phase: 'confirm' } | { id: string; to: Status; phase: 'done'; at: number }
+  const [moving, setMoving] = useState<Moving | null>(null)
+  const [panel, setPanel] = useState<DrawerPanel | null>(null)
+  // 关掉抽屉（地址里的 selected 从有到无）就是取消这一轮拖放与操作入口：Esc、点遮罩与浏览器返回都只是去掉 selected，
+  // 不经过下面的任何回调；只靠下面的 selectedId 挡住显示，重新打开同一张卡片会恢复已经取消的拖放。
+  // 只在 selected 真正变化时复位：拖放是先记下预演、地址随后才更新，按 id 比对会把刚开始的拖放清掉。
+  // 已提交的那一种不在这里撤：它要留到各列按服务端刷新完，卡片才落到新列
+  const [openId, setOpenId] = useState(selectedId)
+  if (openId !== selectedId) {
+    setOpenId(selectedId)
+    if (selectedId === null) {
+      if (moving?.phase === 'confirm') setMoving(null)
+      if (panel !== null) setPanel(null)
+    }
+  }
+  const confirming = moving?.phase === 'confirm' && selectedId === moving.id ? moving : null
+  const refreshed =
+    moving?.phase === 'done' && boardCols.length > 0 && boardCols.every((column) => (column.slots[0]?.dataUpdatedAt ?? 0) >= moving.at)
+  const shownMoving = confirming ?? (moving?.phase === 'done' && !refreshed ? moving : null)
+  useEffect(() => {
+    if (moving?.phase !== 'done') return
+    // 兜底：刷新迟迟不返回（如断网）时撤掉占位，卡片按已加载的数据显示
+    const timer = setTimeout(() => setMoving(null), 8000)
+    return () => clearTimeout(timer)
+  }, [moving])
+  const drop = (id: string, to: Status) => {
+    setMoving({ id, to, phase: 'confirm' })
+    setPanel({ id, target: to })
+    update({ selected: id }, false)
+  }
+  const openActions = (id: string) => {
+    setPanel({ id })
+    update({ selected: id }, false)
+  }
+  const filtered = FILTER_KEYS.some((k) => params.has(k))
+  const open = (id: string) => withMode(mode, writeParams(params, { selected: id }).toString())
 
   const renderToggle = (k: 'today_only' | 'active_only', label: string) => (
     <label className="inline-flex items-center gap-1.5 text-[13px] text-ink-2">
@@ -231,9 +527,47 @@ export function OpportunitiesPage() {
     )
   )
 
+  const viewSwitch = (
+    <div role="group" aria-label="视图" className="flex items-center gap-1.5">
+      {OPPORTUNITY_VIEWS.map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={view === v}
+          onClick={() => update({ view: v === 'list' ? undefined : v }, false)}
+          className={`h-7 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine ${
+            view === v ? 'border-pine bg-pine text-white' : 'border-border bg-white text-ink-2 hover:border-pine hover:text-pine'
+          }`}
+        >
+          {VIEW_LABEL[v]}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <>
       <h1 className="text-[22px] font-semibold tracking-tight">商机中心</h1>
+
+      {scoutId && (
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px]" data-scout-scope={scoutBlocked ? 'blocked' : 'active'}>
+          <span className="rounded-full border border-pine bg-pine-soft px-2.5 py-0.5 font-medium text-pine">探测：{scoutPage?.scout_name ?? scoutId}</span>
+          <Button variant="ghost" size="xs" onClick={() => update({ [SCOUT_PARAM]: undefined })}>清除探测筛选</Button>
+        </p>
+      )}
+      {scoutUnsupported && (
+        <div role="alert" className="mt-2 rounded-lg border border-amber bg-amber-soft px-3.5 py-2.5 text-[13px] text-amber">
+          <p className="font-medium">当前服务不支持按探测筛选商机：本页未读取列表，不把全部商机当作该探测的结果。</p>
+          <p className="mt-0.5 text-xs">按探测定位需要当前实例开放管理（capability.write_enabled）；可清除探测筛选查看全部商机。</p>
+        </div>
+      )}
+      {scopeMismatch && (
+        <div role="alert" className="mt-2 rounded-lg border border-amber bg-amber-soft px-3.5 py-2.5 text-[13px] text-amber">
+          <p className="font-medium">服务没有确认按探测 {scoutId} 过滤：结果未按该范围展示。</p>
+          <p className="mt-0.5 text-xs">可清除探测筛选查看全部商机，或稍后重试。</p>
+        </div>
+      )}
+
       <div className="mt-3 mb-3 flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
@@ -250,116 +584,67 @@ export function OpportunitiesPage() {
             <X /> 清除筛选
           </Button>
         )}
-        <Button variant="outline" size="sm" className="ml-auto" aria-pressed={density === 'compact'} onClick={toggleDensity}>
-          {density === 'compact' ? '紧凑表格' : '标准表格'}
-        </Button>
+        {viewSwitch}
+        {!isBoard && (
+          <Button variant="outline" size="sm" aria-pressed={density === 'compact'} onClick={toggleDensity}>
+            {density === 'compact' ? '紧凑表格' : '标准表格'}
+          </Button>
+        )}
       </div>
 
-      <QueryState
-        query={result}
-        label="商机列表"
-        skeleton={
-          <div className="overflow-hidden rounded-lg border border-border bg-white" aria-hidden>
-            {Array.from({ length: 6 }, (_, i) => <div key={i} className="border-b border-[#e8ebe7] last:border-0"><div className="h-10 bg-muted/60" /></div>)}
+      {capabilityFailed ? (
+        <ErrorCard error={capability.error} onRetry={() => void capability.refetch()} title="管理能力读取失败：未读取商机列表，不回退到只读数据" />
+      ) : scoutBlocked ? null : isBoard ? (
+        <>
+          <div className="mb-2.5 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+            <span>排序</span>
+            <SortSelect sort={query.sort} order={query.order} onChange={(sort, order) => update({ sort, order })} />
+            <span className="ml-auto">每组每次加载</span>
+            <PageSizeSelect value={query.page_size} onChange={(size) => update({ page_size: size })} label="每组每次加载条数" />
           </div>
-        }
-      >
-        {({ data, meta }) => (
-          data.total === 0 ? (
-            <EmptyCard title="没有符合条件的商机" action={filtered ? <Button variant="outline" size="sm" onClick={clear}>清除筛选</Button> : undefined}>
-              {filtered ? '当前筛选没有匹配结果。' : '这一批还没有商机入池。'}
-            </EmptyCard>
-          ) : (
-            <>
-              {/* 标题较长时表格在容器内横向滚动，摘要列不被裁掉 */}
-              <div className={`hidden overflow-x-auto rounded-lg border border-border bg-white md:block ${result.isFetching ? 'opacity-70 transition-opacity' : 'transition-opacity'}`}>
-                <Table data-density={density} className={DENSITY_CLASS[density]}>
-                  <TableHeader>
-                    <TableRow>
-                      {renderSortHead('title', '商机')}
-                      {table.getHeaderGroups()[0]?.headers.filter((h) => h.column.id !== 'title').map((header) =>
-                        header.column.id === 'created_at' ? (
-                          <Fragment key={header.id}>{renderSortHead('created_at', '入池时间')}</Fragment>
-                        ) : (
-                          <TableHead key={header.id} colSpan={header.colSpan}>
-                            {header.isPlaceholder ? null : (header.column.columnDef.header as string)}
-                          </TableHead>
-                        ),
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {table.getRowModel().rows.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center text-ink-2">此页没有数据，请回到前面的页。</TableCell>
-                      </TableRow>
-                    )}
-                    {table.getRowModel().rows.map((row) => (
-                      <TableRow
-                        key={row.id}
-                        data-state={row.original.id === selectedId ? 'selected' : undefined}
-                        className="cursor-pointer border-b border-[#e8ebe7] last:border-0 hover:bg-[#f6f8f5] data-[state=selected]:bg-pine-soft"
-                        onClick={(e) => {
-                          if ((e.target as HTMLElement).closest('a,button')) return
-                          update({ selected: row.original.id }, false)
-                        }}
-                      >
-                        {row.getAllCells().map((cell) => (
-                          <TableCell key={cell.id}>
-                            {cell.column.id === 'title' ? (
-                              <Link
-                                to={{ search: withMode(mode, writeParams(params, { selected: row.original.id }).toString()) }}
-                                aria-label={`查看商机 ${row.original.title}`}
-                                className="rounded underline-offset-2 hover:underline focus-visible:outline-pine"
-                              >
-                                <table.FlexRender cell={cell} />
-                              </Link>
-                            ) : (
-                              <table.FlexRender cell={cell} />
-                            )}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+          <OpportunityBoard
+            mode={mode}
+            columns={boardCols}
+            selectedId={selectedId}
+            open={open}
+            onLoadMore={(status, count) => update({ [LOADED_PARAM]: formatLoaded({ ...loaded, [status]: count }) }, false)}
+            filtered={filtered}
+            onClear={clear}
+            manage={manage}
+            moving={shownMoving ? { id: shownMoving.id, to: shownMoving.to, done: shownMoving.phase === 'done' } : null}
+            onDrop={drop}
+            onActions={openActions}
+            continueTo={(status) => withMode(mode, continueInList(params, status).toString())}
+          />
+        </>
+      ) : (
+        <OpportunityList
+          mode={mode}
+          query={query}
+          params={params}
+          result={result}
+          selectedId={selectedId}
+          update={update}
+          density={density}
+          filtered={filtered}
+          onClear={clear}
+        />
+      )}
 
-              <ul className="grid gap-2 md:hidden" aria-busy={result.isFetching}>
-                {items.map((item) => (
-                  <li key={item.id} className="rounded-lg border border-border bg-white px-3.5 py-2.5">
-                    <Link
-                      to={{ search: withMode(mode, writeParams(params, { selected: item.id }).toString()) }}
-                      className="rounded font-semibold underline-offset-2 hover:underline focus-visible:outline-pine"
-                    >
-                      {item.title}
-                    </Link>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5"><PathBadge type={pathType(item)} /><StatusBadge status={statusType(item)} mode={mode} /></div>
-                    <p className="mt-1.5 text-[13px] text-ink-2">{item.summary}</p>
-                    <p className="mt-1 text-xs text-ink-3">{item.id}{isRealItem(item) && ` · ${item.batch_label} · ${item.source}`} · {formatBeijing(item.created_at)} 入池</p>
-                  </li>
-                ))}
-              </ul>
-
-              <nav aria-label="分页" className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
-                <Button variant="outline" size="sm" disabled={query.page <= 1} onClick={() => update({ page: query.page - 1 }, false)} aria-label="上一页"><ChevronLeft /></Button>
-                <span className="tabular-nums">第 {query.page} / {pageCount} 页</span>
-                <Button variant="outline" size="sm" disabled={query.page >= pageCount} onClick={() => update({ page: query.page + 1 }, false)} aria-label="下一页"><ChevronRight /></Button>
-                <Select items={PAGE_SIZES.map((n) => ({ label: `每页 ${n} 条`, value: String(n) }))} value={String(query.page_size)} onValueChange={(v) => update({ page_size: Number(v) })}>
-                  <SelectTrigger size="sm" aria-label="每页条数"><SelectValue /></SelectTrigger>
-                  <SelectContent>{PAGE_SIZES.map((n) => <SelectItem key={n} value={String(n)}>每页 {n} 条</SelectItem>)}</SelectContent>
-                </Select>
-                <span className="ml-auto text-xs text-ink-2" role="status">
-                  {result.isFetching && <LoaderCircle className="mr-1 inline size-3.5 animate-spin" aria-hidden />}
-                  共 {total} 条 · 截至 {formatBeijing(meta.as_of)} 北京时间
-                </span>
-              </nav>
-            </>
-          )
-        )}
-      </QueryState>
-
-      <OpportunityDrawer item={selectedItem} mode={mode} />
+      <OpportunityDrawer
+        item={selectedItem}
+        mode={mode}
+        manage={manage}
+        origin={origin}
+        panel={panel && panel.id === selectedId ? panel : null}
+            onPanelEnd={(result) =>
+              setMoving((prev) =>
+                prev?.phase !== 'confirm' || prev.id !== selectedId ? prev : result.ok ? { id: prev.id, to: prev.to, phase: 'done', at: Date.now() } : null,
+              )
+            }
+            // 面板关掉后放下拖放目标：否则目标列唯一的候选动作会被再次自动选中，面板关不掉
+            onPanelClose={() => setPanel((prev) => (prev?.target === undefined ? prev : { id: prev.id }))}
+      />
     </>
   )
 }

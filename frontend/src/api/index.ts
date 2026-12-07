@@ -19,3 +19,4 @@ export const api: Api = apiFor('demo')
 
 export * from './contract'
 export * from './manage'
+export * from './opportunity-center'

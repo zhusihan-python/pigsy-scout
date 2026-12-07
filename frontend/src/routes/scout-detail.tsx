@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PathBadge } from '@/components/badges'
+import { ScoutOpportunityLink } from '@/components/scout-opportunity-link'
 import { EmptyCard, ErrorCard, QueryState } from '@/components/data-state'
 import { CapabilityNotice, ManageUnavailable, WorkbenchNotice } from '@/components/scout-manage-list'
 import { ScheduleForm } from '@/components/scout-form'
@@ -312,6 +313,7 @@ export function ScoutDetailPage() {
         <Button variant="ghost" size="sm" nativeButton={false} disabled={!writable} title={writableTitle} render={<Link to={{ pathname: `/scouts/${detailData.scout_id}/edit`, search: withMode(mode) }} />}>
           <Settings2 aria-hidden /> 编辑配置
         </Button>
+        <ScoutOpportunityLink mode={mode} scoutId={detailData.scout_id} variant="button" />
         <span className="ml-auto flex items-center gap-1.5 text-xs text-ink-2">
           <label htmlFor="detail-operator">操作人</label>
           <Input id="detail-operator" className="h-7 w-36" value={operator} onChange={(e) => setOperator(e.target.value)} aria-label="操作人" maxLength={100} placeholder="写入审计记录" />

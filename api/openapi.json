@@ -352,6 +352,149 @@
         "title": "AdminScoutsData",
         "type": "object"
       },
+      "AdvanceAction": {
+        "additionalProperties": false,
+        "description": "买家推进。须引用本任务内一条有效报价（规格、数量、价格、币种、交付条款覆盖买家确认）。",
+        "properties": {
+          "action": {
+            "const": "advance",
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "业务发生时刻，带时区的 ISO 8601；缺省为提交时刻",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "信息来源署名；缺省同 operator",
+            "title": "By"
+          },
+          "evidence_ref": {
+            "description": "证据出处：邮件、聊天记录、报价单编号等可追溯的引用",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "next_step": {
+            "description": "sample 索样 / trial_order 试单 / contract 进入合同讨论",
+            "enum": [
+              "sample",
+              "trial_order",
+              "contract"
+            ],
+            "title": "Next Step",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "organization": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Organization",
+            "type": "string"
+          },
+          "quote_event_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Quote Event Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref",
+            "title": "Reason"
+          },
+          "role": {
+            "description": "信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator",
+            "enum": [
+              "buyer",
+              "procurement_lead",
+              "supplier",
+              "audience",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "目标验证任务（详情 actions 里给出的 task_id）",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "task_id",
+          "role",
+          "evidence_ref",
+          "action",
+          "organization",
+          "quote_event_id",
+          "next_step"
+        ],
+        "title": "AdvanceAction",
+        "type": "object"
+      },
       "BatchMetrics": {
         "properties": {
           "batch_id": {
@@ -553,6 +696,146 @@
           "leads"
         ],
         "title": "BatchState",
+        "type": "object"
+      },
+      "BuyerConfirmationAction": {
+        "additionalProperties": false,
+        "description": "买家确认。organization 须是该任务的付款方 / 博主身份写法之一；粉丝兴趣请用 reply。",
+        "properties": {
+          "action": {
+            "const": "buyer_confirmation",
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "业务发生时刻，带时区的 ISO 8601；缺省为提交时刻",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "信息来源署名；缺省同 operator",
+            "title": "By"
+          },
+          "evidence_ref": {
+            "description": "证据出处：邮件、聊天记录、报价单编号等可追溯的引用",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "organization": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Organization",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "买家确认的数量",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "type": "number"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref",
+            "title": "Reason"
+          },
+          "role": {
+            "description": "信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator",
+            "enum": [
+              "buyer",
+              "procurement_lead",
+              "supplier",
+              "audience",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "spec": {
+            "description": "买家确认的规格",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Spec",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "目标验证任务（详情 actions 里给出的 task_id）",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "task_id",
+          "role",
+          "evidence_ref",
+          "action",
+          "organization",
+          "spec",
+          "quantity"
+        ],
+        "title": "BuyerConfirmationAction",
         "type": "object"
       },
       "Capability": {
@@ -1024,6 +1307,138 @@
         "title": "DecisionRecord",
         "type": "object"
       },
+      "DemoAction": {
+        "additionalProperties": false,
+        "description": "留存 Demo 文本。服务端保存到受控目录后登记 demo 事件，内容经 demos/{event_id} 查看。",
+        "properties": {
+          "action": {
+            "const": "demo",
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "业务发生时刻，带时区的 ISO 8601；缺省为提交时刻",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "信息来源署名；缺省同 operator",
+            "title": "By"
+          },
+          "content": {
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "description": "证据出处：邮件、聊天记录、报价单编号等可追溯的引用",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref",
+            "title": "Reason"
+          },
+          "role": {
+            "description": "信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator",
+            "enum": [
+              "buyer",
+              "procurement_lead",
+              "supplier",
+              "audience",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "目标验证任务（详情 actions 里给出的 task_id）",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "task_id",
+          "role",
+          "evidence_ref",
+          "action",
+          "title",
+          "content"
+        ],
+        "title": "DemoAction",
+        "type": "object"
+      },
       "Detail": {
         "properties": {
           "data": {
@@ -1109,6 +1524,123 @@
           "lot_ids"
         ],
         "title": "EvidenceRef",
+        "type": "object"
+      },
+      "ExpireAction": {
+        "additionalProperties": false,
+        "description": "超时。须在任务期限之后记录；关闭任务。",
+        "properties": {
+          "action": {
+            "const": "expire",
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "业务发生时刻，带时区的 ISO 8601；缺省为提交时刻",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "信息来源署名；缺省同 operator",
+            "title": "By"
+          },
+          "evidence_ref": {
+            "description": "证据出处：邮件、聊天记录、报价单编号等可追溯的引用",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "description": "信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator",
+            "enum": [
+              "buyer",
+              "procurement_lead",
+              "supplier",
+              "audience",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "目标验证任务（详情 actions 里给出的 task_id）",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "task_id",
+          "role",
+          "evidence_ref",
+          "action"
+        ],
+        "title": "ExpireAction",
         "type": "object"
       },
       "Frequency": {
@@ -1260,6 +1792,2392 @@
         "title": "LastRun",
         "type": "object"
       },
+      "ManageAction": {
+        "additionalProperties": false,
+        "description": "详情给出的可执行动作。allowed 为 false 时 reason 说明原因，提交会被 422 拒绝。",
+        "properties": {
+          "action": {
+            "enum": [
+              "open_task",
+              "buyer_confirmation",
+              "quote",
+              "advance",
+              "reply",
+              "reject",
+              "expire",
+              "withdraw",
+              "demo"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "反馈动作的目标验证任务；open_task 为 null",
+            "title": "Task Id"
+          },
+          "task_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "open_task 将采用的分支：inquiry 询价或 demo",
+            "title": "Task Kind"
+          }
+        },
+        "required": [
+          "action",
+          "label",
+          "task_id",
+          "task_kind",
+          "allowed",
+          "reason_code",
+          "reason"
+        ],
+        "title": "ManageAction",
+        "type": "object"
+      },
+      "ManageActionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "action_id": {
+            "title": "Action Id",
+            "type": "string"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "replayed": {
+            "description": "true 表示这次请求是幂等重放，没有再次执行",
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "action_id",
+          "action",
+          "task_id",
+          "event_id",
+          "operator",
+          "reason",
+          "recorded_at",
+          "replayed"
+        ],
+        "title": "ManageActionRecord",
+        "type": "object"
+      },
+      "ManageActionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ManageActionRecord"
+          },
+          "opportunity": {
+            "$ref": "#/components/schemas/ManageOpportunityDetail"
+          }
+        },
+        "required": [
+          "action",
+          "opportunity"
+        ],
+        "title": "ManageActionResult",
+        "type": "object"
+      },
+      "ManageActionResultEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ManageActionResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ManageActionResultEnvelope",
+        "type": "object"
+      },
+      "ManageAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_id": {
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "coarse_pass": {
+            "title": "Coarse Pass",
+            "type": "boolean"
+          },
+          "conclusion": {
+            "title": "Conclusion",
+            "type": "string"
+          },
+          "conclusion_label": {
+            "title": "Conclusion Label",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "evaluated_at": {
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "gate": {
+            "$ref": "#/components/schemas/ManageGate"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/ManageAssessmentInput"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "integrity_ok": {
+            "title": "Integrity Ok",
+            "type": "boolean"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ManageAssessmentMetrics"
+          },
+          "missing_items": {
+            "items": {
+              "$ref": "#/components/schemas/ManageMissingItem"
+            },
+            "title": "Missing Items",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "scenario_kind": {
+            "title": "Scenario Kind",
+            "type": "string"
+          },
+          "scenario_name": {
+            "title": "Scenario Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "scenario_kind",
+          "scenario_name",
+          "model_id",
+          "model_version",
+          "currency",
+          "period",
+          "evaluated_at",
+          "created_at",
+          "conclusion",
+          "conclusion_label",
+          "coarse_pass",
+          "integrity_ok",
+          "gate",
+          "metrics",
+          "missing_items",
+          "inputs",
+          "next_step"
+        ],
+        "title": "ManageAssessment",
+        "type": "object"
+      },
+      "ManageAssessmentBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManageAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "status 为 missing 时的原因码，如 no_assessment",
+            "title": "Reason"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ManageAssessment"
+            },
+            "title": "Scenarios",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "baseline",
+          "scenarios"
+        ],
+        "title": "ManageAssessmentBlock",
+        "type": "object"
+      },
+      "ManageAssessmentInput": {
+        "additionalProperties": false,
+        "description": "一条收益假设。basis 区分实报 reported、历史 historical 与暂定 tentative。",
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "basis_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis Label"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "missing",
+          "required",
+          "basis",
+          "basis_label",
+          "source"
+        ],
+        "title": "ManageAssessmentInput",
+        "type": "object"
+      },
+      "ManageAssessmentMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "confidence_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Label"
+          },
+          "labor_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labor Hours"
+          },
+          "modelled": {
+            "description": "false 表示缺项或门禁 / 粗排未过，没有建模，各数值为 null",
+            "title": "Modelled",
+            "type": "boolean"
+          },
+          "net_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net High"
+          },
+          "net_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Low"
+          },
+          "net_mid": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Mid"
+          },
+          "peak_cash": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Cash"
+          },
+          "roi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roi"
+          }
+        },
+        "required": [
+          "modelled",
+          "net_low",
+          "net_mid",
+          "net_high",
+          "peak_cash",
+          "roi",
+          "labor_hours",
+          "confidence",
+          "confidence_label"
+        ],
+        "title": "ManageAssessmentMetrics",
+        "type": "object"
+      },
+      "ManageBatch": {
+        "additionalProperties": false,
+        "description": "列表里的批次就是一次采集运行。",
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "leads": {
+            "description": "当前筛选范围内由该运行发现（不限首次）的商机数",
+            "title": "Leads",
+            "type": "integer"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "label",
+          "scout_id",
+          "status",
+          "leads"
+        ],
+        "title": "ManageBatch",
+        "type": "object"
+      },
+      "ManageDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id"
+          },
+          "evaluated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated At"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rule_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Version"
+          },
+          "source": {
+            "description": "rule_decisions 为池库里的决定记录，run_item 为运行条目里的门禁结论",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "outcome",
+          "rule_id",
+          "rule_version",
+          "config_version",
+          "evaluated_at",
+          "recorded_at",
+          "reason_code",
+          "reason",
+          "source"
+        ],
+        "title": "ManageDecision",
+        "type": "object"
+      },
+      "ManageDecisionBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "最新在前",
+            "items": {
+              "$ref": "#/components/schemas/ManageDecision"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "items"
+        ],
+        "title": "ManageDecisionBlock",
+        "type": "object"
+      },
+      "ManageDemoContent": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Demo 文本；按纯文本展示，不要当作 HTML",
+            "title": "Content"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "openable": {
+            "description": "Demo 文件仍可打开且 sha256 与记录一致",
+            "title": "Openable",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "event_id",
+          "title",
+          "recorded_at",
+          "openable",
+          "problem",
+          "content"
+        ],
+        "title": "ManageDemoContent",
+        "type": "object"
+      },
+      "ManageDemoEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ManageDemoContent"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ManageDemoEnvelope",
+        "type": "object"
+      },
+      "ManageDemoRef": {
+        "additionalProperties": false,
+        "properties": {
+          "openable": {
+            "title": "Openable",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "openable",
+          "problem"
+        ],
+        "title": "ManageDemoRef",
+        "type": "object"
+      },
+      "ManageDiscovery": {
+        "additionalProperties": false,
+        "description": "命中过该需求的一次运行条目。",
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "final_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Outcome"
+          },
+          "item_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Key"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_name": {
+            "title": "Scout Name",
+            "type": "string"
+          },
+          "source_data_class": {
+            "title": "Source Data Class",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scout_id",
+          "scout_name",
+          "version_id",
+          "version_tag",
+          "batch_id",
+          "item_key",
+          "source_id",
+          "connector",
+          "source_data_class",
+          "observed_at",
+          "final_outcome"
+        ],
+        "title": "ManageDiscovery",
+        "type": "object"
+      },
+      "ManageEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "authorization_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorization Sha256"
+          },
+          "buyer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Name"
+          },
+          "candidate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Id"
+          },
+          "candidate_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Sha256"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Ref"
+          },
+          "lot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lot Ids",
+            "type": "array"
+          },
+          "notice_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Url"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "ocid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocid"
+          },
+          "raw_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Sha256"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "batch_hit 为当次命中，prior_decision_basis 为决定依据的先前公告，authorization 为博主授权原件",
+            "title": "Role"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "原文或冻结件的 sha256 是否核对一致",
+            "title": "Verified"
+          },
+          "verify_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verify Status"
+          }
+        },
+        "required": [
+          "source",
+          "release_id",
+          "role",
+          "release_date",
+          "observed_at",
+          "title",
+          "buyer_name",
+          "notice_url",
+          "lot_ids",
+          "verified",
+          "verify_status",
+          "raw_sha256",
+          "ocid",
+          "candidate_id",
+          "evidence_ref",
+          "authorization_sha256",
+          "candidate_sha256"
+        ],
+        "title": "ManageEvidence",
+        "type": "object"
+      },
+      "ManageEvidenceBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ManageEvidence"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "status 为 missing 时的原因码",
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "items"
+        ],
+        "title": "ManageEvidenceBlock",
+        "type": "object"
+      },
+      "ManageGate": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "status",
+          "reason_code",
+          "reason"
+        ],
+        "title": "ManageGate",
+        "type": "object"
+      },
+      "ManageGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "total"
+        ],
+        "title": "ManageGroup",
+        "type": "object"
+      },
+      "ManageMissing": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "reason"
+        ],
+        "title": "ManageMissing",
+        "type": "object"
+      },
+      "ManageMissingItem": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Action"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "next_action"
+        ],
+        "title": "ManageMissingItem",
+        "type": "object"
+      },
+      "ManageOpportunities": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ManageOpportunitiesData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ManageOpportunities",
+        "type": "object"
+      },
+      "ManageOpportunitiesData": {
+        "additionalProperties": false,
+        "properties": {
+          "batches": {
+            "description": "当前筛选范围内（不含 batch_id 自身）出现过的采集运行，按运行时间倒序",
+            "items": {
+              "$ref": "#/components/schemas/ManageBatch"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "data_origin": {
+            "description": "命中项的数据性质：全部运营数据为 operational，全部演示 / 模拟数据为 simulated，两者都有为 mixed；没有命中时按工作台全部商机计",
+            "enum": [
+              "operational",
+              "simulated",
+              "mixed"
+            ],
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "excluded_other_path_type": {
+            "description": "因所属 Scout 不是采购或博主路径而未纳入商机中心的发现数（如论坛探测）",
+            "title": "Excluded Other Path Type",
+            "type": "integer"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "group_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group By"
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManageGroup"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "分组计数，给了 group_by 才有。total 对全部命中项计算，不受 group 与分页影响；status / path_type / data_class 每条商机只归一组，合计等于 total；scout_id 按发现过该商机的 Scout 计，跨 Scout 去重的商机会计入每个 Scout，合计可大于 total",
+            "title": "Groups"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ManageOpportunity"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "scout_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "按 Scout 定位时回显该 scout_id；未按 Scout 筛选为 null",
+            "title": "Scout Id"
+          },
+          "scout_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scout Name"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "groups",
+          "group_by",
+          "group",
+          "scout_id",
+          "scout_name",
+          "batches",
+          "data_origin",
+          "excluded_other_path_type"
+        ],
+        "title": "ManageOpportunitiesData",
+        "type": "object"
+      },
+      "ManageOpportunity": {
+        "additionalProperties": false,
+        "description": "管理工作台的一条商机（跨 Scout 去重后的一个潜在买家的一项需求）。\n\nid、title、path_type、status、created_at、summary 与 M3 只读列表同义。status 的得出规则：\n有买家确认事件即 verified；硬规则淘汰（含授权门禁阻断），或验证已关闭且从未获买家确认\n（买家拒绝 / 超时 / 运营淘汰）为 rejected；筛选通过为 passed；其余为 pending。",
+        "properties": {
+          "batch_id": {
+            "description": "首次入池所在的采集运行 id",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "batch_label": {
+            "title": "Batch Label",
+            "type": "string"
+          },
+          "buyer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer"
+          },
+          "config_version": {
+            "description": "首次入池所用配置版本标签",
+            "title": "Config Version",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "data_class": {
+            "enum": [
+              "operational",
+              "simulated"
+            ],
+            "title": "Data Class",
+            "type": "string"
+          },
+          "discovery_count": {
+            "description": "命中过该需求的运行条目数；大于 1 表示跨 Scout 去重",
+            "title": "Discovery Count",
+            "type": "integer"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "首次入池所在运行条目；非运行条目来源时为 null",
+            "title": "Item Key"
+          },
+          "path_type": {
+            "enum": [
+              "procurement",
+              "creator"
+            ],
+            "title": "Path Type",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ManageProgress"
+          },
+          "scout_id": {
+            "description": "首次入池所属 Scout",
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_name": {
+            "title": "Scout Name",
+            "type": "string"
+          },
+          "screening": {
+            "$ref": "#/components/schemas/ManageScreening"
+          },
+          "source": {
+            "description": "来源连接器",
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "passed",
+              "rejected",
+              "verified"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "安全可用的缩略图：同站路径（以 /api/ 开头）或 data:image 位图；没有为 null。工作台目前没有商机的图片来源，本轮恒为 null，字段保留供界面绑定",
+            "title": "Thumbnail"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ManageValidation"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "path_type",
+          "status",
+          "created_at",
+          "summary",
+          "data_class",
+          "batch_id",
+          "batch_label",
+          "source",
+          "config_version",
+          "scout_id",
+          "scout_name",
+          "item_key",
+          "buyer",
+          "screening",
+          "validation",
+          "progress",
+          "evidence_count",
+          "discovery_count",
+          "thumbnail"
+        ],
+        "title": "ManageOpportunity",
+        "type": "object"
+      },
+      "ManageOpportunityDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ManageAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/ManageAssessmentBlock"
+          },
+          "batch_id": {
+            "description": "首次入池所在的采集运行 id",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "batch_label": {
+            "title": "Batch Label",
+            "type": "string"
+          },
+          "buyer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer"
+          },
+          "config_version": {
+            "description": "首次入池所用配置版本标签",
+            "title": "Config Version",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "data_class": {
+            "enum": [
+              "operational",
+              "simulated"
+            ],
+            "title": "Data Class",
+            "type": "string"
+          },
+          "decisions": {
+            "$ref": "#/components/schemas/ManageDecisionBlock"
+          },
+          "discoveries": {
+            "items": {
+              "$ref": "#/components/schemas/ManageDiscovery"
+            },
+            "title": "Discoveries",
+            "type": "array"
+          },
+          "discovery_count": {
+            "description": "命中过该需求的运行条目数；大于 1 表示跨 Scout 去重",
+            "title": "Discovery Count",
+            "type": "integer"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/ManageEvidenceBlock"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "首次入池所在运行条目；非运行条目来源时为 null",
+            "title": "Item Key"
+          },
+          "metrics_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "两项核心指标的逐条归因（当前参考口径）",
+            "title": "Metrics Reason"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/ManageMissing"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "path_type": {
+            "enum": [
+              "procurement",
+              "creator"
+            ],
+            "title": "Path Type",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ManageProgress"
+          },
+          "scout_id": {
+            "description": "首次入池所属 Scout",
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_name": {
+            "title": "Scout Name",
+            "type": "string"
+          },
+          "scouts": {
+            "items": {
+              "$ref": "#/components/schemas/ManageScoutRef"
+            },
+            "title": "Scouts",
+            "type": "array"
+          },
+          "screening": {
+            "$ref": "#/components/schemas/ManageScreening"
+          },
+          "source": {
+            "description": "来源连接器",
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "passed",
+              "rejected",
+              "verified"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/ManageTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "安全可用的缩略图：同站路径（以 /api/ 开头）或 data:image 位图；没有为 null。工作台目前没有商机的图片来源，本轮恒为 null，字段保留供界面绑定",
+            "title": "Thumbnail"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/ManageTimelineEntry"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ManageValidation"
+          },
+          "version": {
+            "description": "当前版本：累计的验证任务数、验证事件数与动作登记数之和；动作提交须带",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "path_type",
+          "status",
+          "created_at",
+          "summary",
+          "data_class",
+          "batch_id",
+          "batch_label",
+          "source",
+          "config_version",
+          "scout_id",
+          "scout_name",
+          "item_key",
+          "buyer",
+          "screening",
+          "validation",
+          "progress",
+          "evidence_count",
+          "discovery_count",
+          "thumbnail",
+          "version",
+          "metrics_reason",
+          "scouts",
+          "discoveries",
+          "evidence",
+          "decisions",
+          "assessment",
+          "tasks",
+          "timeline",
+          "actions",
+          "missing"
+        ],
+        "title": "ManageOpportunityDetail",
+        "type": "object"
+      },
+      "ManageOpportunityDetailEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ManageOpportunityDetail"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ManageOpportunityDetailEnvelope",
+        "type": "object"
+      },
+      "ManageProgress": {
+        "additionalProperties": false,
+        "description": "当前参考口径（不是冻结批次）：观察期 336 小时，报价时限取该商机第一条验证任务保存的时限\n（无任务为 72 小时），截止为读取时刻。quote_status 为 not_confirmed / immature / bucketed。",
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "contacted": {
+            "title": "Contacted",
+            "type": "boolean"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "boolean"
+          },
+          "quote_bucket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Bucket"
+          },
+          "quote_status": {
+            "title": "Quote Status",
+            "type": "string"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "matured",
+          "contacted",
+          "confirmed",
+          "window_end",
+          "quote_status",
+          "quote_bucket"
+        ],
+        "title": "ManageProgress",
+        "type": "object"
+      },
+      "ManageScoutRef": {
+        "additionalProperties": false,
+        "properties": {
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_name": {
+            "title": "Scout Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scout_id",
+          "scout_name"
+        ],
+        "title": "ManageScoutRef",
+        "type": "object"
+      },
+      "ManageScreening": {
+        "additionalProperties": false,
+        "description": "筛选决定。outcome 为 null 表示没有筛选记录（规则停用，或来源不是运行条目）。",
+        "properties": {
+          "evaluated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pass",
+                  "verify",
+                  "reject"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rule_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Version"
+          }
+        },
+        "required": [
+          "outcome",
+          "rule_id",
+          "rule_version",
+          "evaluated_at",
+          "reason_code",
+          "reason"
+        ],
+        "title": "ManageScreening",
+        "type": "object"
+      },
+      "ManageTask": {
+        "additionalProperties": false,
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "due_at": {
+            "title": "Due At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "opened_at": {
+            "title": "Opened At",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "outcome_label": {
+            "title": "Outcome Label",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "payers": {
+            "description": "可充当确认方、推进方或拒绝方的付款方 / 博主身份写法",
+            "items": {
+              "type": "string"
+            },
+            "title": "Payers",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "quote_deadline_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Deadline At"
+          },
+          "quote_deadline_hours": {
+            "title": "Quote Deadline Hours",
+            "type": "integer"
+          },
+          "scout_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scout Id"
+          },
+          "source_data_class": {
+            "title": "Source Data Class",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "version_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Tag"
+          }
+        },
+        "required": [
+          "task_id",
+          "kind",
+          "kind_label",
+          "status",
+          "outcome",
+          "outcome_label",
+          "state",
+          "state_label",
+          "opened_at",
+          "closed_at",
+          "due_at",
+          "overdue",
+          "quote_deadline_hours",
+          "quote_deadline_at",
+          "owner",
+          "question",
+          "payers",
+          "scout_id",
+          "version_tag",
+          "source_data_class"
+        ],
+        "title": "ManageTask",
+        "type": "object"
+      },
+      "ManageTimelineEntry": {
+        "additionalProperties": false,
+        "description": "验证时间线上的一条：task_opened 为建任务，event 为验证事件，action 为经管理接口提交并登记的动作。",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "action_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Id"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "demo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManageDemoRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type"
+          },
+          "event_type_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type Label"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Ref"
+          },
+          "kind": {
+            "enum": [
+              "task_opened",
+              "event",
+              "action"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "role_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Label"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "at",
+          "recorded_at",
+          "kind",
+          "task_id",
+          "event_id",
+          "event_type",
+          "event_type_label",
+          "action",
+          "action_id",
+          "role",
+          "role_label",
+          "by",
+          "organization",
+          "evidence_ref",
+          "reason",
+          "note",
+          "summary",
+          "demo"
+        ],
+        "title": "ManageTimelineEntry",
+        "type": "object"
+      },
+      "ManageValidation": {
+        "additionalProperties": false,
+        "description": "验证概览。outcome 取第一条进行中任务的结果，没有进行中任务时取最后一条任务的结果；\nstate 是该任务由事件推导出的状态，没有任务时为 no_task。",
+        "properties": {
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "advanced",
+                  "rejected",
+                  "expired",
+                  "withdrawn"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "open",
+          "outcome",
+          "state",
+          "state_label"
+        ],
+        "title": "ManageValidation",
+        "type": "object"
+      },
       "Meta": {
         "properties": {
           "as_of": {
@@ -1391,6 +4309,102 @@
           "unavailable"
         ],
         "title": "MetricsData",
+        "type": "object"
+      },
+      "OpenTaskAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "open_task",
+            "title": "Action",
+            "type": "string"
+          },
+          "due_at": {
+            "description": "任务期限，带时区的 ISO 8601 时刻，须晚于打开时刻",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Due At",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "任务负责人；缺省用该 Scout 配置的 validation.default_owner",
+            "title": "Owner"
+          },
+          "question": {
+            "description": "这次验证要消除的关键疑问",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref",
+            "title": "Reason"
+          },
+          "task_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "demo",
+                  "inquiry"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "缺省由业务规则决定。采购只能是 inquiry；博主需求在 demo 阶段不能选 inquiry",
+            "title": "Task Kind"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "action",
+          "question",
+          "due_at"
+        ],
+        "title": "OpenTaskAction",
         "type": "object"
       },
       "Opportunities": {
@@ -1592,6 +4606,236 @@
           "quote_bucket"
         ],
         "title": "Progress",
+        "type": "object"
+      },
+      "QuoteAction": {
+        "additionalProperties": false,
+        "description": "供应商报价。只是报价，不计为买家确认，也不代表买家推进。",
+        "properties": {
+          "action": {
+            "const": "quote",
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "业务发生时刻，带时区的 ISO 8601；缺省为提交时刻",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "信息来源署名；缺省同 operator",
+            "title": "By"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "delivery_terms": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Terms"
+          },
+          "evidence_ref": {
+            "description": "证据出处：邮件、聊天记录、报价单编号等可追溯的引用",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "moq": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moq"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "固定数量；与数量范围二选一",
+            "title": "Quantity"
+          },
+          "quantity_high": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity High"
+          },
+          "quantity_low": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Low"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref",
+            "title": "Reason"
+          },
+          "role": {
+            "description": "信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator",
+            "enum": [
+              "buyer",
+              "procurement_lead",
+              "supplier",
+              "audience",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "spec": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Spec",
+            "type": "string"
+          },
+          "supplier": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Supplier",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "目标验证任务（详情 actions 里给出的 task_id）",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "报价有效期，须晚于报价时刻",
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "task_id",
+          "role",
+          "evidence_ref",
+          "action",
+          "supplier",
+          "spec"
+        ],
+        "title": "QuoteAction",
         "type": "object"
       },
       "QuoteMetric": {
@@ -2098,6 +5342,269 @@
           "data_origin"
         ],
         "title": "RealOverviewData",
+        "type": "object"
+      },
+      "RejectAction": {
+        "additionalProperties": false,
+        "description": "买家拒绝。关闭任务。",
+        "properties": {
+          "action": {
+            "const": "reject",
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "业务发生时刻，带时区的 ISO 8601；缺省为提交时刻",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "信息来源署名；缺省同 operator",
+            "title": "By"
+          },
+          "evidence_ref": {
+            "description": "证据出处：邮件、聊天记录、报价单编号等可追溯的引用",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "organization": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Organization",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "role": {
+            "description": "信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator",
+            "enum": [
+              "buyer",
+              "procurement_lead",
+              "supplier",
+              "audience",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "目标验证任务（详情 actions 里给出的 task_id）",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "reason",
+          "task_id",
+          "role",
+          "evidence_ref",
+          "action",
+          "organization"
+        ],
+        "title": "RejectAction",
+        "type": "object"
+      },
+      "ReplyAction": {
+        "additionalProperties": false,
+        "description": "回复，不计确认也不计推进。role 为 operator 且带 recipient 时是运营发给买家的外联（计为已联系）。",
+        "properties": {
+          "action": {
+            "const": "reply",
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "业务发生时刻，带时区的 ISO 8601；缺省为提交时刻",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "信息来源署名；缺省同 operator",
+            "title": "By"
+          },
+          "evidence_ref": {
+            "description": "证据出处：邮件、聊天记录、报价单编号等可追溯的引用",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "买家方回复的组织，须是该任务的付款方 / 博主身份写法之一",
+            "title": "Organization"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref",
+            "title": "Reason"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "运营外联的收件方，须是该任务的付款方 / 博主身份写法之一",
+            "title": "Recipient"
+          },
+          "role": {
+            "description": "信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator",
+            "enum": [
+              "buyer",
+              "procurement_lead",
+              "supplier",
+              "audience",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "目标验证任务（详情 actions 里给出的 task_id）",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "task_id",
+          "role",
+          "evidence_ref",
+          "action"
+        ],
+        "title": "ReplyAction",
         "type": "object"
       },
       "RunCreateBody": {
@@ -3801,11 +7308,123 @@
         ],
         "title": "VersionsEnvelope",
         "type": "object"
+      },
+      "WithdrawAction": {
+        "additionalProperties": false,
+        "description": "运营淘汰。关闭任务。",
+        "properties": {
+          "action": {
+            "const": "withdraw",
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "业务发生时刻，带时区的 ISO 8601；缺省为提交时刻",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "信息来源署名；缺省同 operator",
+            "title": "By"
+          },
+          "evidence_ref": {
+            "description": "证据出处：邮件、聊天记录、报价单编号等可追溯的引用",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "role": {
+            "description": "信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator",
+            "enum": [
+              "buyer",
+              "procurement_lead",
+              "supplier",
+              "audience",
+              "operator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "目标验证任务（详情 actions 里给出的 task_id）",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "reason",
+          "task_id",
+          "role",
+          "evidence_ref",
+          "action"
+        ],
+        "title": "WithdrawAction",
+        "type": "object"
       }
     }
   },
   "info": {
-    "description": "内部商机探测与验证工作台的 API。业务接口必须显式传 mode：demo 为合成样例；real 只读启动时指定的冻结快照与数据库，不可用时返回 503 并说明原因。另提供 /api/v1/admin/* 管理与调度接口：仅在启动时显式给 --admin-config 指定独立可写工作台后可写，写入校验 Host、同源、CSRF 与 JSON；未配置时一律 503 拒写。",
+    "description": "内部商机探测与验证工作台的 API。业务接口必须显式传 mode：demo 为合成样例；real 只读启动时指定的冻结快照与数据库，不可用时返回 503 并说明原因。另提供 /api/v1/admin/* 管理与调度接口：仅在启动时显式给 --admin-config 指定独立可写工作台后可写，写入校验 Host、同源、CSRF 与 JSON；未配置时一律 503 拒写。同一管理前缀下的 /api/v1/admin/opportunities 是商机中心：列表、分组计数、详情与动作（开验证任务、记录验证反馈），数据取自同一管理工作台。",
     "title": "Pigsy Scout UI 2.0 API",
     "version": "v1"
   },
@@ -3847,6 +7466,691 @@
           }
         },
         "summary": "Admin Capability"
+      }
+    },
+    "/api/v1/admin/opportunities": {
+      "get": {
+        "operationId": "admin_opportunities_api_v1_admin_opportunities_get",
+        "parameters": [
+          {
+            "description": "标题、摘要或买方包含的文本，不区分大小写",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "标题、摘要或买方包含的文本，不区分大小写",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "商机类型",
+            "in": "query",
+            "name": "path_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "procurement",
+                    "creator"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "商机类型",
+              "title": "Path Type"
+            }
+          },
+          {
+            "description": "商机状态",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "passed",
+                    "rejected",
+                    "verified"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "商机状态",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "只看北京时间今日入池（以读取时刻为准）",
+            "in": "query",
+            "name": "today_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "只看北京时间今日入池（以读取时刻为准）",
+              "title": "Today Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "排除 rejected",
+            "in": "query",
+            "name": "active_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "排除 rejected",
+              "title": "Active Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "只看某个批次（采集运行 id）；运行不存在返回 422 batch_unknown",
+            "in": "query",
+            "name": "batch_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看某个批次（采集运行 id）；运行不存在返回 422 batch_unknown",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "description": "只看某个 Scout 发现的商机；响应回显同一 scout_id 与 scout_name，Scout 不存在返回 422 scout_unknown",
+            "in": "query",
+            "name": "scout_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看某个 Scout 发现的商机；响应回显同一 scout_id 与 scout_name，Scout 不存在返回 422 scout_unknown",
+              "title": "Scout Id"
+            }
+          },
+          {
+            "description": "数据性质：operational 运营数据；simulated 演示与模拟数据（回放）",
+            "in": "query",
+            "name": "data_class",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "operational",
+                    "simulated"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "数据性质：operational 运营数据；simulated 演示与模拟数据（回放）",
+              "title": "Data Class"
+            }
+          },
+          {
+            "description": "来源连接器",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "来源连接器",
+              "title": "Source"
+            }
+          },
+          {
+            "description": "首次入池所用配置版本标签",
+            "in": "query",
+            "name": "config_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "首次入池所用配置版本标签",
+              "title": "Config Version"
+            }
+          },
+          {
+            "description": "按哪个维度分组计数：status 状态 / path_type 路径 / scout_id 发现过该商机的 Scout / data_class 数据性质。不给则 groups 为 null",
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "status",
+                    "path_type",
+                    "scout_id",
+                    "data_class"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按哪个维度分组计数：status 状态 / path_type 路径 / scout_id 发现过该商机的 Scout / data_class 数据性质。不给则 groups 为 null",
+              "title": "Group By"
+            }
+          },
+          {
+            "description": "只看某一组（组内翻页）；须与 group_by 同用",
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看某一组（组内翻页）；须与 group_by 同用",
+              "title": "Group"
+            }
+          },
+          {
+            "description": "页码，从 1 开始；越界返回空列表",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "页码，从 1 开始；越界返回空列表",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "每页条数",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "主排序字段；主键相同时按 id 升序",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "description": "主排序字段；主键相同时按 id 升序",
+              "enum": [
+                "created_at",
+                "title"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "排序方向",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "description": "排序方向",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManageOpportunities"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Opportunities"
+      }
+    },
+    "/api/v1/admin/opportunities/{opportunity_id}": {
+      "get": {
+        "operationId": "admin_opportunity_detail_api_v1_admin_opportunities__opportunity_id__get",
+        "parameters": [
+          {
+            "description": "商机 id（列表项的 id）",
+            "in": "path",
+            "name": "opportunity_id",
+            "required": true,
+            "schema": {
+              "description": "商机 id（列表项的 id）",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Opportunity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManageOpportunityDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Opportunity Detail"
+      }
+    },
+    "/api/v1/admin/opportunities/{opportunity_id}/actions": {
+      "post": {
+        "description": "提交一个动作。action 为 open_task 是开验证任务，其余 8 个取值是记录对应的验证事件。\n成功返回动作记录与刷新后的商机详情（含新 version）。",
+        "operationId": "admin_opportunity_action_api_v1_admin_opportunities__opportunity_id__actions_post",
+        "parameters": [
+          {
+            "description": "商机 id",
+            "in": "path",
+            "name": "opportunity_id",
+            "required": true,
+            "schema": {
+              "description": "商机 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Opportunity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "advance": "#/components/schemas/AdvanceAction",
+                    "buyer_confirmation": "#/components/schemas/BuyerConfirmationAction",
+                    "demo": "#/components/schemas/DemoAction",
+                    "expire": "#/components/schemas/ExpireAction",
+                    "open_task": "#/components/schemas/OpenTaskAction",
+                    "quote": "#/components/schemas/QuoteAction",
+                    "reject": "#/components/schemas/RejectAction",
+                    "reply": "#/components/schemas/ReplyAction",
+                    "withdraw": "#/components/schemas/WithdrawAction"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OpenTaskAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BuyerConfirmationAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/QuoteAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AdvanceAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplyAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RejectAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExpireAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WithdrawAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DemoAction"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManageActionResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本冲突（version_conflict）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch）"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Opportunity Action"
+      }
+    },
+    "/api/v1/admin/opportunities/{opportunity_id}/demos/{event_id}": {
+      "get": {
+        "operationId": "admin_opportunity_demo_api_v1_admin_opportunities__opportunity_id__demos__event_id__get",
+        "parameters": [
+          {
+            "description": "商机 id",
+            "in": "path",
+            "name": "opportunity_id",
+            "required": true,
+            "schema": {
+              "description": "商机 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Opportunity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "demo 类型事件或时间线条目的 event_id",
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "description": "demo 类型事件或时间线条目的 event_id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManageDemoEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Opportunity Demo"
       }
     },
     "/api/v1/admin/runs/{run_id}": {

@@ -270,16 +270,18 @@ export function ModeBadge() {
       ? 'border-pine bg-pine-soft text-pine'
       : 'border-dashed border-amber bg-white text-amber'
   let text: string
+  // 读取状态：失败、本页不读取（如所需能力缺失）与读取中分开，不把没发出的请求写成读取中
+  const state = meta.failed ? '读取失败' : meta.idle ? '本页未读取' : '读取中'
   if (TRANSPORT === 'mock') text = real ? '真实数据 · 未配置' : '示例数据 · 模拟'
   else if (adminName) {
     text = meta.meta
       ? `${adminName} · API mode=${meta.meta.mode} · 截至 ${formatBeijing(meta.meta.as_of)} 北京时间`
-      : `${adminName} · API ${meta.failed ? '读取失败' : '读取中'}`
+      : `${adminName} · API ${state}`
   } else {
     const name = real ? '真实数据' : '演示数据 · 模拟'
     text = meta.meta
       ? `${name}${meta.origin ? ` · ${meta.origin}` : ''} · API mode=${meta.meta.mode} · 截至 ${formatBeijing(meta.meta.as_of)} 北京时间`
-      : `${name} · API ${meta.failed ? '读取失败' : '读取中'}`
+      : `${name} · API ${state}`
   }
   return (
     <span data-mode={mode} className={`rounded-full border px-2 py-0.5 text-right text-xs sm:whitespace-nowrap ${cls}`}>

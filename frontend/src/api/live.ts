@@ -14,6 +14,14 @@ import {
   type ScheduleRunsData,
   type ScheduleView,
 } from './manage'
+import type {
+  ManageActionBody,
+  ManageActionResult,
+  ManageDemoContent,
+  ManageOpportunitiesData,
+  ManageOpportunityDetail,
+  OpportunityCenterApi,
+} from './opportunity-center'
 import type { components } from './schema.d.ts'
 
 type Wire<T extends keyof components['schemas']> = components['schemas'][T]
@@ -76,13 +84,21 @@ type AdminEnvelopeData =
   | ScheduleRunsData
   | RunItemsData
   | AdminRunDetail
+  | ManageOpportunitiesData
+  | ManageOpportunityDetail
+  | ManageActionResult
+  | ManageDemoContent
+
+/** 写守卫要求的 CSRF token：能力发现时取得；M4 与 M5 的写请求共用，未返回 token 时写方法本地即拒绝 */
+let adminCsrf: string | null = null
+const ADMIN_NOT_CONFIGURED = '服务未开放管理写入（能力发现未返回 CSRF token）；不提供模拟成功。'
 
 const adminEnvelope = shape({ data: (v, p) => (isRecord(v) ? null : `${p} 应为对象`), meta: shape({ mode: str, as_of: str }) })
 
 async function adminRequest<T extends AdminEnvelopeData>(
   method: 'GET' | 'POST' | 'PUT',
   path: string,
-  opts: { body?: unknown; csrf?: string | null; idempotencyKey?: string } = {},
+  opts: { body?: unknown; csrf?: string | null; idempotencyKey?: string; signal?: AbortSignal } = {},
 ): Promise<Envelope<T>> {
   const headers: Record<string, string> = { accept: 'application/json' }
   if (opts.body !== undefined) headers['content-type'] = 'application/json'
@@ -93,9 +109,11 @@ async function adminRequest<T extends AdminEnvelopeData>(
     res = await fetch(`${PREFIX}${path}`, {
       method,
       headers,
+      signal: opts.signal,
       ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
     })
-  } catch {
+  } catch (error) {
+    if (opts.signal?.aborted) throw error
     throw new ApiError('network', '无法连接服务，请确认本机 API 已启动')
   }
   if (!res.ok) throw await readError(res)
@@ -112,18 +130,20 @@ async function adminRequest<T extends AdminEnvelopeData>(
 }
 
 /** 管理客户端：capability 永远 200，写前置取 csrf_token；未返回 token 时写方法本地即拒绝 */
+/** 能力发现：写请求的前置；写方法只依赖这里取得的 token，不各自缓存 */
+const fetchCapability = async (): Promise<Capability> => {
+  const env = await adminRequest<Capability>('GET', '/admin/capability')
+  adminCsrf = env.data.csrf_token
+  return env.data
+}
+
 export function adminApi(): AdminApi {
-  let csrf: string | null = null
   const requireCsrf = (): string => {
-    if (!csrf) throw new ApiError('admin_not_configured', '服务未开放探测管理写入（能力发现未返回 CSRF token）；不提供模拟成功。')
-    return csrf
+    if (!adminCsrf) throw new ApiError('admin_not_configured', ADMIN_NOT_CONFIGURED)
+    return adminCsrf
   }
   return {
-    capability: async () => {
-      const env = await adminRequest<Capability>('GET', '/admin/capability')
-      csrf = env.data.csrf_token
-      return env.data
-    },
+    capability: fetchCapability,
     list: () => adminRequest<AdminScoutsData>('GET', '/admin/scouts'),
     detail: (id) => adminRequest<AdminScoutDetail>('GET', `/admin/scouts/${encodeURIComponent(id)}`),
     create: (body) => adminRequest<AdminScoutDetail>('POST', '/admin/scouts', { body, csrf: requireCsrf() }),
@@ -145,6 +165,38 @@ export function adminApi(): AdminApi {
     retryRun: (runId, idempotencyKey) =>
       // 空对象体不可省：写守卫要求 application/json，无 body 连 content-type 都不会带（2026-12-07 浏览器补验 415）
       adminRequest<AdminRunDetail>('POST', `/admin/runs/${encodeURIComponent(runId)}/retry`, { body: {}, csrf: requireCsrf(), idempotencyKey }),
+  }
+}
+
+// ===== M5 管理商机客户端：同一信封与写守卫；幂等键在请求体里（与 M4 的请求头不同）=====
+const search = (params: Record<string, Param>): string => {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  }
+  return query.toString()
+}
+
+export function opportunityCenterApi(): OpportunityCenterApi {
+  const base = (id: string) => `/admin/opportunities/${encodeURIComponent(id)}`
+  // 页面没有先打开探测管理时 token 尚未取得：提交前补一次能力发现，仍没有就按未开放写入拒绝
+  const withCsrf = async (): Promise<string> => {
+    const token = adminCsrf ? adminCsrf : (await fetchCapability()).csrf_token
+    if (!token) throw new ApiError('admin_not_configured', ADMIN_NOT_CONFIGURED)
+    return token
+  }
+  return {
+    list: (query, signal) => {
+      const params = search({ ...query, q: query.q?.trim() })
+      return adminRequest<ManageOpportunitiesData>('GET', `/admin/opportunities${params ? `?${params}` : ''}`, { signal })
+    },
+    detail: (id) => adminRequest<ManageOpportunityDetail>('GET', base(id)),
+    submitAction: async (id, body: ManageActionBody) =>
+      adminRequest<ManageActionResult>('POST', `${base(id)}/actions`, { body, csrf: await withCsrf() }),
+    demo: (id, eventId) => adminRequest<ManageDemoContent>('GET', `${base(id)}/demos/${encodeURIComponent(eventId)}`),
+    scoutQuery: (scoutId) => ({ scout_id: scoutId }),
+    scoutScopeOf: (page) => page.scout_id,
+    scoutNameOf: (page) => page.scout_name,
   }
 }
 
@@ -185,6 +237,6 @@ export function liveApi(real: boolean): Api {
           },
         }
       : {}),
-    ...(real ? { manage: adminApi() } : {}),
+    ...(real ? { manage: adminApi(), opportunityCenter: opportunityCenterApi() } : {}),
   }
 }

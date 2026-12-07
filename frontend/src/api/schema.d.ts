@@ -21,6 +21,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/opportunities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Opportunities */
+        get: operations["admin_opportunities_api_v1_admin_opportunities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/opportunities/{opportunity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Opportunity Detail */
+        get: operations["admin_opportunity_detail_api_v1_admin_opportunities__opportunity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/opportunities/{opportunity_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Opportunity Action
+         * @description 提交一个动作。action 为 open_task 是开验证任务，其余 8 个取值是记录对应的验证事件。
+         *     成功返回动作记录与刷新后的商机详情（含新 version）。
+         */
+        post: operations["admin_opportunity_action_api_v1_admin_opportunities__opportunity_id__actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/opportunities/{opportunity_id}/demos/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Opportunity Demo */
+        get: operations["admin_opportunity_demo_api_v1_admin_opportunities__opportunity_id__demos__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -471,6 +543,75 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * AdvanceAction
+         * @description 买家推进。须引用本任务内一条有效报价（规格、数量、价格、币种、交付条款覆盖买家确认）。
+         */
+        AdvanceAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "advance";
+            /**
+             * At
+             * @description 业务发生时刻，带时区的 ISO 8601；缺省为提交时刻
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description 信息来源署名；缺省同 operator
+             */
+            by?: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、报价单编号等可追溯的引用
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Next Step
+             * @description sample 索样 / trial_order 试单 / contract 进入合同讨论
+             * @enum {string}
+             */
+            next_step: "sample" | "trial_order" | "contract";
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /** Organization */
+            organization: string;
+            /** Quote Event Id */
+            quote_event_id: string;
+            /**
+             * Reason
+             * @description 理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref
+             */
+            reason?: string | null;
+            /**
+             * Role
+             * @description 信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator
+             * @enum {string}
+             */
+            role: "buyer" | "procurement_lead" | "supplier" | "audience" | "operator";
+            /**
+             * Task Id
+             * @description 目标验证任务（详情 actions 里给出的 task_id）
+             */
+            task_id: number;
+        };
         /** BatchMetrics */
         BatchMetrics: {
             /** Batch Id */
@@ -542,6 +683,77 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable";
+        };
+        /**
+         * BuyerConfirmationAction
+         * @description 买家确认。organization 须是该任务的付款方 / 博主身份写法之一；粉丝兴趣请用 reply。
+         */
+        BuyerConfirmationAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "buyer_confirmation";
+            /**
+             * At
+             * @description 业务发生时刻，带时区的 ISO 8601；缺省为提交时刻
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description 信息来源署名；缺省同 operator
+             */
+            by?: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、报价单编号等可追溯的引用
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /** Organization */
+            organization: string;
+            /**
+             * Quantity
+             * @description 买家确认的数量
+             */
+            quantity: number;
+            /**
+             * Reason
+             * @description 理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref
+             */
+            reason?: string | null;
+            /**
+             * Role
+             * @description 信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator
+             * @enum {string}
+             */
+            role: "buyer" | "procurement_lead" | "supplier" | "audience" | "operator";
+            /**
+             * Spec
+             * @description 买家确认的规格
+             */
+            spec: string;
+            /**
+             * Task Id
+             * @description 目标验证任务（详情 actions 里给出的 task_id）
+             */
+            task_id: number;
         };
         /**
          * Capability
@@ -679,6 +891,69 @@ export interface components {
             /** Rule Version */
             rule_version: string;
         };
+        /**
+         * DemoAction
+         * @description 留存 Demo 文本。服务端保存到受控目录后登记 demo 事件，内容经 demos/{event_id} 查看。
+         */
+        DemoAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "demo";
+            /**
+             * At
+             * @description 业务发生时刻，带时区的 ISO 8601；缺省为提交时刻
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description 信息来源署名；缺省同 operator
+             */
+            by?: string | null;
+            /** Content */
+            content: string;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、报价单编号等可追溯的引用
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Reason
+             * @description 理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref
+             */
+            reason?: string | null;
+            /**
+             * Role
+             * @description 信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator
+             * @enum {string}
+             */
+            role: "buyer" | "procurement_lead" | "supplier" | "audience" | "operator";
+            /**
+             * Task Id
+             * @description 目标验证任务（详情 actions 里给出的 task_id）
+             */
+            task_id: number;
+            /** Title */
+            title: string;
+        };
         /** Detail */
         Detail: {
             data: components["schemas"]["Opportunity"];
@@ -709,6 +984,62 @@ export interface components {
             release_date: string;
             /** Release Id */
             release_id: string;
+        };
+        /**
+         * ExpireAction
+         * @description 超时。须在任务期限之后记录；关闭任务。
+         */
+        ExpireAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "expire";
+            /**
+             * At
+             * @description 业务发生时刻，带时区的 ISO 8601；缺省为提交时刻
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description 信息来源署名；缺省同 operator
+             */
+            by?: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、报价单编号等可追溯的引用
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Role
+             * @description 信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator
+             * @enum {string}
+             */
+            role: "buyer" | "procurement_lead" | "supplier" | "audience" | "operator";
+            /**
+             * Task Id
+             * @description 目标验证任务（详情 actions 里给出的 task_id）
+             */
+            task_id: number;
         };
         /** Frequency */
         Frequency: {
@@ -765,6 +1096,769 @@ export interface components {
             /** Trigger Kind */
             trigger_kind: string;
         };
+        /**
+         * ManageAction
+         * @description 详情给出的可执行动作。allowed 为 false 时 reason 说明原因，提交会被 422 拒绝。
+         */
+        ManageAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "open_task" | "buyer_confirmation" | "quote" | "advance" | "reply" | "reject" | "expire" | "withdraw" | "demo";
+            /** Allowed */
+            allowed: boolean;
+            /** Label */
+            label: string;
+            /** Reason */
+            reason: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /**
+             * Task Id
+             * @description 反馈动作的目标验证任务；open_task 为 null
+             */
+            task_id: number | null;
+            /**
+             * Task Kind
+             * @description open_task 将采用的分支：inquiry 询价或 demo
+             */
+            task_kind: string | null;
+        };
+        /** ManageActionRecord */
+        ManageActionRecord: {
+            /** Action */
+            action: string;
+            /** Action Id */
+            action_id: string;
+            /** Event Id */
+            event_id: string | null;
+            /** Operator */
+            operator: string;
+            /** Reason */
+            reason: string | null;
+            /** Recorded At */
+            recorded_at: string;
+            /**
+             * Replayed
+             * @description true 表示这次请求是幂等重放，没有再次执行
+             */
+            replayed: boolean;
+            /** Task Id */
+            task_id: number | null;
+        };
+        /** ManageActionResult */
+        ManageActionResult: {
+            action: components["schemas"]["ManageActionRecord"];
+            opportunity: components["schemas"]["ManageOpportunityDetail"];
+        };
+        /** ManageActionResultEnvelope */
+        ManageActionResultEnvelope: {
+            data: components["schemas"]["ManageActionResult"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** ManageAssessment */
+        ManageAssessment: {
+            /** Assessment Id */
+            assessment_id: string;
+            /** Coarse Pass */
+            coarse_pass: boolean;
+            /** Conclusion */
+            conclusion: string;
+            /** Conclusion Label */
+            conclusion_label: string;
+            /** Created At */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Evaluated At */
+            evaluated_at: string;
+            gate: components["schemas"]["ManageGate"];
+            /** Inputs */
+            inputs: components["schemas"]["ManageAssessmentInput"][];
+            /** Integrity Ok */
+            integrity_ok: boolean;
+            metrics: components["schemas"]["ManageAssessmentMetrics"];
+            /** Missing Items */
+            missing_items: components["schemas"]["ManageMissingItem"][];
+            /** Model Id */
+            model_id: string;
+            /** Model Version */
+            model_version: string;
+            /** Next Step */
+            next_step: string | null;
+            /** Period */
+            period: string;
+            /** Scenario Kind */
+            scenario_kind: string;
+            /** Scenario Name */
+            scenario_name: string;
+        };
+        /** ManageAssessmentBlock */
+        ManageAssessmentBlock: {
+            baseline: components["schemas"]["ManageAssessment"] | null;
+            /**
+             * Reason
+             * @description status 为 missing 时的原因码，如 no_assessment
+             */
+            reason: string | null;
+            /** Scenarios */
+            scenarios: components["schemas"]["ManageAssessment"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "missing";
+        };
+        /**
+         * ManageAssessmentInput
+         * @description 一条收益假设。basis 区分实报 reported、历史 historical 与暂定 tentative。
+         */
+        ManageAssessmentInput: {
+            /** Basis */
+            basis: string | null;
+            /** Basis Label */
+            basis_label: string | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Missing */
+            missing: boolean;
+            /** Required */
+            required: boolean;
+            /** Source */
+            source: string | null;
+            /** Value */
+            value: number | string | null;
+        };
+        /** ManageAssessmentMetrics */
+        ManageAssessmentMetrics: {
+            /** Confidence */
+            confidence: string | null;
+            /** Confidence Label */
+            confidence_label: string | null;
+            /** Labor Hours */
+            labor_hours: number | null;
+            /**
+             * Modelled
+             * @description false 表示缺项或门禁 / 粗排未过，没有建模，各数值为 null
+             */
+            modelled: boolean;
+            /** Net High */
+            net_high: number | null;
+            /** Net Low */
+            net_low: number | null;
+            /** Net Mid */
+            net_mid: number | null;
+            /** Peak Cash */
+            peak_cash: number | null;
+            /** Roi */
+            roi: number | null;
+        };
+        /**
+         * ManageBatch
+         * @description 列表里的批次就是一次采集运行。
+         */
+        ManageBatch: {
+            /** Batch Id */
+            batch_id: string;
+            /** Label */
+            label: string;
+            /**
+             * Leads
+             * @description 当前筛选范围内由该运行发现（不限首次）的商机数
+             */
+            leads: number;
+            /** Scout Id */
+            scout_id: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "ok";
+        };
+        /** ManageDecision */
+        ManageDecision: {
+            /** Config Version */
+            config_version: string | null;
+            /** Decision Id */
+            decision_id: number | null;
+            /** Evaluated At */
+            evaluated_at: string | null;
+            /** Outcome */
+            outcome: string;
+            /** Reason */
+            reason: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Recorded At */
+            recorded_at: string | null;
+            /** Rule Id */
+            rule_id: string | null;
+            /** Rule Version */
+            rule_version: string | null;
+            /**
+             * Source
+             * @description rule_decisions 为池库里的决定记录，run_item 为运行条目里的门禁结论
+             */
+            source: string;
+        };
+        /** ManageDecisionBlock */
+        ManageDecisionBlock: {
+            /**
+             * Items
+             * @description 最新在前
+             */
+            items: components["schemas"]["ManageDecision"][];
+            /** Reason */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "missing";
+        };
+        /** ManageDemoContent */
+        ManageDemoContent: {
+            /**
+             * Content
+             * @description Demo 文本；按纯文本展示，不要当作 HTML
+             */
+            content: string | null;
+            /** Event Id */
+            event_id: string;
+            /**
+             * Openable
+             * @description Demo 文件仍可打开且 sha256 与记录一致
+             */
+            openable: boolean;
+            /** Problem */
+            problem: string | null;
+            /** Recorded At */
+            recorded_at: string;
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title: string;
+        };
+        /** ManageDemoEnvelope */
+        ManageDemoEnvelope: {
+            data: components["schemas"]["ManageDemoContent"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** ManageDemoRef */
+        ManageDemoRef: {
+            /** Openable */
+            openable: boolean;
+            /** Problem */
+            problem: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ManageDiscovery
+         * @description 命中过该需求的一次运行条目。
+         */
+        ManageDiscovery: {
+            /** Batch Id */
+            batch_id: string;
+            /** Connector */
+            connector: string;
+            /** Final Outcome */
+            final_outcome: string | null;
+            /** Item Key */
+            item_key: string | null;
+            /** Observed At */
+            observed_at: string;
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Name */
+            scout_name: string;
+            /** Source Data Class */
+            source_data_class: string;
+            /** Source Id */
+            source_id: string;
+            /** Version Id */
+            version_id: string | null;
+            /** Version Tag */
+            version_tag: string;
+        };
+        /** ManageEvidence */
+        ManageEvidence: {
+            /** Authorization Sha256 */
+            authorization_sha256: string | null;
+            /** Buyer Name */
+            buyer_name: string | null;
+            /** Candidate Id */
+            candidate_id: string | null;
+            /** Candidate Sha256 */
+            candidate_sha256: string | null;
+            /** Evidence Ref */
+            evidence_ref: string | null;
+            /** Lot Ids */
+            lot_ids: string[];
+            /** Notice Url */
+            notice_url: string | null;
+            /** Observed At */
+            observed_at: string | null;
+            /** Ocid */
+            ocid: string | null;
+            /** Raw Sha256 */
+            raw_sha256: string | null;
+            /** Release Date */
+            release_date: string | null;
+            /** Release Id */
+            release_id: string | null;
+            /**
+             * Role
+             * @description batch_hit 为当次命中，prior_decision_basis 为决定依据的先前公告，authorization 为博主授权原件
+             */
+            role: string | null;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string | null;
+            /**
+             * Verified
+             * @description 原文或冻结件的 sha256 是否核对一致
+             */
+            verified: boolean | null;
+            /** Verify Status */
+            verify_status: string | null;
+        };
+        /** ManageEvidenceBlock */
+        ManageEvidenceBlock: {
+            /** Items */
+            items: components["schemas"]["ManageEvidence"][];
+            /**
+             * Reason
+             * @description status 为 missing 时的原因码
+             */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "missing";
+        };
+        /** ManageGate */
+        ManageGate: {
+            /** Reason */
+            reason: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Status */
+            status: string | null;
+        };
+        /** ManageGroup */
+        ManageGroup: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Total */
+            total: number;
+        };
+        /** ManageMissing */
+        ManageMissing: {
+            /** Field */
+            field: string;
+            /** Reason */
+            reason: string;
+        };
+        /** ManageMissingItem */
+        ManageMissingItem: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Next Action */
+            next_action: string | null;
+        };
+        /** ManageOpportunities */
+        ManageOpportunities: {
+            data: components["schemas"]["ManageOpportunitiesData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** ManageOpportunitiesData */
+        ManageOpportunitiesData: {
+            /**
+             * Batches
+             * @description 当前筛选范围内（不含 batch_id 自身）出现过的采集运行，按运行时间倒序
+             */
+            batches: components["schemas"]["ManageBatch"][];
+            /**
+             * Data Origin
+             * @description 命中项的数据性质：全部运营数据为 operational，全部演示 / 模拟数据为 simulated，两者都有为 mixed；没有命中时按工作台全部商机计
+             * @enum {string}
+             */
+            data_origin: "operational" | "simulated" | "mixed";
+            /**
+             * Excluded Other Path Type
+             * @description 因所属 Scout 不是采购或博主路径而未纳入商机中心的发现数（如论坛探测）
+             */
+            excluded_other_path_type: number;
+            /** Group */
+            group: string | null;
+            /** Group By */
+            group_by: string | null;
+            /**
+             * Groups
+             * @description 分组计数，给了 group_by 才有。total 对全部命中项计算，不受 group 与分页影响；status / path_type / data_class 每条商机只归一组，合计等于 total；scout_id 按发现过该商机的 Scout 计，跨 Scout 去重的商机会计入每个 Scout，合计可大于 total
+             */
+            groups: components["schemas"]["ManageGroup"][] | null;
+            /** Items */
+            items: components["schemas"]["ManageOpportunity"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Scout Id
+             * @description 按 Scout 定位时回显该 scout_id；未按 Scout 筛选为 null
+             */
+            scout_id: string | null;
+            /** Scout Name */
+            scout_name: string | null;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ManageOpportunity
+         * @description 管理工作台的一条商机（跨 Scout 去重后的一个潜在买家的一项需求）。
+         *
+         *     id、title、path_type、status、created_at、summary 与 M3 只读列表同义。status 的得出规则：
+         *     有买家确认事件即 verified；硬规则淘汰（含授权门禁阻断），或验证已关闭且从未获买家确认
+         *     （买家拒绝 / 超时 / 运营淘汰）为 rejected；筛选通过为 passed；其余为 pending。
+         */
+        ManageOpportunity: {
+            /**
+             * Batch Id
+             * @description 首次入池所在的采集运行 id
+             */
+            batch_id: string;
+            /** Batch Label */
+            batch_label: string;
+            /** Buyer */
+            buyer: string | null;
+            /**
+             * Config Version
+             * @description 首次入池所用配置版本标签
+             */
+            config_version: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Data Class
+             * @enum {string}
+             */
+            data_class: "operational" | "simulated";
+            /**
+             * Discovery Count
+             * @description 命中过该需求的运行条目数；大于 1 表示跨 Scout 去重
+             */
+            discovery_count: number;
+            /** Evidence Count */
+            evidence_count: number;
+            /** Id */
+            id: string;
+            /**
+             * Item Key
+             * @description 首次入池所在运行条目；非运行条目来源时为 null
+             */
+            item_key: string | null;
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            progress: components["schemas"]["ManageProgress"];
+            /**
+             * Scout Id
+             * @description 首次入池所属 Scout
+             */
+            scout_id: string;
+            /** Scout Name */
+            scout_name: string;
+            screening: components["schemas"]["ManageScreening"];
+            /**
+             * Source
+             * @description 来源连接器
+             */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "passed" | "rejected" | "verified";
+            /** Summary */
+            summary: string;
+            /**
+             * Thumbnail
+             * @description 安全可用的缩略图：同站路径（以 /api/ 开头）或 data:image 位图；没有为 null。工作台目前没有商机的图片来源，本轮恒为 null，字段保留供界面绑定
+             */
+            thumbnail: string | null;
+            /** Title */
+            title: string;
+            validation: components["schemas"]["ManageValidation"];
+        };
+        /** ManageOpportunityDetail */
+        ManageOpportunityDetail: {
+            /** Actions */
+            actions: components["schemas"]["ManageAction"][];
+            assessment: components["schemas"]["ManageAssessmentBlock"];
+            /**
+             * Batch Id
+             * @description 首次入池所在的采集运行 id
+             */
+            batch_id: string;
+            /** Batch Label */
+            batch_label: string;
+            /** Buyer */
+            buyer: string | null;
+            /**
+             * Config Version
+             * @description 首次入池所用配置版本标签
+             */
+            config_version: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Data Class
+             * @enum {string}
+             */
+            data_class: "operational" | "simulated";
+            decisions: components["schemas"]["ManageDecisionBlock"];
+            /** Discoveries */
+            discoveries: components["schemas"]["ManageDiscovery"][];
+            /**
+             * Discovery Count
+             * @description 命中过该需求的运行条目数；大于 1 表示跨 Scout 去重
+             */
+            discovery_count: number;
+            evidence: components["schemas"]["ManageEvidenceBlock"];
+            /** Evidence Count */
+            evidence_count: number;
+            /** Id */
+            id: string;
+            /**
+             * Item Key
+             * @description 首次入池所在运行条目；非运行条目来源时为 null
+             */
+            item_key: string | null;
+            /**
+             * Metrics Reason
+             * @description 两项核心指标的逐条归因（当前参考口径）
+             */
+            metrics_reason: string | null;
+            /** Missing */
+            missing: components["schemas"]["ManageMissing"][];
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            progress: components["schemas"]["ManageProgress"];
+            /**
+             * Scout Id
+             * @description 首次入池所属 Scout
+             */
+            scout_id: string;
+            /** Scout Name */
+            scout_name: string;
+            /** Scouts */
+            scouts: components["schemas"]["ManageScoutRef"][];
+            screening: components["schemas"]["ManageScreening"];
+            /**
+             * Source
+             * @description 来源连接器
+             */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "passed" | "rejected" | "verified";
+            /** Summary */
+            summary: string;
+            /** Tasks */
+            tasks: components["schemas"]["ManageTask"][];
+            /**
+             * Thumbnail
+             * @description 安全可用的缩略图：同站路径（以 /api/ 开头）或 data:image 位图；没有为 null。工作台目前没有商机的图片来源，本轮恒为 null，字段保留供界面绑定
+             */
+            thumbnail: string | null;
+            /** Timeline */
+            timeline: components["schemas"]["ManageTimelineEntry"][];
+            /** Title */
+            title: string;
+            validation: components["schemas"]["ManageValidation"];
+            /**
+             * Version
+             * @description 当前版本：累计的验证任务数、验证事件数与动作登记数之和；动作提交须带
+             */
+            version: number;
+        };
+        /** ManageOpportunityDetailEnvelope */
+        ManageOpportunityDetailEnvelope: {
+            data: components["schemas"]["ManageOpportunityDetail"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /**
+         * ManageProgress
+         * @description 当前参考口径（不是冻结批次）：观察期 336 小时，报价时限取该商机第一条验证任务保存的时限
+         *     （无任务为 72 小时），截止为读取时刻。quote_status 为 not_confirmed / immature / bucketed。
+         */
+        ManageProgress: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Contacted */
+            contacted: boolean;
+            /** Matured */
+            matured: boolean;
+            /** Quote Bucket */
+            quote_bucket: string | null;
+            /** Quote Status */
+            quote_status: string;
+            /** Window End */
+            window_end: string;
+        };
+        /** ManageScoutRef */
+        ManageScoutRef: {
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Name */
+            scout_name: string;
+        };
+        /**
+         * ManageScreening
+         * @description 筛选决定。outcome 为 null 表示没有筛选记录（规则停用，或来源不是运行条目）。
+         */
+        ManageScreening: {
+            /** Evaluated At */
+            evaluated_at: string | null;
+            /** Outcome */
+            outcome: ("pass" | "verify" | "reject") | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Rule Id */
+            rule_id: string | null;
+            /** Rule Version */
+            rule_version: string | null;
+        };
+        /** ManageTask */
+        ManageTask: {
+            /** Closed At */
+            closed_at: string | null;
+            /** Due At */
+            due_at: string;
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /** Opened At */
+            opened_at: string;
+            /** Outcome */
+            outcome: string;
+            /** Outcome Label */
+            outcome_label: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Owner */
+            owner: string;
+            /**
+             * Payers
+             * @description 可充当确认方、推进方或拒绝方的付款方 / 博主身份写法
+             */
+            payers: string[];
+            /** Question */
+            question: string;
+            /** Quote Deadline At */
+            quote_deadline_at: string | null;
+            /** Quote Deadline Hours */
+            quote_deadline_hours: number;
+            /** Scout Id */
+            scout_id: string | null;
+            /** Source Data Class */
+            source_data_class: string;
+            /** State */
+            state: string;
+            /** State Label */
+            state_label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Task Id */
+            task_id: number;
+            /** Version Tag */
+            version_tag: string | null;
+        };
+        /**
+         * ManageTimelineEntry
+         * @description 验证时间线上的一条：task_opened 为建任务，event 为验证事件，action 为经管理接口提交并登记的动作。
+         */
+        ManageTimelineEntry: {
+            /** Action */
+            action: string | null;
+            /** Action Id */
+            action_id: string | null;
+            /** At */
+            at: string;
+            /** By */
+            by: string | null;
+            demo: components["schemas"]["ManageDemoRef"] | null;
+            /** Event Id */
+            event_id: string | null;
+            /** Event Type */
+            event_type: string | null;
+            /** Event Type Label */
+            event_type_label: string | null;
+            /** Evidence Ref */
+            evidence_ref: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "task_opened" | "event" | "action";
+            /** Note */
+            note: string | null;
+            /** Organization */
+            organization: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Recorded At */
+            recorded_at: string;
+            /** Role */
+            role: string | null;
+            /** Role Label */
+            role_label: string | null;
+            /** Summary */
+            summary: string | null;
+            /** Task Id */
+            task_id: number | null;
+        };
+        /**
+         * ManageValidation
+         * @description 验证概览。outcome 取第一条进行中任务的结果，没有进行中任务时取最后一条任务的结果；
+         *     state 是该任务由事件推导出的状态，没有任务时为 no_task。
+         */
+        ManageValidation: {
+            /** Open */
+            open: number;
+            /** Outcome */
+            outcome: ("pending" | "advanced" | "rejected" | "expired" | "withdrawn") | null;
+            /** State */
+            state: string;
+            /** State Label */
+            state_label: string;
+            /** Tasks */
+            tasks: number;
+        };
         /** Meta */
         Meta: {
             /** As Of */
@@ -815,6 +1909,54 @@ export interface components {
             total: components["schemas"]["TotalMetrics"];
             /** Unavailable */
             unavailable: components["schemas"]["BatchState"][];
+        };
+        /** OpenTaskAction */
+        OpenTaskAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "open_task";
+            /**
+             * Due At
+             * @description 任务期限，带时区的 ISO 8601 时刻，须晚于打开时刻
+             */
+            due_at: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Owner
+             * @description 任务负责人；缺省用该 Scout 配置的 validation.default_owner
+             */
+            owner?: string | null;
+            /**
+             * Question
+             * @description 这次验证要消除的关键疑问
+             */
+            question: string;
+            /**
+             * Reason
+             * @description 理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref
+             */
+            reason?: string | null;
+            /**
+             * Task Kind
+             * @description 缺省由业务规则决定。采购只能是 inquiry；博主需求在 demo 阶段不能选 inquiry
+             */
+            task_kind?: ("demo" | "inquiry") | null;
         };
         /** Opportunities */
         Opportunities: {
@@ -884,6 +2026,91 @@ export interface components {
             quote_status: string;
             /** Window End */
             window_end: string;
+        };
+        /**
+         * QuoteAction
+         * @description 供应商报价。只是报价，不计为买家确认，也不代表买家推进。
+         */
+        QuoteAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "quote";
+            /**
+             * At
+             * @description 业务发生时刻，带时区的 ISO 8601；缺省为提交时刻
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description 信息来源署名；缺省同 operator
+             */
+            by?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Delivery Terms */
+            delivery_terms?: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、报价单编号等可追溯的引用
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /** Moq */
+            moq?: number | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Quantity
+             * @description 固定数量；与数量范围二选一
+             */
+            quantity?: number | null;
+            /** Quantity High */
+            quantity_high?: number | null;
+            /** Quantity Low */
+            quantity_low?: number | null;
+            /**
+             * Reason
+             * @description 理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref
+             */
+            reason?: string | null;
+            /**
+             * Role
+             * @description 信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator
+             * @enum {string}
+             */
+            role: "buyer" | "procurement_lead" | "supplier" | "audience" | "operator";
+            /** Spec */
+            spec: string;
+            /** Supplier */
+            supplier: string;
+            /**
+             * Task Id
+             * @description 目标验证任务（详情 actions 里给出的 task_id）
+             */
+            task_id: number;
+            /** Unit Price */
+            unit_price?: number | null;
+            /**
+             * Valid Until
+             * @description 报价有效期，须晚于报价时刻
+             */
+            valid_until?: string | null;
         };
         /** QuoteMetric */
         QuoteMetric: {
@@ -1054,6 +2281,133 @@ export interface components {
             tasks: components["schemas"]["Task"][];
             /** Total Scouts */
             total_scouts: number | null;
+        };
+        /**
+         * RejectAction
+         * @description 买家拒绝。关闭任务。
+         */
+        RejectAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "reject";
+            /**
+             * At
+             * @description 业务发生时刻，带时区的 ISO 8601；缺省为提交时刻
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description 信息来源署名；缺省同 operator
+             */
+            by?: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、报价单编号等可追溯的引用
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /** Organization */
+            organization: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Role
+             * @description 信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator
+             * @enum {string}
+             */
+            role: "buyer" | "procurement_lead" | "supplier" | "audience" | "operator";
+            /**
+             * Task Id
+             * @description 目标验证任务（详情 actions 里给出的 task_id）
+             */
+            task_id: number;
+        };
+        /**
+         * ReplyAction
+         * @description 回复，不计确认也不计推进。role 为 operator 且带 recipient 时是运营发给买家的外联（计为已联系）。
+         */
+        ReplyAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "reply";
+            /**
+             * At
+             * @description 业务发生时刻，带时区的 ISO 8601；缺省为提交时刻
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description 信息来源署名；缺省同 operator
+             */
+            by?: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、报价单编号等可追溯的引用
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Organization
+             * @description 买家方回复的组织，须是该任务的付款方 / 博主身份写法之一
+             */
+            organization?: string | null;
+            /**
+             * Reason
+             * @description 理由，登记到动作记录。未给时 open_task 取 question，反馈动作取 evidence_ref
+             */
+            reason?: string | null;
+            /**
+             * Recipient
+             * @description 运营外联的收件方，须是该任务的付款方 / 博主身份写法之一
+             */
+            recipient?: string | null;
+            /**
+             * Role
+             * @description 信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator
+             * @enum {string}
+             */
+            role: "buyer" | "procurement_lead" | "supplier" | "audience" | "operator";
+            /**
+             * Task Id
+             * @description 目标验证任务（详情 actions 里给出的 task_id）
+             */
+            task_id: number;
         };
         /**
          * RunCreateBody
@@ -1607,6 +2961,62 @@ export interface components {
             data: components["schemas"]["VersionsData"];
             meta: components["schemas"]["AdminMeta"];
         };
+        /**
+         * WithdrawAction
+         * @description 运营淘汰。关闭任务。
+         */
+        WithdrawAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "withdraw";
+            /**
+             * At
+             * @description 业务发生时刻，带时区的 ISO 8601；缺省为提交时刻
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description 信息来源署名；缺省同 operator
+             */
+            by?: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、报价单编号等可追溯的引用
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的商机版本（详情的 version，从未操作过为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Role
+             * @description 信息来自哪一方。买家确认、推进、拒绝须为买家方；供应商报价须为 supplier 或 operator；超时、淘汰、Demo 须为 operator
+             * @enum {string}
+             */
+            role: "buyer" | "procurement_lead" | "supplier" | "audience" | "operator";
+            /**
+             * Task Id
+             * @description 目标验证任务（详情 actions 里给出的 task_id）
+             */
+            task_id: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -1645,6 +3055,323 @@ export interface operations {
             };
             /** @description 参数缺失或取值不合法 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_opportunities_api_v1_admin_opportunities_get: {
+        parameters: {
+            query?: {
+                /** @description 标题、摘要或买方包含的文本，不区分大小写 */
+                q?: string | null;
+                /** @description 商机类型 */
+                path_type?: ("procurement" | "creator") | null;
+                /** @description 商机状态 */
+                status?: ("pending" | "passed" | "rejected" | "verified") | null;
+                /** @description 只看北京时间今日入池（以读取时刻为准） */
+                today_only?: boolean;
+                /** @description 排除 rejected */
+                active_only?: boolean;
+                /** @description 只看某个批次（采集运行 id）；运行不存在返回 422 batch_unknown */
+                batch_id?: string | null;
+                /** @description 只看某个 Scout 发现的商机；响应回显同一 scout_id 与 scout_name，Scout 不存在返回 422 scout_unknown */
+                scout_id?: string | null;
+                /** @description 数据性质：operational 运营数据；simulated 演示与模拟数据（回放） */
+                data_class?: ("operational" | "simulated") | null;
+                /** @description 来源连接器 */
+                source?: string | null;
+                /** @description 首次入池所用配置版本标签 */
+                config_version?: string | null;
+                /** @description 按哪个维度分组计数：status 状态 / path_type 路径 / scout_id 发现过该商机的 Scout / data_class 数据性质。不给则 groups 为 null */
+                group_by?: ("status" | "path_type" | "scout_id" | "data_class") | null;
+                /** @description 只看某一组（组内翻页）；须与 group_by 同用 */
+                group?: string | null;
+                /** @description 页码，从 1 开始；越界返回空列表 */
+                page?: number;
+                /** @description 每页条数 */
+                page_size?: number;
+                /** @description 主排序字段；主键相同时按 id 升序 */
+                sort?: "created_at" | "title";
+                /** @description 排序方向 */
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageOpportunities"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_opportunity_detail_api_v1_admin_opportunities__opportunity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 商机 id（列表项的 id） */
+                opportunity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageOpportunityDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_opportunity_action_api_v1_admin_opportunities__opportunity_id__actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 商机 id */
+                opportunity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenTaskAction"] | components["schemas"]["BuyerConfirmationAction"] | components["schemas"]["QuoteAction"] | components["schemas"]["AdvanceAction"] | components["schemas"]["ReplyAction"] | components["schemas"]["RejectAction"] | components["schemas"]["ExpireAction"] | components["schemas"]["WithdrawAction"] | components["schemas"]["DemoAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageActionResultEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 版本冲突（version_conflict）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_opportunity_demo_api_v1_admin_opportunities__opportunity_id__demos__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 商机 id */
+                opportunity_id: string;
+                /** @description demo 类型事件或时间线条目的 event_id */
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageDemoEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

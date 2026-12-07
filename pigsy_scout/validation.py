@@ -566,7 +566,10 @@ def record_event(
 
     # 校验与写入同一写事务：并发记录时后到者在锁后才读到前者的结果，
     # “已有确认 / 已关闭 / 已有同 id 事件”都以提交后的库为准。
-    conn.execute("BEGIN IMMEDIATE")
+    # 调用方已开启事务时加入其中（事件与调用方的其他写入同成同败），否则自管事务
+    nested = bool(conn.in_transaction)
+    if not nested:
+        conn.execute("BEGIN IMMEDIATE")
     try:
         _create_tables(conn)
         task = get_task(conn, task_id)
@@ -580,7 +583,8 @@ def record_event(
         ).fetchone()
         if same_id is not None:
             if same_id["task_id"] == task_id and same_id["payload"] == payload:
-                conn.rollback()
+                if not nested:
+                    conn.rollback()
                 return {"action": "duplicate", "event_seq": None}
             raise ValidationError(
                 f"事件 {event['event_id']} 已存在且内容不同（或属于任务 #{same_id['task_id']}）："
@@ -669,9 +673,11 @@ def record_event(
                 " closing_event_id = ? WHERE task_id = ? AND status = 'open'",
                 (closing, recorded_at, event["event_id"], task_id),
             )
-        conn.commit()
+        if not nested:
+            conn.commit()
     except Exception:
-        conn.rollback()
+        if not nested:
+            conn.rollback()
         raise
     return {"action": "recorded", "event_seq": cursor.lastrowid}
 

@@ -3,6 +3,7 @@
 // 并在响应到达时校验，服务返回不符合契约的数据时抛错，不回退到样例。
 import type { components } from './schema.d.ts'
 import type { AdminApi } from './manage'
+import type { OpportunityCenterApi } from './opportunity-center'
 
 export type Health = components['schemas']['Health']
 export type Meta = components['schemas']['Meta']
@@ -41,6 +42,8 @@ export interface OpportunityQuery {
   active_only?: boolean
   /** 仅真实模式：只看某个批次 */
   batch_id?: string
+  /** 仅支持按探测定位的实例（M5 契约）写入；只读实例不识别该参数，页面据此不展示为已过滤 */
+  scout_id?: string
   page: number
   page_size: number
   sort: SortField
@@ -153,6 +156,8 @@ export interface Api {
   getMetrics?: (signal?: AbortSignal) => Promise<{ data: MetricsView; meta: Meta }>
   /** 仅真实模式提供；A 的 M4 契约发布前为临时形状（api/manage.ts） */
   readonly manage?: AdminApi
+  /** 仅真实模式提供（api/opportunity-center.ts）；能否使用由运行时的 capability.write_enabled 决定，未开放时页面保持只读 */
+  readonly opportunityCenter?: OpportunityCenterApi
 }
 
 export const isRealOverview = (data: OverviewData | RealOverviewData): data is RealOverviewData => 'data_origin' in data

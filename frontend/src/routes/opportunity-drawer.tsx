@@ -1,6 +1,12 @@
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
+  ACTION_STATUS,
+  MANAGE_NOTE,
+  READ_ONLY_NOTE,
+  adminBadgeName,
   apiFor,
+  isManageId,
   SCREENING_LABEL,
   isRealDetail,
   isRealItem,
@@ -17,7 +23,8 @@ import { PathBadge, StatusBadge } from '@/components/badges'
 import { EmptyCard, ErrorCard } from '@/components/data-state'
 import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { useOpportunityDetail } from '@/hooks'
+import { useManageOpportunityDetail, useOpportunityDetail } from '@/hooks'
+import { ActionPanel, ManageActions, ManageDetail, type ActionPick } from './opportunity-manage-detail'
 
 /** 详情可用范围按数据模式说明；真实模式没有模拟扩展 */
 export function detailScope(mode: DataMode): string {
@@ -187,19 +194,121 @@ function RealDetail({ detail }: { detail: RealOpportunityDetail }) {
   )
 }
 
-/** 详情抽屉：selected 参数控制开合，深链与刷新后仍可打开；真实模式按 ID 读取，不依赖当前页 */
-export function OpportunityDrawer({ item, mode }: { item: ListItem | undefined; mode: DataMode }) {
+export interface DrawerPanel {
+  /** 抽屉里这条商机的确认面板来源：target 有值表示来自拖放，只列能移到该列的动作 */
+  id: string
+  target?: Status
+}
+
+/**
+ * 详情抽屉：selected 参数控制开合，深链与刷新后仍可打开；真实模式按 ID 读取，不依赖当前页。
+ * 管理模式下 wbop- 开头的商机走管理详情：展示溯源与动作区，动作经共用的确认面板提交。
+ */
+export function OpportunityDrawer({
+  item,
+  mode,
+  manage = false,
+  origin = null,
+  panel = null,
+  onPanelEnd,
+  onPanelClose,
+}: {
+  item: ListItem | undefined
+  mode: DataMode
+  /** 实例开放管理：wbop- 商机按管理详情读取并提供动作区 */
+  manage?: boolean
+  /** 管理实例的来源（replay / workbench），决定来源标识的措辞 */
+  origin?: string | null
+  panel?: DrawerPanel | null
+  /** 确认面板结束：ok 为已提交并刷新；拖放的卡片据此决定留在新列还是回到原位置 */
+  onPanelEnd?: (result: { ok: boolean; label?: string }) => void
+  /** 确认面板被关闭：调用方放下拖放目标，否则目标列唯一的候选动作会被再次自动选中 */
+  onPanelClose?: () => void
+}) {
   const [params, setParams] = useSearchParams()
   const selected = params.get('selected')
-  const detail = useOpportunityDetail(mode, selected ?? undefined)
+  const manageId = manage && selected !== null && isManageId(selected) ? selected : null
+  const manageDetail = useManageOpportunityDetail(mode, manageId ?? undefined)
+  // 管理商机的详情只走管理接口，不再向只读详情发一次必然落空的请求
+  const detail = useOpportunityDetail(mode, manageId ? undefined : selected ?? undefined)
   const close = () => setParams((prev) => { prev.delete('selected'); return prev }, { preventScrollReset: true })
+
+  // 选中的动作与成功提示只按商机 id 归属，换一条商机不再沿用。
+  // 关掉抽屉（selected 从有到无）就是结束这一轮操作：Esc、点遮罩与浏览器返回都只是去掉地址里的 selected，面板不会先经过「返回」；
+  // 不复位的话，重新打开同一张卡片会再次自动打开上次的面板、再显示一次上次的已登记提示
+  const [picked, setPicked] = useState<{ id: string; pick: ActionPick } | null>(null)
+  const [notice, setNotice] = useState<{ id: string; label: string } | null>(null)
+  const [openSelected, setOpenSelected] = useState(selected)
+  if (openSelected !== selected) {
+    setOpenSelected(selected)
+    if (selected === null) {
+      setPicked(null)
+      setNotice(null)
+    }
+  }
+  const actionsRef = useRef<HTMLElement>(null)
+  const current = manageDetail.data?.data
+  const target = panel?.id === selected ? panel.target : undefined
+  const scoped = current ? current.actions.filter((entry) => target === undefined || ACTION_STATUS[entry.action] === target) : []
+  // 拖放后只有一个候选动作时直接进入它的确认面板；不允许的话面板里给出原因
+  const chosen = picked?.id === selected ? picked.pick : target !== undefined && scoped.length === 1 ? { action: scoped[0]!.action, task_id: scoped[0]!.task_id } : null
+  const entry = current && chosen ? (current.actions.find((a) => a.action === chosen.action && a.task_id === chosen.task_id) ?? null) : null
+  const shownNotice = notice?.id === selected ? notice.label : null
+  useEffect(() => {
+    // 拖放或键盘入口打开时，焦点落在动作区，读屏从可执行动作开始
+    if (panel?.id === selected && current) actionsRef.current?.focus()
+  }, [panel?.id, selected, current])
 
   const record = detail.data
   const real = record && isRealDetail(record) ? record : null
   const demo = record && !isRealDetail(record) ? record : null
 
   let body: React.ReactNode
-  if (real) {
+  if (manageId) {
+    body = manageDetail.isError ? (
+      <ErrorCard error={manageDetail.error} onRetry={() => void manageDetail.refetch()} title="商机详情加载失败" />
+    ) : current ? (
+      <>
+        <ManageDetail mode={mode} detail={current} />
+        <div className="mt-2">
+          <ManageActions
+            detail={current}
+            target={target}
+            value={chosen}
+            onPick={(next) => setPicked({ id: manageId, pick: next })}
+            containerRef={actionsRef}
+          />
+        </div>
+        {entry && (
+          <div className="mt-2">
+            <ActionPanel
+              key={`${entry.action}-${entry.task_id}`}
+              mode={mode}
+              detail={current}
+              entry={entry}
+              target={target}
+              onClose={() => {
+                setPicked(null)
+                onPanelClose?.()
+              }}
+              onReload={() => manageDetail.refetch()}
+              onDone={(result) => {
+                onPanelEnd?.(result)
+                setNotice(result.ok ? { id: manageId, label: result.label ?? entry.label } : null)
+              }}
+            />
+          </div>
+        )}
+        {shownNotice && (
+          <p role="status" className="rounded-md border border-pine bg-pine-soft px-3 py-2 text-[13px] text-pine">
+            已登记：{shownNotice}。列表、计数与详情已按服务端结果刷新。
+          </p>
+        )}
+      </>
+    ) : (
+      <p className="text-[13px] text-ink-2" aria-busy="true">正在读取详情…</p>
+    )
+  } else if (real) {
     body = <RealDetail detail={real} />
   } else if (item) {
     body = (
@@ -247,7 +356,9 @@ export function OpportunityDrawer({ item, mode }: { item: ListItem | undefined; 
     )
   }
 
-  const title = real?.title ?? item?.title ?? demo?.buyer ?? '商机详情'
+  const title = current?.title ?? real?.title ?? item?.title ?? demo?.buyer ?? '商机详情'
+  const badges = current ?? item ?? real
+  const source = manageId ? `${adminBadgeName(origin) ?? '管理工作台'}${current ? ` · ${current.data_class === 'simulated' ? '模拟数据' : '运营数据'}` : ''}` : SOURCE[mode]
   return (
     <Sheet open={selected !== null} onOpenChange={(open) => { if (!open) close() }}>
       <SheetContent
@@ -260,19 +371,23 @@ export function OpportunityDrawer({ item, mode }: { item: ListItem | undefined; 
           <>
             <SheetHeader className="pr-10">
               <SheetTitle className="text-lg leading-snug">{title}</SheetTitle>
-              <SheetDescription>{(item ?? real)?.id ? `${(item ?? real)!.id} · ${SOURCE[mode]}` : SOURCE[mode]}</SheetDescription>
+              <SheetDescription>{badges ? `${badges.id} · ${source}` : source}</SheetDescription>
             </SheetHeader>
-            <p className={`rounded-md px-3 py-2 text-xs ${mode === 'real' ? 'bg-pine-soft text-pine' : 'bg-amber-soft text-amber'}`}>{detailScope(mode)}</p>
-            {item && (
-              <div className="flex flex-wrap gap-1.5">
-                <PathBadge type={item.path_type as PathType} />
-                <StatusBadge status={item.status as Status} mode={mode} />
-              </div>
+            {manageId ? (
+              <>
+                <p className="rounded-md bg-pine-soft px-3 py-2 text-xs text-pine">管理工作台里的商机：证据、规则决定、收益假设与验证记录按服务端记录展示，缺失的部分写明原因。</p>
+                <p className="rounded-md border border-border px-3 py-2 text-xs text-ink-2" data-manage="true">{MANAGE_NOTE}</p>
+              </>
+            ) : (
+              <>
+                <p className={`rounded-md px-3 py-2 text-xs ${mode === 'real' ? 'bg-pine-soft text-pine' : 'bg-amber-soft text-amber'}`}>{detailScope(mode)}</p>
+                <p className="rounded-md border border-border px-3 py-2 text-xs text-ink-2" data-readonly="true">{READ_ONLY_NOTE}</p>
+              </>
             )}
-            {real && !item && (
+            {badges && (
               <div className="flex flex-wrap gap-1.5">
-                <PathBadge type={real.path_type as PathType} />
-                <StatusBadge status={real.status as Status} mode={mode} />
+                <PathBadge type={badges.path_type as PathType} />
+                <StatusBadge status={badges.status as Status} mode={mode} />
               </div>
             )}
             {body}

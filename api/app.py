@@ -1,10 +1,12 @@
-"""UI 2.0 只读 API 的应用定义（M2 / M3-A / M4-A）。
+"""UI 2.0 只读 API 的应用定义（M2 / M3-A / M4-A / M5-A）。
 
 契约接口、`/openapi.json`，以及同源提供 frontend/dist 的静态文件。
 业务接口必须显式传 mode：demo 只读合成样例；real 只读启动时指定的冻结快照、批次库与运营库，
 不接收请求指定的路径，不可用时给出原因，不退回样例。
 M4 起可叠加显式 --admin-config 提供独立可写工作台的管理与调度 API（/api/v1/admin/*）：
 写入校验 Host、同源、CSRF 与 JSON，未配置管理时一律 503 拒写并报能力。
+M5 起同一管理前缀下提供商机中心（/api/v1/admin/opportunities）：列表、分组计数、详情与动作，
+数据取自 M4 同一工作台；M3 的 /api/v1/opportunities 及详情保持只读、不变。
 静态缺失、路径穿越与未知 API 路径一律返回 JSON 错误，不回退到 index.html。
 """
 
@@ -17,7 +19,7 @@ import uuid
 from datetime import datetime
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Header, Path as PathParam, Query, Request
@@ -26,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, demo, real
+from . import admin, demo, opportunities as opp, real
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
@@ -735,6 +737,39 @@ class SchedulePauseBody(BaseModel):
     operator: str = Field(min_length=1, max_length=100)
 
 
+# ---------------------------------------------------------------- M5-A 商机中心（/api/v1/admin/opportunities）
+# 资源与动作的模型在 api/opportunities.py；这里只定义信封与路由，列表的排序分页沿用 M3 的 _paginate。
+
+OpportunityStatusQuery = Literal["pending", "passed", "rejected", "verified"]
+
+
+class ManageOpportunities(BaseModel):
+    data: opp.ManageOpportunitiesData
+    meta: AdminMeta
+
+
+class ManageOpportunityDetailEnvelope(BaseModel):
+    data: opp.ManageOpportunityDetail
+    meta: AdminMeta
+
+
+class ManageActionResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: opp.ManageActionRecord
+    opportunity: opp.ManageOpportunityDetail
+
+
+class ManageActionResultEnvelope(BaseModel):
+    data: ManageActionResult
+    meta: AdminMeta
+
+
+class ManageDemoEnvelope(BaseModel):
+    data: opp.ManageDemoContent
+    meta: AdminMeta
+
+
 class ApiError(Exception):
     """带契约错误码的 HTTP 错误。"""
 
@@ -823,7 +858,9 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
         description="内部商机探测与验证工作台的 API。业务接口必须显式传 mode："
                     "demo 为合成样例；real 只读启动时指定的冻结快照与数据库，不可用时返回 503 并说明原因。"
                     "另提供 /api/v1/admin/* 管理与调度接口：仅在启动时显式给 --admin-config 指定独立可写"
-                    "工作台后可写，写入校验 Host、同源、CSRF 与 JSON；未配置时一律 503 拒写。",
+                    "工作台后可写，写入校验 Host、同源、CSRF 与 JSON；未配置时一律 503 拒写。"
+                    "同一管理前缀下的 /api/v1/admin/opportunities 是商机中心：列表、分组计数、详情与"
+                    "动作（开验证任务、记录验证反馈），数据取自同一管理工作台。",
         openapi_url="/openapi.json",
         docs_url=None,
         redoc_url=None,
@@ -1161,6 +1198,83 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
         """手动检查到点计划并真正执行（与进程内循环同一入口）；只认领一次，重复到点只跑一次。"""
 
         return {"data": _require_admin().tick_now(), "meta": admin_meta()}
+
+    # ---------------------------------------------------------------- M5-A 商机中心（读取）
+
+    OPPORTUNITY_RESPONSES = {
+        **ADMIN_RESPONSES,
+        409: {"model": ErrorBody, "description": "版本冲突（version_conflict）/ 幂等键已绑定另一种请求内容"
+                                                 "（idempotency_payload_mismatch）"},
+    }
+    GROUP_DOC = ("按哪个维度分组计数：status 状态 / path_type 路径 / scout_id 发现过该商机的 Scout / "
+                 "data_class 数据性质。不给则 groups 为 null")
+
+    @app.get(f"{admin.ADMIN_PREFIX}/opportunities", response_model=ManageOpportunities,
+             responses=ADMIN_RESPONSES)
+    async def admin_opportunities(
+        q: str | None = Query(default=None, max_length=200, description="标题、摘要或买方包含的文本，不区分大小写"),
+        path_type: Literal["procurement", "creator"] | None = Query(default=None, description="商机类型"),
+        status: OpportunityStatusQuery | None = Query(default=None, description="商机状态"),
+        today_only: bool = Query(default=False, description="只看北京时间今日入池（以读取时刻为准）"),
+        active_only: bool = Query(default=False, description="排除 rejected"),
+        batch_id: str | None = Query(default=None, max_length=32,
+                                     description="只看某个批次（采集运行 id）；运行不存在返回 422 batch_unknown"),
+        scout_id: str | None = Query(default=None, max_length=64,
+                                     description="只看某个 Scout 发现的商机；响应回显同一 scout_id 与 scout_name，"
+                                                 "Scout 不存在返回 422 scout_unknown"),
+        data_class: Literal["operational", "simulated"] | None = Query(
+            default=None, description="数据性质：operational 运营数据；simulated 演示与模拟数据（回放）"),
+        source: str | None = Query(default=None, max_length=64, description="来源连接器"),
+        config_version: str | None = Query(default=None, max_length=64, description="首次入池所用配置版本标签"),
+        group_by: Literal["status", "path_type", "scout_id", "data_class"] | None = Query(default=None,
+                                                                                          description=GROUP_DOC),
+        group: str | None = Query(default=None, max_length=64,
+                                  description="只看某一组（组内翻页）；须与 group_by 同用"),
+        page: int = Query(default=1, ge=1, description="页码，从 1 开始；越界返回空列表"),
+        page_size: int = Query(default=20, ge=1, le=100, description="每页条数"),
+        sort: Literal["created_at", "title"] = Query(default="created_at", description="主排序字段；主键相同时按 id 升序"),
+        order: Literal["asc", "desc"] = Query(default="desc", description="排序方向"),
+    ) -> dict:
+        listing = _require_admin().opportunities.list(
+            as_of=admin.read_time(), q=q, path_type=path_type, status=status, today_only=today_only,
+            active_only=active_only, batch_id=batch_id, scout_id=scout_id, data_class=data_class, source=source,
+            config_version=config_version, group_by=group_by, group=group)
+        rows = listing.pop("items")
+        return {"data": {**_paginate(rows, page=page, page_size=page_size, sort=sort, order=order), **listing},
+                "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/opportunities/{{opportunity_id}}", response_model=ManageOpportunityDetailEnvelope,
+             responses=ADMIN_RESPONSES)
+    async def admin_opportunity_detail(
+        opportunity_id: str = PathParam(min_length=1, max_length=64, description="商机 id（列表项的 id）"),
+    ) -> dict:
+        return {"data": _require_admin().opportunities.detail(opportunity_id, as_of=admin.read_time()),
+                "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/opportunities/{{opportunity_id}}/demos/{{event_id}}",
+             response_model=ManageDemoEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_opportunity_demo(
+        opportunity_id: str = PathParam(min_length=1, max_length=64, description="商机 id"),
+        event_id: str = PathParam(min_length=1, max_length=64, description="demo 类型事件或时间线条目的 event_id"),
+    ) -> dict:
+        return {"data": _require_admin().opportunities.demo_content(opportunity_id, event_id),
+                "meta": admin_meta()}
+
+    # ---------------------------------------------------------------- M5-A 商机中心（写入；经写保护中间件）
+
+    @app.post(f"{admin.ADMIN_PREFIX}/opportunities/{{opportunity_id}}/actions", response_model=ManageActionResultEnvelope,
+              responses=OPPORTUNITY_RESPONSES)
+    async def admin_opportunity_action(
+        body: opp.OpportunityActionBody,
+        opportunity_id: str = PathParam(min_length=1, max_length=64, description="商机 id"),
+    ) -> dict:
+        """提交一个动作。action 为 open_task 是开验证任务，其余 8 个取值是记录对应的验证事件。
+        成功返回动作记录与刷新后的商机详情（含新 version）。"""
+
+        payload = body.model_dump()
+        return {"data": _require_admin().opportunities.submit(opportunity_id, payload,
+                                                              digest=payload_digest(payload)),
+                "meta": admin_meta()}
 
     @app.on_event("shutdown")
     async def shutdown_admin() -> None:

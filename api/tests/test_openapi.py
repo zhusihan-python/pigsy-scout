@@ -1,4 +1,4 @@
-"""契约导出可重复，并与磁盘文件、服务实际返回一致。"""
+"""契约导出可重复，并与磁盘文件、服务实际返回一致；M3 只读契约与 M5 商机中心契约的关键形状在此钉住。"""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class ExportTest(unittest.TestCase):
                     "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"]
         admin_paths = sorted(p for p in contract["paths"] if p.startswith("/api/v1/admin/"))
         self.assertEqual(sorted(p for p in contract["paths"] if not p.startswith("/api/v1/admin/")), m3_paths)
-        self.assertEqual(len(admin_paths), 15)
+        self.assertEqual(len(admin_paths), 19)
         # M3 只读接口与 admin 读接口只有 GET；写操作在各自端点上（scouts/{id}/runs 同时挂 GET 列表与 POST 手动运行）
         for path in m3_paths:
             self.assertEqual(list(contract["paths"][path]), ["get"], path)
@@ -52,6 +52,11 @@ class ExportTest(unittest.TestCase):
             ("/api/v1/admin/scouts/{scout_id}/schedule/runs", "get"),
             ("/api/v1/admin/scouts/{scout_id}/status", "post"),
             ("/api/v1/admin/scouts/{scout_id}/versions", "get"),
+            # M5 商机中心：列表与详情只读；动作是唯一的写入口；Demo 文本只读
+            ("/api/v1/admin/opportunities", "get"),
+            ("/api/v1/admin/opportunities/{opportunity_id}", "get"),
+            ("/api/v1/admin/opportunities/{opportunity_id}/actions", "post"),
+            ("/api/v1/admin/opportunities/{opportunity_id}/demos/{event_id}", "get"),
         })
         for path, operations in contract["paths"].items():
             for method, operation in operations.items():
@@ -90,6 +95,97 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(sorted(schemas["OpportunitiesData"]["properties"]), ["items", "page", "page_size", "total"])
         self.assertEqual(sorted(schemas["OverviewData"]["properties"]), ["active_count", "active_scouts", "funnel", "new_today",
                                                                          "pending_count", "sources", "tasks", "total_scouts"])
+
+    def test_manage_opportunity_contract(self):
+        """M5 商机中心：沿用 M3 的列表参数与分页排序约束，动作请求体是按 action 区分的 9 个具名模型。"""
+
+        contract = json.loads(export_openapi.render())
+        schemas = contract["components"]["schemas"]
+        m3 = {p["name"]: p for p in contract["paths"]["/api/v1/opportunities"]["get"]["parameters"]}
+        manage_path = "/api/v1/admin/opportunities"
+        manage = {p["name"]: p for p in contract["paths"][manage_path]["get"]["parameters"]}
+
+        def shape(parameter: dict) -> dict:
+            """去掉说明文字（两处语义不同，文字理应不同），只比类型、可空、默认值与取值范围。"""
+
+            def without_text(node: dict) -> dict:
+                return {k: v for k, v in node.items() if k not in ("description", "title")}
+
+            return {**without_text(parameter), "schema": without_text(parameter["schema"])}
+
+        # 共用的参数与 M3 同形（类型、可空、默认值、取值范围都相同，只差说明文字）；没有 mode
+        shared = ("q", "path_type", "status", "today_only", "active_only", "batch_id", "page", "page_size",
+                  "sort", "order")
+        for name in shared:
+            self.assertEqual(shape(manage[name]), shape(m3[name]), name)
+        self.assertEqual(sorted(manage), sorted((*shared, "scout_id", "data_class", "source", "config_version",
+                                                 "group_by", "group")))
+        self.assertEqual(manage["group_by"]["schema"]["anyOf"][0]["enum"],
+                         ["status", "path_type", "scout_id", "data_class"])
+        self.assertEqual(manage["data_class"]["schema"]["anyOf"][0]["enum"], ["operational", "simulated"])
+        for name in ("scout_id", "source", "config_version", "group"):
+            self.assertEqual(manage[name]["schema"]["anyOf"][1]["type"], "null", name)
+        list_parameters = contract["paths"][manage_path]["get"]["parameters"]
+        self.assertEqual([p["name"] for p in list_parameters if p.get("required")], [])  # 全部选填
+
+        actions = contract["paths"][manage_path + "/{opportunity_id}/actions"]["post"]
+        self.assertIn("409", actions["responses"])  # version_conflict / idempotency_payload_mismatch
+        body = actions["requestBody"]["content"]["application/json"]["schema"]
+        members = [ref["$ref"].rsplit("/", 1)[1] for ref in body["oneOf"]]
+        expected = {"open_task": "OpenTaskAction", "buyer_confirmation": "BuyerConfirmationAction",
+                    "quote": "QuoteAction", "advance": "AdvanceAction", "reply": "ReplyAction",
+                    "reject": "RejectAction", "expire": "ExpireAction", "withdraw": "WithdrawAction",
+                    "demo": "DemoAction"}
+        self.assertEqual(sorted(members), sorted(expected.values()))
+        self.assertEqual(body["discriminator"]["propertyName"], "action")
+        self.assertEqual({k: v.rsplit("/", 1)[1] for k, v in body["discriminator"]["mapping"].items()}, expected)
+        self.assertEqual(schemas["ManageAction"]["properties"]["action"]["enum"], list(expected))
+        common = {"expected_version", "idempotency_key", "operator"}
+        for action, model in expected.items():
+            schema = schemas[model]
+            self.assertEqual(schema["properties"]["action"]["const"], action, model)
+            self.assertEqual(schema["properties"]["expected_version"]["minimum"], 0, model)  # 从未操作为 0
+            self.assertIs(schema["additionalProperties"], False, model)  # 多余字段一律 422
+            self.assertLessEqual(common | {"action"}, set(schema["required"]), model)
+            if action != "open_task":
+                self.assertLessEqual({"task_id", "role", "evidence_ref"}, set(schema["required"]), model)  # 证据出处必填
+        for model in ("RejectAction", "WithdrawAction"):
+            self.assertIn("reason", schemas[model]["required"], model)  # 关闭任务须说明理由
+        self.assertEqual(schemas["DemoAction"]["properties"]["content"]["maxLength"], 200000)
+        self.assertEqual(schemas["AdvanceAction"]["properties"]["next_step"]["enum"],
+                         ["sample", "trial_order", "contract"])
+
+        # 商机模型：M3 列表项的同名字段都在，另有来源、批次与当前参考口径
+        m3_item = schemas["Opportunity"]["properties"]
+        item = schemas["ManageOpportunity"]["properties"]
+        for name, definition in m3_item.items():
+            theirs = {k: v for k, v in definition.items() if k != "description"}
+            mine = {k: v for k, v in item[name].items() if k != "description"}
+            self.assertEqual({k: mine[k] for k in theirs}, theirs, name)  # M3 的约束原样保留，管理模型只会更严
+        self.assertEqual(sorted(set(item) - set(m3_item)),
+                         ["batch_id", "batch_label", "buyer", "config_version", "data_class", "discovery_count",
+                          "evidence_count", "item_key", "progress", "scout_id", "scout_name", "screening", "source",
+                          "thumbnail", "validation"])
+        self.assertEqual(item["thumbnail"]["anyOf"][1]["type"], "null")
+        detail = schemas["ManageOpportunityDetail"]["properties"]
+        self.assertLessEqual(set(item), set(detail))
+        self.assertEqual(sorted(set(detail) - set(item)),
+                         ["actions", "assessment", "decisions", "discoveries", "evidence", "metrics_reason", "missing",
+                          "scouts", "tasks", "timeline", "version"])
+        for name, block in (("evidence", "ManageEvidenceBlock"), ("decisions", "ManageDecisionBlock"),
+                            ("assessment", "ManageAssessmentBlock")):
+            self.assertEqual(detail[name], {"$ref": f"#/components/schemas/{block}"}, name)
+        item_path = manage_path + "/{opportunity_id}"
+        for method, path, envelope in (("get", manage_path, "ManageOpportunities"),
+                                       ("get", item_path, "ManageOpportunityDetailEnvelope"),
+                                       ("post", item_path + "/actions", "ManageActionResultEnvelope"),
+                                       ("get", item_path + "/demos/{event_id}", "ManageDemoEnvelope")):
+            self.assertEqual(contract["paths"][path][method]["responses"]["200"]
+                             ["content"]["application/json"]["schema"]["$ref"],
+                             f"#/components/schemas/{envelope}", path)
+        self.assertEqual(schemas["ManageActionRecord"]["properties"]["replayed"]["type"], "boolean")
+        self.assertEqual(schemas["ManageDemoContent"]["required"],
+                         ["task_id", "event_id", "title", "recorded_at", "openable", "problem", "content"])
 
     def test_served_openapi_equals_exported_file(self):
         from api.app import FRONTEND_DIST

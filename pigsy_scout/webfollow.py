@@ -664,23 +664,19 @@ class FollowStore:
             "粗排通过后再打开询价或 Demo。"
         )
 
-    def open_validation_from_run(
+    def prepare_validation_from_run(
         self,
         run_id: str,
         item_key: str,
         *,
-        owner: str,
-        question: str,
-        due_at: str,
-        opened_at: str | None = None,
-        kind: str | None = None,
-        quote_deadline_hours: int | None = None,
         entry: dict | None = None,
         payer_aliases: tuple[str, ...] | list[str] = (),
-        demand_quantity: float | None = None,
-    ) -> tuple[dict, bool]:
-        """从 W2 运行商机入口打开询价或 Demo 验证任务，完全复用 validation.check_openable 与 validation.open_task。"""
+    ) -> dict:
+        """打开验证任务前的全部只读准备（不写库）：规范化商机、冻结证据、门禁与粗排结论、任务分支、
+        报价时限默认值，以及建任务所需的全部参数。
 
+        W4 开任务与 UI 2.0 商机中心（管理 API）共用这一份：可开判定只有一处，接口不会另立口径。
+        """
         if self.workbench is None:
             raise FollowError("未绑定 WorkbenchStore，无法从运行记录打开验证任务")
         bundle = self.workbench.get_run_item(run_id, item_key)
@@ -717,7 +713,6 @@ class FollowStore:
             payer_aliases=payer_aliases,
         )
 
-        open_ts = _fmt_utc(opened_at) if opened_at else utc_now()
         if entry is None:
             # 开任务看的是记录当下已存在的实际评估；opened_at 是业务时刻，不用于过滤评估
             assessment = self.latest_w3_assessment(run_row, item_key, canon)
@@ -738,26 +733,6 @@ class FollowStore:
             expected_kind = validation.check_openable(resolved_entry, is_creator=canon["is_creator"])
         except validation.ValidationError as exc:
             raise FollowError(str(exc)) from None
-
-        chosen_kind = kind or expected_kind
-        if chosen_kind not in validation.KINDS:
-            raise FollowError(f"任务类型必须为 {' / '.join(validation.KINDS)}，实际为 {chosen_kind!r}")
-        if not canon["is_creator"] and chosen_kind != "inquiry":
-            raise FollowError("采购路径（A）的验证任务分支只能为 inquiry（询价）")
-        if canon["is_creator"] and expected_kind == "demo" and chosen_kind == "inquiry":
-            raise FollowError("该博主需求尚未得到博主确认（当前阶段为 demo），须先完成 Demo 验证后方可进入询价")
-
-        q_hours = int(
-            quote_deadline_hours
-            if quote_deadline_hours is not None
-            else val_cfg.get("quote_deadline_hours", 72)
-        )
-        if not (1 <= q_hours <= 24 * 365):
-            raise FollowError("报价时限 quote_deadline_hours 必须为 1–8760 的整数")
-
-        due_ts = _fmt_utc(due_at)
-        eval_ts = _fmt_utc(run_row.get("evaluated_at") or open_ts)
-        owner_val = (owner or val_cfg.get("default_owner") or "").strip()
 
         evidence_refs = [
             {
@@ -797,35 +772,125 @@ class FollowStore:
             "buyer_display": canon["buyer_display"],
             "evidence_refs": evidence_refs,
         }
-        if demand_quantity is None and creator_cand is not None:
+        demand_quantity = None
+        if creator_cand is not None:
             demand_quantity = (creator_cand.get("product") or {}).get("creator_quantity")
 
-        return self.open_validation_task(
-            entry=resolved_entry,
-            kind=chosen_kind,
-            source=canon["connector"],
-            data_class=canon["data_class"],
-            scope_key=canon["scope_key"],
-            payer_keys=canon["payer_keys"],
-            quote_deadline_hours=q_hours,
-            model_id=model_id,
-            rule_id=rule_id,
-            rule_version=rule_version,
-            config_path=f"workbench:{run_row['scout_id']}:{run_row['version_id']}",
-            config_version=run_row["version_tag"],
-            inputs_path=run_row.get("input_ref") or "",
-            inputs_sha256=inputs_sha or hashlib.sha256(
+        return {
+            "run_row": run_row,
+            "item": item,
+            "evidence_rows": evidence_rows,
+            "canon": canon,
+            "entry": resolved_entry,
+            "kind": expected_kind,
+            "model_id": model_id,
+            "rule_id": rule_id,
+            "rule_version": rule_version,
+            # 配置里的默认时限原样带出：调用方显式给值时不读它，校验留在 _validation_open_args
+            "quote_deadline_hours": val_cfg.get("quote_deadline_hours", 72),
+            "default_owner": val_cfg.get("default_owner"),
+            "config_path": f"workbench:{run_row['scout_id']}:{run_row['version_id']}",
+            "inputs_path": run_row.get("input_ref") or "",
+            "inputs_sha256": inputs_sha or hashlib.sha256(
                 json.dumps(item, ensure_ascii=False, sort_keys=True).encode("utf-8")
             ).hexdigest(),
-            evaluated_at=eval_ts,
-            opened_at=open_ts,
-            due_at=due_ts,
-            owner=owner_val,
-            question=question,
-            demand_quantity=demand_quantity,
-            origin=origin,
-            link_meta=link_meta,
+            "origin": origin,
+            "link_meta": link_meta,
+            "demand_quantity": demand_quantity,
+        }
+
+    def _validation_open_args(
+        self,
+        prepared: dict,
+        *,
+        kind: str | None,
+        quote_deadline_hours: int | None,
+        opened_at: str,
+        due_at: str,
+        owner: str,
+        question: str,
+    ) -> dict:
+        """由准备结果得出建任务参数：任务分支的选择规则与报价时限校验只有这一份。"""
+
+        canon = prepared["canon"]
+        run_row = prepared["run_row"]
+        expected_kind = prepared["kind"]
+        chosen_kind = kind or expected_kind
+        if chosen_kind not in validation.KINDS:
+            raise FollowError(f"任务类型必须为 {' / '.join(validation.KINDS)}，实际为 {chosen_kind!r}")
+        if not canon["is_creator"] and chosen_kind != "inquiry":
+            raise FollowError("采购路径（A）的验证任务分支只能为 inquiry（询价）")
+        if canon["is_creator"] and expected_kind == "demo" and chosen_kind == "inquiry":
+            raise FollowError("该博主需求尚未得到博主确认（当前阶段为 demo），须先完成 Demo 验证后方可进入询价")
+
+        q_hours = int(
+            quote_deadline_hours
+            if quote_deadline_hours is not None
+            else prepared["quote_deadline_hours"]
         )
+        if not (1 <= q_hours <= 24 * 365):
+            raise FollowError("报价时限 quote_deadline_hours 必须为 1–8760 的整数")
+
+        open_ts = _fmt_utc(opened_at)
+        owner_val = (owner or prepared["default_owner"] or "").strip()
+        return {
+            "entry": prepared["entry"],
+            "kind": chosen_kind,
+            "source": canon["connector"],
+            "data_class": canon["data_class"],
+            "scope_key": canon["scope_key"],
+            "payer_keys": canon["payer_keys"],
+            "quote_deadline_hours": q_hours,
+            "model_id": prepared["model_id"],
+            "rule_id": prepared["rule_id"],
+            "rule_version": prepared["rule_version"],
+            "config_path": prepared["config_path"],
+            "config_version": run_row["version_tag"],
+            "inputs_path": prepared["inputs_path"],
+            "inputs_sha256": prepared["inputs_sha256"],
+            "evaluated_at": _fmt_utc(run_row.get("evaluated_at") or open_ts),
+            "opened_at": open_ts,
+            "due_at": _fmt_utc(due_at),
+            "owner": owner_val,
+            "question": question,
+            "demand_quantity": prepared["demand_quantity"],
+            "origin": prepared["origin"],
+            "link_meta": prepared["link_meta"],
+        }
+
+    def open_validation_from_run(
+        self,
+        run_id: str,
+        item_key: str,
+        *,
+        owner: str,
+        question: str,
+        due_at: str,
+        opened_at: str | None = None,
+        kind: str | None = None,
+        quote_deadline_hours: int | None = None,
+        entry: dict | None = None,
+        payer_aliases: tuple[str, ...] | list[str] = (),
+        demand_quantity: float | None = None,
+    ) -> tuple[dict, bool]:
+        """从 W2 运行商机入口打开询价或 Demo 验证任务，完全复用 validation.check_openable 与 validation.open_task。"""
+
+        prepared = self.prepare_validation_from_run(
+            run_id, item_key, entry=entry, payer_aliases=payer_aliases
+        )
+        if demand_quantity is not None:
+            prepared["demand_quantity"] = demand_quantity
+        open_ts = _fmt_utc(opened_at) if opened_at else utc_now()
+        args = self._validation_open_args(
+            prepared,
+            kind=kind,
+            quote_deadline_hours=quote_deadline_hours,
+            opened_at=open_ts,
+            due_at=due_at,
+            owner=owner,
+            question=question,
+        )
+        return self.open_validation_task(**args)
 
     def open_validation_task(
         self,
@@ -933,9 +998,10 @@ class FollowStore:
     ) -> tuple[dict, bool]:
         """在调用方已开启的写事务内建任务并保存商机关联：与调用方的其他写入同成同败。
 
-        返回原始任务行（不在持锁期间另开连接做 enrich）。
+        返回原始任务行（不在持锁期间另开连接做 enrich）。调用方只需开启事务；行工厂在这里补齐。
         """
 
+        conn.row_factory = sqlite3.Row
         try:
             task, created = validation.open_task(
                 conn, entry=entry, kind=kind, source=source, data_class=normalize_data_class(data_class),
@@ -1019,15 +1085,15 @@ class FollowStore:
             p = self.project_dir / p
         return _inside(p, self.demo_roots)
 
-    def record_validation_event(
+    def _prepare_validation_event(
         self,
         task_id: int,
         raw_event: dict,
         *,
         recorded_at: str | None = None,
-    ) -> dict:
-        """校验并记录一条验证事件，严格复用 validation.parse_event 与 validation.record_event。"""
-
+    ) -> tuple[dict, str]:
+        """记录事件前的准备（不写库）：补 data_class 与 event_id、把 Demo 文件限定在受控目录、
+        按 validation.parse_event 校验；返回规范化事件与记录时刻。"""
         if not isinstance(raw_event, dict):
             raise FollowError("事件内容必须为 JSON 对象")
         prepared = dict(raw_event)
@@ -1048,11 +1114,43 @@ class FollowStore:
             raise FollowError(str(exc)) from None
 
         rec_at = _fmt_utc(recorded_at) if recorded_at else utc_now()
+        return event, rec_at
+
+    def record_validation_event(
+        self,
+        task_id: int,
+        raw_event: dict,
+        *,
+        recorded_at: str | None = None,
+    ) -> dict:
+        """校验并记录一条验证事件，严格复用 validation.parse_event 与 validation.record_event。"""
+        event, rec_at = self._prepare_validation_event(task_id, raw_event, recorded_at=recorded_at)
         with self._conn(autocommit=True) as conn:
             try:
                 res = validation.record_event(conn, task_id=task_id, event=event, recorded_at=rec_at)
             except validation.ValidationError as exc:
                 raise FollowError(str(exc)) from None
+        return {**res, "event_id": event["event_id"], "type": event["type"]}
+
+    def record_validation_event_in_tx(
+        self,
+        conn,
+        task_id: int,
+        raw_event: dict,
+        *,
+        recorded_at: str | None = None,
+    ) -> dict:
+        """在调用方已开启的写事务内记录事件：与调用方的其他写入（版本核对、动作登记）同成同败。
+
+        校验与去重仍由 validation.record_event 完成（加入调用方事务，不自行提交或回滚）。
+        调用方只需开启事务；行工厂在这里补齐。
+        """
+        conn.row_factory = sqlite3.Row
+        event, rec_at = self._prepare_validation_event(task_id, raw_event, recorded_at=recorded_at)
+        try:
+            res = validation.record_event(conn, task_id=task_id, event=event, recorded_at=rec_at)
+        except validation.ValidationError as exc:
+            raise FollowError(str(exc)) from None
         return {**res, "event_id": event["event_id"], "type": event["type"]}
 
     def get_task(self, task_id: int) -> dict:

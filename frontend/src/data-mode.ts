@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router'
+import { SCOUT_PARAM } from '@/api/opportunity-center'
 import type { DataMode } from '@/api/contract'
 
 /** 地址带 mode=real 为真实数据，其余（缺省或无法识别的值）均为演示数据 */
@@ -30,8 +31,11 @@ export function useSwitchDataMode() {
           if (mode === 'real') prev.set('mode', 'real')
           else prev.delete('mode')
           prev.delete('selected')
-          // 批次是真实模式专有的筛选：切到演示时清掉，不让真实批次进入演示的地址与请求
-          if (mode !== 'real') prev.delete('batch_id')
+          // 批次与探测范围是真实模式的筛选：切到演示时清掉，不让它们进入演示的地址与请求
+          if (mode !== 'real') {
+            prev.delete('batch_id')
+            prev.delete(SCOUT_PARAM)
+          }
           return prev
         },
         { preventScrollReset: true },

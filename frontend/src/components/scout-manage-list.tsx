@@ -5,6 +5,7 @@ import { PATH_LABEL, RUN_STATUS_LABEL, SCOUT_STATUS_LABEL, SCHEDULE_STATE_LABEL,
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { PathBadge } from '@/components/badges'
+import { ScoutOpportunityLink } from '@/components/scout-opportunity-link'
 import { EmptyCard, ErrorCard } from '@/components/data-state'
 import { formatBeijing } from '@/lib/utils'
 import { useScoutActions } from '@/hooks'
@@ -82,6 +83,7 @@ function RowActions({ mode, scout, writable }: { mode: DataMode; scout: AdminSco
         <Link to={{ pathname: `/scouts/${scout.scout_id}`, search: withMode(mode) }} className="text-sm text-pine underline-offset-2 hover:underline">
           详情
         </Link>
+        <ScoutOpportunityLink mode={mode} scoutId={scout.scout_id} />
       </div>
       {acceptedRunId && (
         <p className="text-xs text-pine" role="status">
