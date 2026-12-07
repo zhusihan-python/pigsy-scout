@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ApiError, api, type OpportunityQuery } from './api'
 import { listOpportunities, overview } from './api/mock'
-import { MetaProvider } from './meta-context'
 
 const all: OpportunityQuery = { page: 1, page_size: 100, sort: 'created_at', order: 'desc' }
 
@@ -15,9 +14,7 @@ function open(url: string) {
   const utils = render(
     <QueryClientProvider client={client}>
       <MemoryRouter basename="/app" initialEntries={[url]}>
-        <MetaProvider>
-          <App />
-        </MetaProvider>
+        <App />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -156,8 +153,8 @@ describe('商机列表', () => {
 
 describe('其余模块与未知路由', () => {
   it('未开放模块说明现状并给出旧工作台入口', async () => {
-    open('/app/scouts')
-    expect(await screen.findByRole('heading', { name: /探测管理/ })).toBeInTheDocument()
+    open('/app/projects')
+    expect(await screen.findByRole('heading', { name: /项目管理/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /前往旧工作台/ })).toHaveAttribute('href', 'http://127.0.0.1:8800')
   })
   it('未知地址给出未找到页', async () => {

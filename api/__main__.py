@@ -1,8 +1,11 @@
 """UI 2.0 只读 API 的独立本地入口：仅监听 127.0.0.1。
 
-    uv run --frozen --project api python -m api [--port 8802] [--legacy-url http://127.0.0.1:8800]
+M3 起可用 --real-config 指定真实来源（冻结快照、批次库、运营库），只读打开。
 
-旧入口 `python -m pigsy_scout web` 不受影响；本进程不打开任何数据库。
+    uv run --frozen --project api python -m api [--port 8802] [--legacy-url http://127.0.0.1:8800] \
+        [--real-config api/real.local.json]
+
+旧入口 `python -m pigsy_scout web` 不受影响；不带 --real-config 时本进程不打开任何数据库。
 """
 
 from __future__ import annotations
@@ -14,9 +17,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .app import DEFAULT_LEGACY_URL, FRONTEND_DIST, create_app
+from .real import RealError
 
 DEFAULT_PORT = 8802
 LEGACY_URL_ENV = "PIGSY_UI2_LEGACY_URL"
+REAL_CONFIG_ENV = "PIGSY_UI2_REAL_CONFIG"
 
 
 def _loopback_legacy_url(value: str) -> str:
@@ -39,18 +44,28 @@ def _loopback_legacy_url(value: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m api", description="UI 2.0 只读 API（仅合成样例，仅监听回环）")
+    parser = argparse.ArgumentParser(prog="python -m api", description="UI 2.0 只读 API（仅监听回环；真实数据只读）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口（只绑 127.0.0.1，默认 {DEFAULT_PORT}）")
     parser.add_argument("--legacy-url", dest="legacy_url", type=_loopback_legacy_url,
                         default=os.environ.get(LEGACY_URL_ENV) or DEFAULT_LEGACY_URL,
                         help=f"旧版工作台的本机地址（默认 {DEFAULT_LEGACY_URL}，环境变量 {LEGACY_URL_ENV} 可覆盖）")
     parser.add_argument("--dist", type=Path, default=FRONTEND_DIST, help="前端构建产物目录（默认 frontend/dist）")
+    parser.add_argument("--real-config", dest="real_config", type=Path,
+                        default=os.environ.get(REAL_CONFIG_ENV) or None,
+                        help=f"真实数据来源配置（冻结快照、批次库、运营库的相对路径）；环境变量 {REAL_CONFIG_ENV} 可覆盖。"
+                             "不传则 mode=real 返回 503")
     args = parser.parse_args(argv)
 
     import uvicorn
 
-    app = create_app(legacy_url=args.legacy_url, dist_dir=args.dist)
-    print(f"UI 2.0 只读 API（合成样例）: http://127.0.0.1:{args.port}/app · 旧入口 {args.legacy_url}", flush=True)
+    try:
+        app = create_app(legacy_url=args.legacy_url, dist_dir=args.dist, real_config=args.real_config)
+    except RealError as exc:
+        # 只打印原因码：异常原文可能含本机路径
+        print(f"真实数据配置不可用：{exc.code}（{exc}）", flush=True)
+        return 2
+    real_note = f" · 真实数据来自 {args.real_config.name}（只读）" if args.real_config else " · 未配置真实数据"
+    print(f"UI 2.0 只读 API: http://127.0.0.1:{args.port}/app · 旧入口 {args.legacy_url}{real_note}", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info", access_log=False)
     return 0
 

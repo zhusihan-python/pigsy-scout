@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import { PATH_LABEL, SOURCE_STATUS_LABEL, STATUS_LABEL, type Opportunity, type PathType, type Status } from '@/api'
+import { PATH_LABEL, SOURCE_STATUS_LABEL, statusLabel, type DataMode, type Opportunity, type PathType, type Status } from '@/api'
 
 const PATH_CLASS: Record<PathType, string> = {
   procurement: 'bg-slate-soft text-slate',
@@ -20,8 +20,8 @@ export function PathBadge({ type }: { type: PathType }) {
   )
 }
 
-export function StatusBadge({ status }: { status: Status }) {
-  return <Badge className={STATUS_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
+export function StatusBadge({ status, mode = 'demo' }: { status: Status; mode?: DataMode }) {
+  return <Badge className={STATUS_CLASS[status]}>{statusLabel(status, mode)}</Badge>
 }
 
 export function SourceStatusBadge({ status }: { status: string }) {

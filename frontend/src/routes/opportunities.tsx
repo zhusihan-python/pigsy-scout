@@ -2,9 +2,25 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { createColumnHelper, rowPaginationFeature, rowSortingFeature, tableFeatures, useTable, } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, LoaderCircle, Search, X } from 'lucide-react'
-import { ORDERS, PATH_LABEL, PATH_TYPES, SORTS, STATUSES, STATUS_LABEL, type Opportunity, type OpportunityQuery, type PathType, type SortField, type Status } from '@/api'
+import {
+  ORDERS,
+  PATH_LABEL,
+  PATH_TYPES,
+  SORTS,
+  STATUSES,
+  statusLabel,
+  isRealItem,
+  isRealPage,
+  type DataMode,
+  type ListItem,
+  type OpportunityQuery,
+  type PathType,
+  type Status,
+  type SortField,
+} from '@/api'
 import { formatBeijing } from '@/lib/utils'
 import { useOpportunities } from '@/hooks'
+import { useDataMode, withMode } from '@/data-mode'
 import { useReportMeta } from '@/meta-context'
 import { PathBadge, StatusBadge } from '@/components/badges'
 import { EmptyCard, QueryState } from '@/components/data-state'
@@ -37,6 +53,7 @@ function readQuery(params: URLSearchParams): OpportunityQuery {
     status: isOneOf(STATUSES, params.get('status')),
     today_only: params.get('today_only') === 'true',
     active_only: params.get('active_only') === 'true',
+    batch_id: params.get('batch_id') || undefined,
     page: Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1),
     page_size: (PAGE_SIZES as readonly number[]).includes(size) ? size : 20,
     sort: isOneOf(SORTS, params.get('sort')) ?? 'created_at',
@@ -55,45 +72,57 @@ function writeParams(prev: URLSearchParams, patch: Params): URLSearchParams {
 }
 
 const features = tableFeatures({ rowPaginationFeature, rowSortingFeature })
-const helper = createColumnHelper<typeof features, Opportunity>()
-const EMPTY: Opportunity[] = []
+const helper = createColumnHelper<typeof features, ListItem>()
+const EMPTY: ListItem[] = []
 
-const columns = helper.columns([
+/** 真实行与演示行的路径、状态都是契约枚举，运行时校验已保证 */
+const pathType = (item: ListItem): PathType => item.path_type as PathType
+const statusType = (item: ListItem): Status => item.status as Status
+
+const columnsFor = (mode: DataMode) => helper.columns([
   helper.accessor('title', {
     header: '商机',
     cell: ({ row, getValue }) => (
       <>
         <span className="font-semibold">{getValue()}</span>
-        <span className="block text-xs text-ink-3">{row.original.id}</span>
+        <span className="block text-xs text-ink-3">
+          {row.original.id}
+          {isRealItem(row.original) && ` · ${row.original.batch_label} · ${row.original.source}`}
+        </span>
       </>
     ),
   }),
   helper.accessor('path_type', {
     header: '路径',
     enableSorting: false,
-    cell: ({ getValue }) => <PathBadge type={getValue()} />,
+    cell: ({ row }) => <PathBadge type={pathType(row.original)} />,
   }),
   helper.accessor('status', {
     header: '状态',
     enableSorting: false,
-    cell: ({ getValue }) => <StatusBadge status={getValue()} />,
+    cell: ({ row }) => <StatusBadge status={statusType(row.original)} mode={mode} />,
   }),
   helper.accessor('created_at', {
     header: '入池时间',
     cell: ({ getValue }) => <span className="tabular-nums whitespace-nowrap">{formatBeijing(getValue())}</span>,
   }),
-  helper.accessor('summary', { header: '摘要', enableSorting: false, cell: ({ getValue }) => <span className="block min-w-[16rem] text-ink-2">{getValue()}</span> }),
+  helper.accessor('summary', { header: '摘要', enableSorting: false, cell: ({ getValue }) => <span className="block min-w-[16rem] text-ink-2 whitespace-normal">{getValue()}</span> }),
 ])
 
-const FILTER_KEYS = ['q', 'path_type', 'status', 'today_only', 'active_only'] as const
+const columns = columnsFor('demo')
+
+const REAL_COLUMNS = columnsFor('real')
+
+const FILTER_KEYS = ['q', 'path_type', 'status', 'today_only', 'active_only', 'batch_id'] as const
 
 export function OpportunitiesPage() {
   const [params, setParams] = useSearchParams()
+  const mode = useDataMode()
   const key = params.toString()
   const query = useMemo(() => readQuery(new URLSearchParams(key)), [key])
   const update = (patch: Params, resetPage = true) =>
     setParams((prev) => writeParams(prev, resetPage ? { page: undefined, ...patch } : patch), { preventScrollReset: true })
-  const clear = () => setParams((prev) => writeParams(prev, { q: undefined, path_type: undefined, status: undefined, today_only: undefined, active_only: undefined, page: undefined }), { preventScrollReset: true })
+  const clear = () => setParams((prev) => writeParams(prev, { q: undefined, path_type: undefined, status: undefined, today_only: undefined, active_only: undefined, batch_id: undefined, page: undefined }), { preventScrollReset: true })
 
   // 搜索输入先留在本地，停顿后再写入 URL，避免每敲一个字就发请求
   const [draft, setDraft] = useState(query.q ?? '')
@@ -109,15 +138,19 @@ export function OpportunitiesPage() {
   const [density, setDensity] = useState<'standard' | 'compact'>(() => (localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'standard'))
   const toggleDensity = () => setDensity((d) => { localStorage.setItem(DENSITY_KEY, d === 'compact' ? 'standard' : 'compact'); return d === 'compact' ? 'standard' : 'compact' })
 
-  const result = useOpportunities(query)
-  useReportMeta(result.data?.meta)
+  const result = useOpportunities(mode, query)
+  useReportMeta(result.data?.meta, result.isError)
   const selectedId = params.get('selected')
-  const selectedItem = result.data?.data.items.find((i) => i.id === selectedId)
+  const page = result.data?.data
+  const items: ListItem[] = page?.items ?? EMPTY
+  const selectedItem = items.find((i) => i.id === selectedId)
+  // 真实模式按批次筛选；只有一个批次时不显示选择器
+  const batches = mode === 'real' && page && isRealPage(page) ? page.batches : []
 
   const table = useTable({
     features,
-    columns,
-    data: result.data?.data.items ?? EMPTY,
+    columns: mode === 'real' ? REAL_COLUMNS : columns,
+    data: items,
     rowCount: result.data?.data.total,
     manualPagination: true,
     manualSorting: true,
@@ -182,6 +215,22 @@ export function OpportunitiesPage() {
     </Select>
   )
 
+  const renderBatch = () => (
+    batches.length > 1 && (
+      <Select
+        items={[{ label: '全部批次', value: ALL }, ...batches.map((b) => ({ label: b.label, value: b.batch_id }))]}
+        value={params.get('batch_id') ?? ALL}
+        onValueChange={(v) => update({ batch_id: v == null || v === ALL ? undefined : String(v) })}
+      >
+        <SelectTrigger className="w-44" aria-label="批次"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>全部批次</SelectItem>
+          {batches.map((b) => <SelectItem key={b.batch_id} value={b.batch_id}>{b.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    )
+  )
+
   return (
     <>
       <h1 className="text-[22px] font-semibold tracking-tight">商机中心</h1>
@@ -191,8 +240,10 @@ export function OpportunitiesPage() {
           <Input type="search" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="搜索标题或摘要" aria-label="搜索商机" className="pl-8" />
         </div>
         {renderPicker('path_type', '业务类型', '全部业务类型', PATH_TYPES, PATH_LABEL)}
-        {renderPicker('status', '状态', '全部状态', STATUSES, STATUS_LABEL)}
-        {renderToggle('today_only', '仅今日新增')}
+        {renderPicker('status', '状态', '全部状态', STATUSES, Object.fromEntries(STATUSES.map((s) => [s, statusLabel(s, mode)])) as Record<Status, string>)}
+        {renderBatch()}
+        {/* 真实数据的「今日」是各批冻结截止所在的北京自然日，不是打开页面的日子 */}
+        {renderToggle('today_only', mode === 'real' ? '仅冻结截止日新增' : '仅今日新增')}
         {renderToggle('active_only', '仅活跃')}
         {filtered && (
           <Button variant="ghost" size="sm" onClick={clear}>
@@ -220,7 +271,8 @@ export function OpportunitiesPage() {
             </EmptyCard>
           ) : (
             <>
-              <div className={`hidden overflow-hidden rounded-lg border border-border bg-white md:block ${result.isFetching ? 'opacity-70 transition-opacity' : 'transition-opacity'}`}>
+              {/* 标题较长时表格在容器内横向滚动，摘要列不被裁掉 */}
+              <div className={`hidden overflow-x-auto rounded-lg border border-border bg-white md:block ${result.isFetching ? 'opacity-70 transition-opacity' : 'transition-opacity'}`}>
                 <Table data-density={density} className={DENSITY_CLASS[density]}>
                   <TableHeader>
                     <TableRow>
@@ -256,7 +308,7 @@ export function OpportunitiesPage() {
                           <TableCell key={cell.id}>
                             {cell.column.id === 'title' ? (
                               <Link
-                                to={{ search: writeParams(params, { selected: row.original.id }).toString() }}
+                                to={{ search: withMode(mode, writeParams(params, { selected: row.original.id }).toString()) }}
                                 aria-label={`查看商机 ${row.original.title}`}
                                 className="rounded underline-offset-2 hover:underline focus-visible:outline-pine"
                               >
@@ -274,17 +326,17 @@ export function OpportunitiesPage() {
               </div>
 
               <ul className="grid gap-2 md:hidden" aria-busy={result.isFetching}>
-                {data.items.map((item) => (
+                {items.map((item) => (
                   <li key={item.id} className="rounded-lg border border-border bg-white px-3.5 py-2.5">
                     <Link
-                      to={{ search: writeParams(params, { selected: item.id }).toString() }}
+                      to={{ search: withMode(mode, writeParams(params, { selected: item.id }).toString()) }}
                       className="rounded font-semibold underline-offset-2 hover:underline focus-visible:outline-pine"
                     >
                       {item.title}
                     </Link>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5"><PathBadge type={item.path_type} /><StatusBadge status={item.status} /></div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5"><PathBadge type={pathType(item)} /><StatusBadge status={statusType(item)} mode={mode} /></div>
                     <p className="mt-1.5 text-[13px] text-ink-2">{item.summary}</p>
-                    <p className="mt-1 text-xs text-ink-3">{item.id} · {formatBeijing(item.created_at)} 入池</p>
+                    <p className="mt-1 text-xs text-ink-3">{item.id}{isRealItem(item) && ` · ${item.batch_label} · ${item.source}`} · {formatBeijing(item.created_at)} 入池</p>
                   </li>
                 ))}
               </ul>
@@ -307,7 +359,7 @@ export function OpportunitiesPage() {
         )}
       </QueryState>
 
-      <OpportunityDrawer item={selectedItem} />
+      <OpportunityDrawer item={selectedItem} mode={mode} />
     </>
   )
 }

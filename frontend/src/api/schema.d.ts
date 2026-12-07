@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics */
+        get: operations["metrics_api_v1_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/opportunities": {
         parameters: {
             query?: never;
@@ -30,6 +47,23 @@ export interface paths {
         };
         /** Opportunities */
         get: operations["opportunities_api_v1_opportunities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/opportunities/{opportunity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Opportunity */
+        get: operations["opportunity_api_v1_opportunities__opportunity_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -55,10 +89,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scouts */
+        get: operations["scouts_api_v1_scouts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BatchMetrics */
+        BatchMetrics: {
+            /** Batch Id */
+            batch_id: string;
+            /** By Config Version */
+            by_config_version: components["schemas"]["VersionGroup"][];
+            /** By Source */
+            by_source: components["schemas"]["SourceGroup"][];
+            confirmation: components["schemas"]["Metric"];
+            /** Confirmed */
+            confirmed: number;
+            /** Contacted */
+            contacted: number;
+            contacted_confirmation: components["schemas"]["Metric"];
+            /** Contacted Confirmed */
+            contacted_confirmed: number;
+            /** Cutoff */
+            cutoff: string;
+            /** Data Class */
+            data_class: string;
+            /**
+             * Data Origin
+             * @constant
+             */
+            data_origin: "operational";
+            /** Immature */
+            immature: number;
+            /** Label */
+            label: string;
+            /** Leads */
+            leads: number;
+            /** Matured */
+            matured: number;
+            /** Observation Hours */
+            observation_hours: number;
+            /** Pooled From */
+            pooled_from: string;
+            /** Pooled To */
+            pooled_to: string;
+            quote: components["schemas"]["QuoteMetric"];
+            /** Quote Confirmed */
+            quote_confirmed: number;
+            /** Quote Hours */
+            quote_hours: number;
+            /** Quote Immature */
+            quote_immature: number;
+            /** Source Connector */
+            source_connector: string;
+        };
+        /**
+         * BatchState
+         * @description 真实模式下每个批次的可读状态；不可用时 leads 与 cutoff 为空并给出原因码。
+         */
+        BatchState: {
+            /** Batch Id */
+            batch_id: string;
+            /** Cutoff */
+            cutoff: string | null;
+            /** Label */
+            label: string;
+            /** Leads */
+            leads: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "unavailable";
+        };
+        /** DecisionRecord */
+        DecisionRecord: {
+            /** Config Version */
+            config_version: string;
+            /** Evaluated At */
+            evaluated_at: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "pass" | "verify" | "reject";
+            /** Reason Code */
+            reason_code: string;
+            /** Recorded At */
+            recorded_at: string;
+            /** Rule Id */
+            rule_id: string;
+            /** Rule Version */
+            rule_version: string;
+        };
+        /** Detail */
+        Detail: {
+            data: components["schemas"]["Opportunity"];
+            meta: components["schemas"]["Meta"];
+        };
         /** ErrorBody */
         ErrorBody: {
             error: components["schemas"]["ErrorDetail"];
@@ -71,6 +219,30 @@ export interface components {
             message: string;
             /** Request Id */
             request_id: string;
+        };
+        /** EvidenceRef */
+        EvidenceRef: {
+            /** Config Version */
+            config_version: string;
+            /** Lot Ids */
+            lot_ids: string[];
+            /** Observed At */
+            observed_at: string;
+            /** Release Date */
+            release_date: string;
+            /** Release Id */
+            release_id: string;
+        };
+        /** Frequency */
+        Frequency: {
+            /** Daily At */
+            daily_at: string | null;
+            /** Frequency */
+            frequency: string;
+            /** Interval Minutes */
+            interval_minutes: number | null;
+            /** Timezone */
+            timezone: string;
         };
         /** Funnel */
         Funnel: {
@@ -100,15 +272,72 @@ export interface components {
              */
             version: "v1";
         };
+        /** LastRun */
+        LastRun: {
+            failure: components["schemas"]["RunFailure"];
+            /** Finished At */
+            finished_at: string | null;
+            /** Requests */
+            requests: number;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string;
+            /** Status */
+            status: string;
+            /** Trigger Kind */
+            trigger_kind: string;
+        };
         /** Meta */
         Meta: {
             /** As Of */
             as_of: string;
             /**
              * Mode
+             * @enum {string}
+             */
+            mode: "demo" | "real";
+        };
+        /**
+         * Metric
+         * @description 比率在分母为 0 时为 null，state 为 no_data（暂无数据）。
+         */
+        Metric: {
+            /** Denominator */
+            denominator: number;
+            /** Numerator */
+            numerator: number;
+            /** Rate */
+            rate: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "no_data";
+        };
+        /** Metrics */
+        Metrics: {
+            data: components["schemas"]["MetricsData"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** MetricsData */
+        MetricsData: {
+            /** As Of */
+            as_of: string;
+            /** Batches */
+            batches: components["schemas"]["BatchMetrics"][];
+            /** By Config Version */
+            by_config_version: components["schemas"]["VersionGroup"][];
+            /** By Source */
+            by_source: components["schemas"]["SourceGroup"][];
+            /**
+             * Data Origin
              * @constant
              */
-            mode: "demo";
+            data_origin: "operational";
+            total: components["schemas"]["TotalMetrics"];
+            /** Unavailable */
+            unavailable: components["schemas"]["BatchState"][];
         };
         /** Opportunities */
         Opportunities: {
@@ -164,12 +393,294 @@ export interface components {
             /** Total Scouts */
             total_scouts: number;
         };
+        /** Progress */
+        Progress: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Contacted */
+            contacted: boolean;
+            /** Matured */
+            matured: boolean;
+            /** Quote Bucket */
+            quote_bucket: string | null;
+            /** Quote Status */
+            quote_status: string;
+            /** Window End */
+            window_end: string;
+        };
+        /** QuoteMetric */
+        QuoteMetric: {
+            /** Buckets */
+            buckets: {
+                [key: string]: number;
+            };
+            /** Denominator */
+            denominator: number;
+            /** Immature */
+            immature: number;
+            /** Numerator */
+            numerator: number;
+            /** Rate */
+            rate: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "no_data";
+        };
+        /** QuoteState */
+        QuoteState: {
+            /** Bucket */
+            bucket: string | null;
+            /** Quote Deadline At */
+            quote_deadline_at: string | null;
+            /** Status */
+            status: string;
+        };
+        /** RealDetail */
+        RealDetail: {
+            data: components["schemas"]["RealOpportunityDetail"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** RealOpportunities */
+        RealOpportunities: {
+            data: components["schemas"]["RealOpportunitiesData"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** RealOpportunitiesData */
+        RealOpportunitiesData: {
+            /** Batches */
+            batches: components["schemas"]["BatchState"][];
+            /**
+             * Data Origin
+             * @constant
+             */
+            data_origin: "operational";
+            /** Items */
+            items: components["schemas"]["RealOpportunity"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * RealOpportunity
+         * @description 真实线索。status 由筛选决定与买家确认事件得出，筛选通过不等于买家确认。
+         */
+        RealOpportunity: {
+            /** Batch Id */
+            batch_id: string;
+            /** Batch Label */
+            batch_label: string;
+            /** Buyer */
+            buyer: string | null;
+            /** Config Version */
+            config_version: string;
+            /** Created At */
+            created_at: string;
+            /** Evidence Count */
+            evidence_count: number;
+            /** Id */
+            id: string;
+            /** Path Type */
+            path_type: string;
+            progress: components["schemas"]["Progress"];
+            screening: components["schemas"]["Screening"];
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            validation: components["schemas"]["Validation"];
+        };
+        /** RealOpportunityDetail */
+        RealOpportunityDetail: {
+            /** Batch Id */
+            batch_id: string;
+            /** Batch Label */
+            batch_label: string;
+            /** Buyer */
+            buyer: string | null;
+            /** Config Version */
+            config_version: string;
+            /** Created At */
+            created_at: string;
+            /** Cutoff */
+            cutoff: string;
+            /** Decisions */
+            decisions: components["schemas"]["DecisionRecord"][];
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Evidence Count */
+            evidence_count: number;
+            /** Id */
+            id: string;
+            /** Metrics Reason */
+            metrics_reason: string;
+            /** Path Type */
+            path_type: string;
+            progress: components["schemas"]["Progress"];
+            quote: components["schemas"]["QuoteState"];
+            screening: components["schemas"]["Screening"];
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Tasks */
+            tasks: components["schemas"]["TaskRecord"][];
+            /** Title */
+            title: string;
+            validation: components["schemas"]["Validation"];
+        };
+        /** RealOverview */
+        RealOverview: {
+            data: components["schemas"]["RealOverviewData"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** RealOverviewData */
+        RealOverviewData: {
+            /** Active Count */
+            active_count: number;
+            /** Active Scouts */
+            active_scouts: number | null;
+            /** Batches */
+            batches: components["schemas"]["BatchState"][];
+            /**
+             * Data Origin
+             * @constant
+             */
+            data_origin: "operational";
+            funnel: components["schemas"]["Funnel"];
+            /** Leads */
+            leads: number;
+            /** New Today */
+            new_today: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Scouts Reason Code */
+            scouts_reason_code: string | null;
+            /**
+             * Scouts State
+             * @enum {string}
+             */
+            scouts_state: "ok" | "unavailable";
+            /** Sources */
+            sources: components["schemas"]["Source"][];
+            /** Tasks */
+            tasks: components["schemas"]["Task"][];
+            /** Total Scouts */
+            total_scouts: number | null;
+        };
+        /** RunFailure */
+        RunFailure: {
+            /** Failed Steps */
+            failed_steps: number;
+            /** Sources */
+            sources: string[];
+        };
+        /**
+         * Scout
+         * @description 配置启用、最近一次运行与下次计划分列；没有记录时为 null 或 unknown。
+         */
+        Scout: {
+            /** Config Enabled */
+            config_enabled: boolean | null;
+            frequency: components["schemas"]["Frequency"] | null;
+            last_run: components["schemas"]["LastRun"] | null;
+            /** Last Run Status */
+            last_run_status: string;
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Path Type */
+            path_type: string;
+            /** Schedule State */
+            schedule_state: string | null;
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Status */
+            scout_status: string;
+            version: components["schemas"]["ScoutVersion"] | null;
+        };
+        /** ScoutVersion */
+        ScoutVersion: {
+            /** Version Id */
+            version_id: string;
+            /** Version Num */
+            version_num: number;
+            /** Version Tag */
+            version_tag: string | null;
+        };
+        /** Scouts */
+        Scouts: {
+            data: components["schemas"]["ScoutsData"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** ScoutsData */
+        ScoutsData: {
+            /** Enabled */
+            enabled: number;
+            /** Items */
+            items: components["schemas"]["Scout"][];
+            /** Reason Code */
+            reason_code: null;
+            /**
+             * State
+             * @constant
+             */
+            state: "ok";
+            /** Total */
+            total: number;
+        };
+        /** Screening */
+        Screening: {
+            /** Evaluated At */
+            evaluated_at: string | null;
+            /** Outcome */
+            outcome: ("pass" | "verify" | "reject") | null;
+            /** Rule Id */
+            rule_id: string | null;
+            /** Rule Version */
+            rule_version: string | null;
+        };
         /** Source */
         Source: {
             /** Name */
             name: string;
             /** Status */
             status: string;
+        };
+        /** SourceGroup */
+        SourceGroup: {
+            confirmation: components["schemas"]["Metric"];
+            /** Confirmed */
+            confirmed: number;
+            /** Contacted */
+            contacted: number;
+            contacted_confirmation: components["schemas"]["Metric"];
+            /** Contacted Confirmed */
+            contacted_confirmed: number;
+            /** Immature */
+            immature: number;
+            /** Leads */
+            leads: number;
+            /** Matured */
+            matured: number;
+            quote: components["schemas"]["QuoteMetric"];
+            /** Quote Confirmed */
+            quote_confirmed: number;
+            /** Quote Immature */
+            quote_immature: number;
+            /** Source */
+            source: string;
         };
         /** Task */
         Task: {
@@ -181,6 +692,89 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /** TaskRecord */
+        TaskRecord: {
+            /** Closed At */
+            closed_at: string | null;
+            /** Due At */
+            due_at: string;
+            /** Kind */
+            kind: string;
+            /** Opened At */
+            opened_at: string;
+            /** Outcome */
+            outcome: string;
+            /** Quote Deadline Hours */
+            quote_deadline_hours: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Task Id */
+            task_id: number;
+        };
+        /** TotalMetrics */
+        TotalMetrics: {
+            /** Attribution */
+            attribution: string;
+            /** Batches */
+            batches: number;
+            confirmation: components["schemas"]["Metric"];
+            /** Confirmed */
+            confirmed: number;
+            /** Contacted */
+            contacted: number;
+            contacted_confirmation: components["schemas"]["Metric"];
+            /** Contacted Confirmed */
+            contacted_confirmed: number;
+            /** Cross Batch Merged */
+            cross_batch_merged: number;
+            /** Immature */
+            immature: number;
+            /** Leads */
+            leads: number;
+            /** Matured */
+            matured: number;
+            quote: components["schemas"]["QuoteMetric"];
+            /** Quote Confirmed */
+            quote_confirmed: number;
+            /** Quote Immature */
+            quote_immature: number;
+        };
+        /** Validation */
+        Validation: {
+            /** Open */
+            open: number;
+            /** Outcome */
+            outcome: ("pending" | "advanced" | "rejected" | "expired" | "withdrawn") | null;
+            /** Tasks */
+            tasks: number;
+        };
+        /** VersionGroup */
+        VersionGroup: {
+            /** Config Version */
+            config_version: string;
+            confirmation: components["schemas"]["Metric"];
+            /** Confirmed */
+            confirmed: number;
+            /** Contacted */
+            contacted: number;
+            contacted_confirmation: components["schemas"]["Metric"];
+            /** Contacted Confirmed */
+            contacted_confirmed: number;
+            /** Immature */
+            immature: number;
+            /** Leads */
+            leads: number;
+            /** Matured */
+            matured: number;
+            quote: components["schemas"]["QuoteMetric"];
+            /** Quote Confirmed */
+            quote_confirmed: number;
+            /** Quote Immature */
+            quote_immature: number;
         };
     };
     responses: never;
@@ -229,11 +823,67 @@ export interface operations {
             };
         };
     };
+    metrics_api_v1_metrics_get: {
+        parameters: {
+            query: {
+                /** @description 数据模式；核心指标只开放 real，按冻结截止时间复算 */
+                mode: "real";
+                /** @description 只看某个批次 */
+                batch_id?: string | null;
+                /** @description 来源连接器 */
+                source?: string | null;
+                /** @description 批次配置版本 */
+                config_version?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Metrics"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 真实数据未配置或不可用；不退回样例 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     opportunities_api_v1_opportunities_get: {
         parameters: {
             query: {
-                /** @description 数据模式；M2 只开放 demo（合成样例） */
-                mode: "demo";
+                /** @description 数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503） */
+                mode: "demo" | "real";
                 /** @description 标题或摘要包含的文本，不区分大小写 */
                 q?: string | null;
                 /** @description 商机类型 */
@@ -252,6 +902,8 @@ export interface operations {
                 sort?: "created_at" | "title";
                 /** @description 排序方向 */
                 order?: "asc" | "desc";
+                /** @description 只看某个真实批次；demo 下无效 */
+                batch_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -265,7 +917,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Opportunities"];
+                    "application/json": components["schemas"]["Opportunities"] | components["schemas"]["RealOpportunities"];
                 };
             };
             /** @description 路径或资源不存在 */
@@ -279,6 +931,68 @@ export interface operations {
             };
             /** @description 参数缺失或取值不合法 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 真实数据未配置或不可用；不退回样例 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    opportunity_api_v1_opportunities__opportunity_id__get: {
+        parameters: {
+            query: {
+                /** @description 数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503） */
+                mode: "demo" | "real";
+            };
+            header?: never;
+            path: {
+                /** @description 商机 id */
+                opportunity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Detail"] | components["schemas"]["RealDetail"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 真实数据未配置或不可用；不退回样例 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -291,8 +1005,8 @@ export interface operations {
     overview_api_v1_overview_get: {
         parameters: {
             query: {
-                /** @description 数据模式；M2 只开放 demo（合成样例） */
-                mode: "demo";
+                /** @description 数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503） */
+                mode: "demo" | "real";
             };
             header?: never;
             path?: never;
@@ -306,7 +1020,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Overview"];
+                    "application/json": components["schemas"]["Overview"] | components["schemas"]["RealOverview"];
                 };
             };
             /** @description 路径或资源不存在 */
@@ -320,6 +1034,65 @@ export interface operations {
             };
             /** @description 参数缺失或取值不合法 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 真实数据未配置或不可用；不退回样例 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    scouts_api_v1_scouts_get: {
+        parameters: {
+            query: {
+                /** @description 数据模式；探测配置与运行记录只开放 real */
+                mode: "real";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scouts"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 真实数据未配置或不可用；不退回样例 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,17 @@
+{
+  "workbench_db": "../data/workbench.sqlite",
+  "batches": [
+    {
+      "id": "ops-001",
+      "label": "通用采购",
+      "snapshot": "../data/ops-001/snapshot-ops-001-final.json",
+      "db": "../data/ops-001/ops-001.sqlite"
+    },
+    {
+      "id": "ops-002",
+      "label": "印刷品",
+      "snapshot": "../data/ops-002/snapshot-ops-002-print-cohort-v2.json",
+      "db": "../data/ops-002/ops-002.sqlite"
+    }
+  ]
+}

@@ -98,6 +98,8 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 120))
 
 export const mockApi: Api = {
   mode: 'mock',
+  dataMode: 'demo',
+  real: false,
   async getOverview() {
     await tick()
     const now = Date.now()

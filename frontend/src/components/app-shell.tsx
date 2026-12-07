@@ -1,4 +1,5 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, isRouteErrorResponse, useLocation, useRouteError } from 'react-router'
 import {
   Boxes,
@@ -13,13 +14,14 @@ import {
   Settings,
 } from 'lucide-react'
 import boar from '@/assets/boar.png'
-import { api } from '@/api'
+import { TRANSPORT, type DataMode } from '@/api'
 import { formatBeijing } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useHealth, useLegacyUrl } from '@/hooks'
-import { useMeta } from '@/meta-context'
+import { apiStatusText, useHealth, useLegacyUrl, useNetworkFailure } from '@/hooks'
+import { MetaProvider, useMeta } from '@/meta-context'
+import { useDataMode, useSwitchDataMode, withMode } from '@/data-mode'
 
 interface NavItem {
   to: string
@@ -33,14 +35,14 @@ interface NavGroup {
   items: NavItem[]
 }
 
-// 七项入口分三组：核心流转、资产交付、洞察配置
+// 七项入口分三组：核心流转、资产交付、洞察配置；链接带上当前数据模式
 export const NAV: NavGroup[] = [
   {
     label: '核心流转',
     items: [
       { to: '/', label: '工作概览', icon: LayoutDashboard },
       { to: '/opportunities', label: '商机中心', icon: Briefcase },
-      { to: '/scouts', label: '探测管理', icon: Radar, wip: true },
+      { to: '/scouts', label: '探测管理', icon: Radar },
     ],
   },
   {
@@ -53,21 +55,20 @@ export const NAV: NavGroup[] = [
   {
     label: '洞察配置',
     items: [
-      { to: '/analytics', label: '数据分析', icon: ChartColumn, wip: true },
+      { to: '/analytics', label: '数据分析', icon: ChartColumn },
       { to: '/settings', label: '系统设置', icon: Settings, wip: true },
     ],
   },
 ]
 
 export const WIP_PAGES: Record<string, { title: string; note: string }> = {
-  '/scouts': { title: '探测管理', note: 'Scout 配置、运行记录与命中预览仍在旧工作台维护，本页只读接入在后续里程碑完成。' },
   '/projects': { title: '项目管理', note: '询价、确认需求、制作 Demo 等任务的登记仍在旧工作台进行；今日优先处理见工作概览。' },
   '/resources': { title: '资源中心', note: '供应商信息与联系、报价记录仍在旧工作台维护；来源健康见工作概览。' },
-  '/analytics': { title: '数据分析', note: '两个核心指标在取得成熟批次后于 M3 接入，届时提供口径与复算。' },
   '/settings': { title: '系统设置', note: '筛选规则、字段授权等配置仍在旧工作台维护，本页暂不提供修改。' },
 }
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
+  const mode = useDataMode()
   return (
     <nav aria-label="主导航" className="flex flex-col gap-3">
       {NAV.map((group) => (
@@ -81,7 +82,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
               {group.items.map((item) => (
                 <li key={item.to}>
                   <NavLink
-                    to={item.to}
+                    to={{ pathname: item.to, search: withMode(mode) || undefined }}
                     end={item.to === '/'}
                     onClick={onNavigate}
                     className={({ isActive }) =>
@@ -141,6 +142,8 @@ const panelClass = 'flex w-52 shrink-0 flex-col bg-[#22302a] text-[#c9d4cd]'
 
 function SidebarContent({ onClose }: { onClose?: () => void }) {
   const health = useHealth()
+  const failed = useNetworkFailure()
+  const mode = useDataMode()
   return (
     <>
       <div className="flex items-center gap-2 px-3.5 pt-3.5 pb-3 text-[15px] font-semibold text-white">
@@ -151,12 +154,12 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
         <NavList onNavigate={onClose} />
       </div>
       <div className="mt-auto flex flex-col gap-1.5 border-t border-[#35453e] px-3.5 py-3 text-xs text-[#9fb0a7]">
-        {api.mode === 'live' ? (
+        {TRANSPORT === 'live' ? (
           <span>
-            API {health.data ? `${health.data.status} · ${health.data.version}` : health.isError ? '健康检查失败' : '检查中…'}
+            API {apiStatusText(health.data, failed || health.isError)}
           </span>
         ) : (
-          <span>未连接服务 · 示例数据</span>
+          <span>未连接服务 · {mode === 'real' ? '真实数据未配置' : '示例数据'}</span>
         )}
         <LegacyLink />
       </div>
@@ -167,9 +170,17 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
+  const mode = useDataMode()
+  const client = useQueryClient()
   useEffect(() => setMenuOpen(false), [location])
+  // 切换数据模式后丢掉另一模式的详情缓存，切回来不会直接弹出旧模式的详情
+  useEffect(() => {
+    client.removeQueries({ queryKey: ['opportunity-detail'], predicate: (query) => query.queryKey[1] !== mode })
+  }, [client, mode])
 
+  // 来源上下文包住整个外壳：页头的来源标识与页面同属一个提供者，切换模式时一起重建
   return (
+    <MetaProvider key={mode}>
     <div className="min-h-screen md:pl-52">
       <a
         href="#main"
@@ -200,22 +211,64 @@ export function AppShell() {
         <Button variant="outline" size="icon-sm" className="md:hidden" aria-label="打开导航" onClick={() => setMenuOpen(true)}>
           <Menu aria-hidden />
         </Button>
-        <ModeBadge />
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
+          <ModeSwitch />
+          <ModeBadge />
+        </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-[1320px] px-3 pt-5 pb-12 md:px-6">
         <Outlet />
       </main>
     </div>
+    </MetaProvider>
   )
 }
 
-/** 数据来源标识：mock 常显「示例数据 · 模拟」；live 以「模拟数据 · API」开头并显示截至时间 */
+/** 数据模式切换：演示为缺省，真实写入地址 ?mode=real，刷新与深链都能还原 */
+export function ModeSwitch() {
+  const mode = useDataMode()
+  const switchMode = useSwitchDataMode()
+  const option = (value: DataMode, label: string) => (
+    <button
+      type="button"
+      aria-pressed={mode === value}
+      onClick={() => switchMode(value)}
+      className={`h-7 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine ${
+        mode === value ? 'border-pine bg-pine text-white' : 'border-border bg-white text-ink-2 hover:border-pine hover:text-pine'
+      }`}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <div role="group" aria-label="数据模式" className="flex items-center gap-1.5">
+      {option('demo', '演示数据')}
+      {option('real', '真实数据')}
+    </div>
+  )
+}
+
+/**
+ * 数据来源标识：演示沿用琥珀虚线，真实用绿实线，两者文字与样式都不同。
+ * live 以服务回显的 mode 为准；mock 传输的真实模式标为未配置。
+ */
 export function ModeBadge() {
   const meta = useMeta()
+  const mode = useDataMode()
+  const real = mode === 'real'
+  const cls = real ? 'border-pine bg-pine-soft text-pine' : 'border-dashed border-amber bg-white text-amber'
+  let text: string
+  if (TRANSPORT === 'mock') text = real ? '真实数据 · 未配置' : '示例数据 · 模拟'
+  else {
+    const name = real ? '真实数据' : '演示数据 · 模拟'
+    text = meta.meta
+      ? `${name}${meta.origin ? ` · ${meta.origin}` : ''} · API mode=${meta.meta.mode} · 截至 ${formatBeijing(meta.meta.as_of)} 北京时间`
+      : `${name} · API ${meta.failed ? '读取失败' : '读取中'}`
+  }
   return (
-    <span className="ml-auto rounded-full border border-dashed border-amber bg-white px-2 py-0.5 text-right text-xs text-amber sm:whitespace-nowrap">
-      {/* 手机端允许换行，不截断：模拟标识与截至时间必须完整可见 */}
-      {api.mode === 'mock' ? '示例数据 · 模拟' : meta ? `模拟数据 · API mode=${meta.mode} · 截至 ${formatBeijing(meta.as_of)} 北京时间` : '模拟数据 · API 读取中'}
+    <span data-mode={mode} className={`rounded-full border px-2 py-0.5 text-right text-xs sm:whitespace-nowrap ${cls}`}>
+      {/* 手机端允许换行，不截断：来源标识与截至时间必须完整可见 */}
+      {text}
     </span>
   )
 }
@@ -225,10 +278,17 @@ export function NotFoundPage() {
     <div className="rounded-lg border border-border bg-white p-4">
       <h1 className="text-lg font-semibold">未找到该页面</h1>
       <p className="mt-1 text-sm text-ink-2">地址不存在或尚未开放。</p>
-      <Button variant="outline" size="sm" className="mt-3" nativeButton={false} render={<Link to="/" />}>
-        回到工作概览
-      </Button>
+      <BackHome />
     </div>
+  )
+}
+
+function BackHome() {
+  const mode = useDataMode()
+  return (
+    <Button variant="outline" size="sm" className="mt-3" nativeButton={false} render={<Link to={{ pathname: '/', search: withMode(mode) || undefined }} />}>
+      回到工作概览
+    </Button>
   )
 }
 
@@ -239,9 +299,7 @@ export function RouteErrorPage() {
     <div className="rounded-lg border border-border bg-white p-4">
       <h1 className="text-lg font-semibold">页面出错</h1>
       <p className="mt-1 text-sm text-ink-2">{message}</p>
-      <Button variant="outline" size="sm" className="mt-3" nativeButton={false} render={<Link to="/" />}>
-        回到工作概览
-      </Button>
+      <BackHome />
     </div>
   )
 }

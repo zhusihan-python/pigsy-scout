@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react'
 import { WIP_PAGES } from '@/components/app-shell'
 import { Button } from '@/components/ui/button'
 import { useLegacyUrl } from '@/hooks'
+import { useDataMode, withMode } from '@/data-mode'
 
 /** 尚未迁移的模块：说明现状并给出旧工作台入口，不放占位按钮 */
 export function NotOpenPage() {
@@ -10,6 +11,7 @@ export function NotOpenPage() {
   // 路由器已去掉 /app 前缀，这里的 pathname 形如 /scouts
   const page = WIP_PAGES[pathname]
   const { url, error } = useLegacyUrl()
+  const mode = useDataMode()
   return (
     <>
       <h1 className="text-[22px] font-semibold tracking-tight">
@@ -32,8 +34,8 @@ export function NotOpenPage() {
           ) : (
             <span className="self-center text-[13px] text-ink-2">{error ? '旧工作台地址暂时无法获取' : '正在获取旧工作台地址…'}</span>
           )}
-          <Button variant="outline" nativeButton={false} render={<Link to="/" />}>回到工作概览</Button>
-          <Button variant="outline" nativeButton={false} render={<Link to="/opportunities" />}>查看商机中心</Button>
+          <Button variant="outline" nativeButton={false} render={<Link to={{ pathname: '/', search: withMode(mode) || undefined }} />}>回到工作概览</Button>
+          <Button variant="outline" nativeButton={false} render={<Link to={{ pathname: '/opportunities', search: withMode(mode) || undefined }} />}>查看商机中心</Button>
         </div>
       </div>
     </>

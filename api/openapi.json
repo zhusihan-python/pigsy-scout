@@ -1,6 +1,273 @@
 {
   "components": {
     "schemas": {
+      "BatchMetrics": {
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "by_config_version": {
+            "items": {
+              "$ref": "#/components/schemas/VersionGroup"
+            },
+            "title": "By Config Version",
+            "type": "array"
+          },
+          "by_source": {
+            "items": {
+              "$ref": "#/components/schemas/SourceGroup"
+            },
+            "title": "By Source",
+            "type": "array"
+          },
+          "confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "contacted": {
+            "title": "Contacted",
+            "type": "integer"
+          },
+          "contacted_confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "contacted_confirmed": {
+            "title": "Contacted Confirmed",
+            "type": "integer"
+          },
+          "cutoff": {
+            "title": "Cutoff",
+            "type": "string"
+          },
+          "data_class": {
+            "title": "Data Class",
+            "type": "string"
+          },
+          "data_origin": {
+            "const": "operational",
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "immature": {
+            "title": "Immature",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "integer"
+          },
+          "observation_hours": {
+            "title": "Observation Hours",
+            "type": "integer"
+          },
+          "pooled_from": {
+            "title": "Pooled From",
+            "type": "string"
+          },
+          "pooled_to": {
+            "title": "Pooled To",
+            "type": "string"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteMetric"
+          },
+          "quote_confirmed": {
+            "title": "Quote Confirmed",
+            "type": "integer"
+          },
+          "quote_hours": {
+            "title": "Quote Hours",
+            "type": "integer"
+          },
+          "quote_immature": {
+            "title": "Quote Immature",
+            "type": "integer"
+          },
+          "source_connector": {
+            "title": "Source Connector",
+            "type": "string"
+          }
+        },
+        "required": [
+          "leads",
+          "matured",
+          "immature",
+          "contacted",
+          "contacted_confirmed",
+          "confirmed",
+          "quote_confirmed",
+          "quote_immature",
+          "confirmation",
+          "contacted_confirmation",
+          "quote",
+          "batch_id",
+          "label",
+          "cutoff",
+          "data_class",
+          "data_origin",
+          "source_connector",
+          "observation_hours",
+          "quote_hours",
+          "pooled_from",
+          "pooled_to",
+          "by_source",
+          "by_config_version"
+        ],
+        "title": "BatchMetrics",
+        "type": "object"
+      },
+      "BatchState": {
+        "description": "真实模式下每个批次的可读状态；不可用时 leads 与 cutoff 为空并给出原因码。",
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "cutoff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoff"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "leads": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leads"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "label",
+          "status",
+          "reason_code",
+          "reason",
+          "cutoff",
+          "leads"
+        ],
+        "title": "BatchState",
+        "type": "object"
+      },
+      "DecisionRecord": {
+        "properties": {
+          "config_version": {
+            "title": "Config Version",
+            "type": "string"
+          },
+          "evaluated_at": {
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "pass",
+              "verify",
+              "reject"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "rule_version": {
+            "title": "Rule Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "rule_id",
+          "rule_version",
+          "config_version",
+          "evaluated_at",
+          "recorded_at",
+          "reason_code"
+        ],
+        "title": "DecisionRecord",
+        "type": "object"
+      },
+      "Detail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Opportunity"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Detail",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "error": {
@@ -34,6 +301,84 @@
           "request_id"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "EvidenceRef": {
+        "properties": {
+          "config_version": {
+            "title": "Config Version",
+            "type": "string"
+          },
+          "lot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lot Ids",
+            "type": "array"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "release_date": {
+            "title": "Release Date",
+            "type": "string"
+          },
+          "release_id": {
+            "title": "Release Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "release_id",
+          "release_date",
+          "observed_at",
+          "config_version",
+          "lot_ids"
+        ],
+        "title": "EvidenceRef",
+        "type": "object"
+      },
+      "Frequency": {
+        "properties": {
+          "daily_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily At"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "string"
+          },
+          "interval_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Minutes"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "frequency",
+          "interval_minutes",
+          "daily_at"
+        ],
+        "title": "Frequency",
         "type": "object"
       },
       "Funnel": {
@@ -94,6 +439,55 @@
         "title": "Health",
         "type": "object"
       },
+      "LastRun": {
+        "properties": {
+          "failure": {
+            "$ref": "#/components/schemas/RunFailure"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger_kind": {
+            "title": "Trigger Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "trigger_kind",
+          "started_at",
+          "finished_at",
+          "requests",
+          "failure"
+        ],
+        "title": "LastRun",
+        "type": "object"
+      },
       "Meta": {
         "properties": {
           "as_of": {
@@ -101,7 +495,10 @@
             "type": "string"
           },
           "mode": {
-            "const": "demo",
+            "enum": [
+              "demo",
+              "real"
+            ],
             "title": "Mode",
             "type": "string"
           }
@@ -111,6 +508,117 @@
           "as_of"
         ],
         "title": "Meta",
+        "type": "object"
+      },
+      "Metric": {
+        "description": "比率在分母为 0 时为 null，state 为 no_data（暂无数据）。",
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator",
+          "rate",
+          "state"
+        ],
+        "title": "Metric",
+        "type": "object"
+      },
+      "Metrics": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MetricsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Metrics",
+        "type": "object"
+      },
+      "MetricsData": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/BatchMetrics"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "by_config_version": {
+            "items": {
+              "$ref": "#/components/schemas/VersionGroup"
+            },
+            "title": "By Config Version",
+            "type": "array"
+          },
+          "by_source": {
+            "items": {
+              "$ref": "#/components/schemas/SourceGroup"
+            },
+            "title": "By Source",
+            "type": "array"
+          },
+          "data_origin": {
+            "const": "operational",
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/TotalMetrics"
+          },
+          "unavailable": {
+            "items": {
+              "$ref": "#/components/schemas/BatchState"
+            },
+            "title": "Unavailable",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data_origin",
+          "as_of",
+          "batches",
+          "total",
+          "by_source",
+          "by_config_version",
+          "unavailable"
+        ],
+        "title": "MetricsData",
         "type": "object"
       },
       "Opportunities": {
@@ -161,6 +669,7 @@
         "type": "object"
       },
       "Opportunity": {
+        "additionalProperties": false,
         "properties": {
           "created_at": {
             "title": "Created At",
@@ -215,6 +724,7 @@
         "type": "object"
       },
       "OverviewData": {
+        "additionalProperties": false,
         "properties": {
           "active_count": {
             "title": "Active Count",
@@ -267,6 +777,825 @@
         "title": "OverviewData",
         "type": "object"
       },
+      "Progress": {
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "contacted": {
+            "title": "Contacted",
+            "type": "boolean"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "boolean"
+          },
+          "quote_bucket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Bucket"
+          },
+          "quote_status": {
+            "title": "Quote Status",
+            "type": "string"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "matured",
+          "contacted",
+          "confirmed",
+          "window_end",
+          "quote_status",
+          "quote_bucket"
+        ],
+        "title": "Progress",
+        "type": "object"
+      },
+      "QuoteMetric": {
+        "properties": {
+          "buckets": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Buckets",
+            "type": "object"
+          },
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "immature": {
+            "title": "Immature",
+            "type": "integer"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator",
+          "rate",
+          "state",
+          "buckets",
+          "immature"
+        ],
+        "title": "QuoteMetric",
+        "type": "object"
+      },
+      "QuoteState": {
+        "properties": {
+          "bucket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket"
+          },
+          "quote_deadline_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Deadline At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "bucket",
+          "quote_deadline_at"
+        ],
+        "title": "QuoteState",
+        "type": "object"
+      },
+      "RealDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RealOpportunityDetail"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "RealDetail",
+        "type": "object"
+      },
+      "RealOpportunities": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RealOpportunitiesData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "RealOpportunities",
+        "type": "object"
+      },
+      "RealOpportunitiesData": {
+        "additionalProperties": false,
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/BatchState"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "data_origin": {
+            "const": "operational",
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RealOpportunity"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "batches",
+          "data_origin"
+        ],
+        "title": "RealOpportunitiesData",
+        "type": "object"
+      },
+      "RealOpportunity": {
+        "additionalProperties": false,
+        "description": "真实线索。status 由筛选决定与买家确认事件得出，筛选通过不等于买家确认。",
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "batch_label": {
+            "title": "Batch Label",
+            "type": "string"
+          },
+          "buyer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer"
+          },
+          "config_version": {
+            "title": "Config Version",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "path_type": {
+            "title": "Path Type",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "screening": {
+            "$ref": "#/components/schemas/Screening"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/Validation"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "path_type",
+          "status",
+          "created_at",
+          "summary",
+          "batch_id",
+          "batch_label",
+          "source",
+          "config_version",
+          "buyer",
+          "screening",
+          "validation",
+          "progress",
+          "evidence_count"
+        ],
+        "title": "RealOpportunity",
+        "type": "object"
+      },
+      "RealOpportunityDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "batch_label": {
+            "title": "Batch Label",
+            "type": "string"
+          },
+          "buyer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer"
+          },
+          "config_version": {
+            "title": "Config Version",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "cutoff": {
+            "title": "Cutoff",
+            "type": "string"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRecord"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "metrics_reason": {
+            "title": "Metrics Reason",
+            "type": "string"
+          },
+          "path_type": {
+            "title": "Path Type",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteState"
+          },
+          "screening": {
+            "$ref": "#/components/schemas/Screening"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRecord"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/Validation"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "path_type",
+          "status",
+          "created_at",
+          "summary",
+          "batch_id",
+          "batch_label",
+          "source",
+          "config_version",
+          "buyer",
+          "screening",
+          "validation",
+          "progress",
+          "evidence_count",
+          "cutoff",
+          "evidence",
+          "tasks",
+          "decisions",
+          "quote",
+          "metrics_reason"
+        ],
+        "title": "RealOpportunityDetail",
+        "type": "object"
+      },
+      "RealOverview": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RealOverviewData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "RealOverview",
+        "type": "object"
+      },
+      "RealOverviewData": {
+        "additionalProperties": false,
+        "properties": {
+          "active_count": {
+            "title": "Active Count",
+            "type": "integer"
+          },
+          "active_scouts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Scouts"
+          },
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/BatchState"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "data_origin": {
+            "const": "operational",
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "funnel": {
+            "$ref": "#/components/schemas/Funnel"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "new_today": {
+            "title": "New Today",
+            "type": "integer"
+          },
+          "pending_count": {
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "scouts_reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scouts Reason Code"
+          },
+          "scouts_state": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Scouts State",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "total_scouts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Scouts"
+          }
+        },
+        "required": [
+          "active_scouts",
+          "total_scouts",
+          "active_count",
+          "new_today",
+          "pending_count",
+          "sources",
+          "tasks",
+          "funnel",
+          "scouts_state",
+          "scouts_reason_code",
+          "batches",
+          "leads",
+          "data_origin"
+        ],
+        "title": "RealOverviewData",
+        "type": "object"
+      },
+      "RunFailure": {
+        "properties": {
+          "failed_steps": {
+            "title": "Failed Steps",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "failed_steps",
+          "sources"
+        ],
+        "title": "RunFailure",
+        "type": "object"
+      },
+      "Scout": {
+        "description": "配置启用、最近一次运行与下次计划分列；没有记录时为 null 或 unknown。",
+        "properties": {
+          "config_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Enabled"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Frequency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_run_status": {
+            "title": "Last Run Status",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "path_type": {
+            "title": "Path Type",
+            "type": "string"
+          },
+          "schedule_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule State"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_status": {
+            "title": "Scout Status",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoutVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scout_id",
+          "name",
+          "path_type",
+          "scout_status",
+          "version",
+          "config_enabled",
+          "next_run_at",
+          "frequency",
+          "schedule_state",
+          "last_run",
+          "last_run_status"
+        ],
+        "title": "Scout",
+        "type": "object"
+      },
+      "ScoutVersion": {
+        "properties": {
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_num": {
+            "title": "Version Num",
+            "type": "integer"
+          },
+          "version_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Tag"
+          }
+        },
+        "required": [
+          "version_id",
+          "version_num",
+          "version_tag"
+        ],
+        "title": "ScoutVersion",
+        "type": "object"
+      },
+      "Scouts": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ScoutsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Scouts",
+        "type": "object"
+      },
+      "ScoutsData": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Scout"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "null"
+          },
+          "state": {
+            "const": "ok",
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "reason_code",
+          "total",
+          "enabled",
+          "items"
+        ],
+        "title": "ScoutsData",
+        "type": "object"
+      },
+      "Screening": {
+        "properties": {
+          "evaluated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pass",
+                  "verify",
+                  "reject"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rule_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Version"
+          }
+        },
+        "required": [
+          "outcome",
+          "rule_id",
+          "rule_version",
+          "evaluated_at"
+        ],
+        "title": "Screening",
+        "type": "object"
+      },
       "Source": {
         "properties": {
           "name": {
@@ -283,6 +1612,71 @@
           "status"
         ],
         "title": "Source",
+        "type": "object"
+      },
+      "SourceGroup": {
+        "properties": {
+          "confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "contacted": {
+            "title": "Contacted",
+            "type": "integer"
+          },
+          "contacted_confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "contacted_confirmed": {
+            "title": "Contacted Confirmed",
+            "type": "integer"
+          },
+          "immature": {
+            "title": "Immature",
+            "type": "integer"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "integer"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteMetric"
+          },
+          "quote_confirmed": {
+            "title": "Quote Confirmed",
+            "type": "integer"
+          },
+          "quote_immature": {
+            "title": "Quote Immature",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "leads",
+          "matured",
+          "immature",
+          "contacted",
+          "contacted_confirmed",
+          "confirmed",
+          "quote_confirmed",
+          "quote_immature",
+          "confirmation",
+          "contacted_confirmation",
+          "quote",
+          "source"
+        ],
+        "title": "SourceGroup",
         "type": "object"
       },
       "Task": {
@@ -312,11 +1706,247 @@
         ],
         "title": "Task",
         "type": "object"
+      },
+      "TaskRecord": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "due_at": {
+            "title": "Due At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "opened_at": {
+            "title": "Opened At",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "quote_deadline_hours": {
+            "title": "Quote Deadline Hours",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "kind",
+          "status",
+          "outcome",
+          "opened_at",
+          "closed_at",
+          "due_at",
+          "quote_deadline_hours"
+        ],
+        "title": "TaskRecord",
+        "type": "object"
+      },
+      "TotalMetrics": {
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "batches": {
+            "title": "Batches",
+            "type": "integer"
+          },
+          "confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "contacted": {
+            "title": "Contacted",
+            "type": "integer"
+          },
+          "contacted_confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "contacted_confirmed": {
+            "title": "Contacted Confirmed",
+            "type": "integer"
+          },
+          "cross_batch_merged": {
+            "title": "Cross Batch Merged",
+            "type": "integer"
+          },
+          "immature": {
+            "title": "Immature",
+            "type": "integer"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "integer"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteMetric"
+          },
+          "quote_confirmed": {
+            "title": "Quote Confirmed",
+            "type": "integer"
+          },
+          "quote_immature": {
+            "title": "Quote Immature",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "leads",
+          "matured",
+          "immature",
+          "contacted",
+          "contacted_confirmed",
+          "confirmed",
+          "quote_confirmed",
+          "quote_immature",
+          "confirmation",
+          "contacted_confirmation",
+          "quote",
+          "batches",
+          "cross_batch_merged",
+          "attribution"
+        ],
+        "title": "TotalMetrics",
+        "type": "object"
+      },
+      "Validation": {
+        "properties": {
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "advanced",
+                  "rejected",
+                  "expired",
+                  "withdrawn"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "open",
+          "outcome"
+        ],
+        "title": "Validation",
+        "type": "object"
+      },
+      "VersionGroup": {
+        "properties": {
+          "config_version": {
+            "title": "Config Version",
+            "type": "string"
+          },
+          "confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "contacted": {
+            "title": "Contacted",
+            "type": "integer"
+          },
+          "contacted_confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "contacted_confirmed": {
+            "title": "Contacted Confirmed",
+            "type": "integer"
+          },
+          "immature": {
+            "title": "Immature",
+            "type": "integer"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "integer"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteMetric"
+          },
+          "quote_confirmed": {
+            "title": "Quote Confirmed",
+            "type": "integer"
+          },
+          "quote_immature": {
+            "title": "Quote Immature",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "leads",
+          "matured",
+          "immature",
+          "contacted",
+          "contacted_confirmed",
+          "confirmed",
+          "quote_confirmed",
+          "quote_immature",
+          "confirmation",
+          "contacted_confirmation",
+          "quote",
+          "config_version"
+        ],
+        "title": "VersionGroup",
+        "type": "object"
       }
     }
   },
   "info": {
-    "description": "内部商机探测与验证工作台的只读 API。M2 阶段只提供合成样例：业务接口必须显式传 mode=demo。",
+    "description": "内部商机探测与验证工作台的只读 API。业务接口必须显式传 mode：demo 为合成样例；real 只读启动时指定的冻结快照与数据库，不可用时返回 503 并说明原因。",
     "title": "Pigsy Scout UI 2.0 API",
     "version": "v1"
   },
@@ -360,18 +1990,140 @@
         "summary": "Health"
       }
     },
+    "/api/v1/metrics": {
+      "get": {
+        "operationId": "metrics_api_v1_metrics_get",
+        "parameters": [
+          {
+            "description": "数据模式；核心指标只开放 real，按冻结截止时间复算",
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "const": "real",
+              "description": "数据模式；核心指标只开放 real，按冻结截止时间复算",
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "description": "只看某个批次",
+            "in": "query",
+            "name": "batch_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看某个批次",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "description": "来源连接器",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "来源连接器",
+              "title": "Source"
+            }
+          },
+          {
+            "description": "批次配置版本",
+            "in": "query",
+            "name": "config_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "批次配置版本",
+              "title": "Config Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "真实数据未配置或不可用；不退回样例"
+          }
+        },
+        "summary": "Metrics"
+      }
+    },
     "/api/v1/opportunities": {
       "get": {
         "operationId": "opportunities_api_v1_opportunities_get",
         "parameters": [
           {
-            "description": "数据模式；M2 只开放 demo（合成样例）",
+            "description": "数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503）",
             "in": "query",
             "name": "mode",
             "required": true,
             "schema": {
-              "const": "demo",
-              "description": "数据模式；M2 只开放 demo（合成样例）",
+              "description": "数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503）",
+              "enum": [
+                "demo",
+                "real"
+              ],
               "title": "Mode",
               "type": "string"
             }
@@ -523,6 +2275,25 @@
               "title": "Order",
               "type": "string"
             }
+          },
+          {
+            "description": "只看某个真实批次；demo 下无效",
+            "in": "query",
+            "name": "batch_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看某个真实批次；demo 下无效",
+              "title": "Batch Id"
+            }
           }
         ],
         "responses": {
@@ -530,7 +2301,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Opportunities"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Opportunities"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RealOpportunities"
+                    }
+                  ],
+                  "title": "Response Opportunities Api V1 Opportunities Get"
                 }
               }
             },
@@ -555,23 +2334,49 @@
               }
             },
             "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "真实数据未配置或不可用；不退回样例"
           }
         },
         "summary": "Opportunities"
       }
     },
-    "/api/v1/overview": {
+    "/api/v1/opportunities/{opportunity_id}": {
       "get": {
-        "operationId": "overview_api_v1_overview_get",
+        "operationId": "opportunity_api_v1_opportunities__opportunity_id__get",
         "parameters": [
           {
-            "description": "数据模式；M2 只开放 demo（合成样例）",
+            "description": "商机 id",
+            "in": "path",
+            "name": "opportunity_id",
+            "required": true,
+            "schema": {
+              "description": "商机 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Opportunity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503）",
             "in": "query",
             "name": "mode",
             "required": true,
             "schema": {
-              "const": "demo",
-              "description": "数据模式；M2 只开放 demo（合成样例）",
+              "description": "数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503）",
+              "enum": [
+                "demo",
+                "real"
+              ],
               "title": "Mode",
               "type": "string"
             }
@@ -582,7 +2387,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Overview"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Detail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RealDetail"
+                    }
+                  ],
+                  "title": "Response Opportunity Api V1 Opportunities  Opportunity Id  Get"
                 }
               }
             },
@@ -607,9 +2420,154 @@
               }
             },
             "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "真实数据未配置或不可用；不退回样例"
+          }
+        },
+        "summary": "Opportunity"
+      }
+    },
+    "/api/v1/overview": {
+      "get": {
+        "operationId": "overview_api_v1_overview_get",
+        "parameters": [
+          {
+            "description": "数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503）",
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "description": "数据模式：demo 为合成样例；real 为启动时指定的冻结快照与数据库（只读，不可用时返回 503）",
+              "enum": [
+                "demo",
+                "real"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Overview"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RealOverview"
+                    }
+                  ],
+                  "title": "Response Overview Api V1 Overview Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "真实数据未配置或不可用；不退回样例"
           }
         },
         "summary": "Overview"
+      }
+    },
+    "/api/v1/scouts": {
+      "get": {
+        "operationId": "scouts_api_v1_scouts_get",
+        "parameters": [
+          {
+            "description": "数据模式；探测配置与运行记录只开放 real",
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "const": "real",
+              "description": "数据模式；探测配置与运行记录只开放 real",
+              "title": "Mode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scouts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "真实数据未配置或不可用；不退回样例"
+          }
+        },
+        "summary": "Scouts"
       }
     }
   }

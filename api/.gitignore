@@ -1,3 +1,4 @@
 # 独立依赖环境与字节码，仅本机
 .venv/
 __pycache__/
+real.local.json
