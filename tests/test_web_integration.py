@@ -260,17 +260,29 @@ class ReplayOnlyGuarantee(IntegrationBase):
     def setUp(self):
         super().setUp()
         self.calls = []
-        self._real_get = harvest.http_get
+        self._original_get = harvest.http_get  # 原始函数，只读：清理时原样放回全局
+        self._transport = self._original_get  # 各用例可替换的取数后端；不碰用于恢复的原始函数
 
         def counting_get(url):
             self.calls.append(url)
-            return self._real_get(url)
+            return self._transport(url)
 
         harvest.http_get = counting_get
         self.addCleanup(self._restore_get)
 
     def _restore_get(self):
-        harvest.http_get = self._real_get
+        harvest.http_get = self._original_get
+
+    def test_fixture_restores_the_global_transport_after_a_test_replaces_its_backend(self):
+        # 回归：替换取数后端的用例结束后，全局 harvest.http_get 必须是进入用例前的原函数，
+        # 不能是 lambda 或计数包装，否则会污染余下所有测试
+        original = self._original_get
+        self._transport = lambda url: b"{}"
+        counting = harvest.http_get
+        self.assertIsNot(counting, original)
+        self.doCleanups()
+        self.assertIs(harvest.http_get, original)
+        self.assertIsNot(harvest.http_get, counting)
 
     def explicit_replay_app(self):
         """与 open_server(--replay) 完全相同的构造：replay_only=True。
@@ -359,12 +371,15 @@ class ReplayOnlyGuarantee(IntegrationBase):
         self.assertFalse(self.wb.replay_only)
         html = self.app.get("/scouts/new?path_type=procurement", "127.0.0.1:8765")[2].decode()
         self.assertNotIn("纯回放模式", html)
+        # 真实来源的取数环节改由随库录制样本应答：回归不触网，断言不变（来源仍是 api、数据类别仍是 real）
+        fixture = (ROOT / "fixtures" / "fts-2026-11-30.json").read_bytes()
+        self._transport = lambda url: fixture
         self.assertTrue(self.wb.preview_source("find-tender-api")["ok"])  # 真实来源仍可预览
         after_preview = len(self.calls)
         self.assertGreaterEqual(after_preview, 1)
         run = self.wb.start_run(self._api_scout("普通启动真实")["scout_id"], sync=True)
         self.assertEqual((run["status"], run["data_class"]), ("succeeded", "real"))
-        self.assertEqual(len(self.calls) - after_preview, run["summary"]["http_requests"])  # 运行确实联网，次数与分页一致
+        self.assertEqual(len(self.calls) - after_preview, run["summary"]["http_requests"])  # 运行确实发起取数，次数与分页一致
 
 
 # ---------------------------------------------------------------- Round5：纯回放的三种实际输入

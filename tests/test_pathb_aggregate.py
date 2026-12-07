@@ -334,9 +334,10 @@ class AggregateTests(unittest.TestCase):
         self.assertEqual([g["product"] for g in b2["groups"]], ["夹具"])
         self.svc.split("scout-b2", key, group_label="乙组", reason="r", by="op", now=NOW)
         self.assertEqual([g["product"] for g in self.svc.aggregate("scout-b1", now=NOW)["groups"]], ["甲组"])
-        rows = self.svc.store._connect().execute(
-            "SELECT scout_id, data_class, group_label FROM pathb_demand_group_overrides ORDER BY scout_id"
-        ).fetchall()
+        with contextlib.closing(self.svc.store._connect()) as conn:  # 用完即关，不留到解释器退出
+            rows = conn.execute(
+                "SELECT scout_id, data_class, group_label FROM pathb_demand_group_overrides ORDER BY scout_id"
+            ).fetchall()
         self.assertEqual([tuple(r) for r in rows], [("scout-b1", "operational", "甲组"), ("scout-b2", "operational", "乙组")])
         # 恢复只删本 Scout、本数据类别的记录
         self.svc.restore("scout-b1", key, now=NOW)

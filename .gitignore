@@ -1,4 +1,21 @@
 __pycache__/
 *.py[cod]
-/data/*.sqlite
-/data/*.sqlite-*
+# 数据库及旁文件（WAL / SHM / 写锁）：data 下任意层级，含隔离库、论坛共享库与池库
+/data/**/*.sqlite
+/data/**/*.sqlite-*
+/data/**/*.sqlite.writer.lock
+# 含真实评论原文的私有样本：仅本地，不得提交或外发
+/data/**/private-*.json
+# 供应商页面的原始下载（含站点脚本与第三方内容）
+/data/**/supply*/pages/
+# 以下两目录的 Web 核验页面渲染了真实评论原文与昵称（RECENT-COST.md「不得外发」清单）
+/data/recent-cost/web/*.html
+/data/demand-quality/web/*.html
+# 复看脚本内嵌了真实评论片段
+/data/recent-cost/tools/write_review*.py
+# 密钥与本机环境
+.env
+.env.*
+!.env.example
+*.key
+*.pem

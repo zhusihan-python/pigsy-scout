@@ -628,6 +628,29 @@ class PathBCommentService:
             "redacted_citations": redacted_citations,
         }
 
+    def _request_gate(self, ctx: dict, trigger_kind: str, observer=None):
+        """评论取证的每次外联都走工作台共享入口：按来源的现行授权、回放门禁与小时限流逐次放行或阻断。
+        阻断沿用评论取证的错误类型，尚未发出请求。调用方传入的 before_request 只是观察回调：先于门禁调用、
+        不能替代或绕过门禁；回调抛出时尚未扣费。"""
+
+        run = ctx["run"]
+        purpose = ((run.get("auth_check") or {}).get("purpose")) or DEFAULT_PURPOSE
+        gate = wb_mod.make_youtube_request_gate(self.wb, run.get("source_id"), purpose, trigger_kind)
+
+        def guarded(endpoint: str, url: str) -> None:
+            if observer is not None:
+                observer(endpoint, url)
+            try:
+                gate(endpoint, url)
+            except wb_mod._RateLimitBlocked as exc:
+                raise CommentError(exc.rate["reason"], kind="rate_limited") from None
+            except wb_mod._AuthRevoked as exc:
+                status = str(exc.auth.get("status") or "")
+                kind = "replay_blocked" if status.startswith("replay") else "unauthorized"
+                raise CommentAuthError(exc.auth["reason"], kind=kind) from None
+
+        return guarded
+
     def resolve_context(
         self,
         run_id: str,
@@ -838,7 +861,8 @@ class PathBCommentService:
         page_token: str = "",
         max_results: int = DEFAULT_MAX_RESULTS,
         order: str = "relevance",
-        before_request=None,
+        before_request=None,  # 观察回调：不能替代共享门禁
+        trigger_kind: str = "manual",
         now: str | None = None,
         resume_token: str | None = None,
         keep_paging: bool = False,
@@ -882,6 +906,7 @@ class PathBCommentService:
         if req_token:
             params["pageToken"] = req_token
 
+        before_request = self._request_gate(ctx, trigger_kind, before_request)
         try:
             payload = _http_get_comment_json(
                 "commentThreads", params, api_key, opener=self.opener, before_request=before_request,
@@ -1002,7 +1027,8 @@ class PathBCommentService:
         *,
         page_token: str = "",
         max_results: int = DEFAULT_MAX_RESULTS,
-        before_request=None,
+        before_request=None,  # 观察回调：不能替代共享门禁
+        trigger_kind: str = "manual",
         now: str | None = None,
     ) -> dict:
         now_iso = now or utc_now_iso()
@@ -1039,6 +1065,7 @@ class PathBCommentService:
         if req_token:
             params["pageToken"] = req_token
 
+        before_request = self._request_gate(ctx, trigger_kind, before_request)
         try:
             payload = _http_get_comment_json(
                 "comments", params, api_key, opener=self.opener, before_request=before_request,

@@ -762,7 +762,7 @@ class PathBAnalysisService:
                         break  # 已读到末尾
                 try:
                     res = self.comments.fetch_top_level_page(
-                        run_id, item_key, video_id, page_token=page_token, now=now_iso,
+                        run_id, item_key, video_id, page_token=page_token, trigger_kind="batch", now=now_iso,
                     )
                 except comments.CommentError as exc:
                     if exc.kind in _STOP_KINDS or isinstance(exc, comments.CommentExpiredError):

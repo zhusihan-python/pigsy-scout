@@ -147,10 +147,11 @@ def _schedule_table(svc, schedules: list[dict]) -> str:
             f'<input type="hidden" name="scout_id" value="{e(s["scout_id"])}"><input type="text" name="by" maxlength="40" '
             'placeholder="操作人" required><button type="submit" class="btn btn-sm btn-primary">恢复</button></form>'
         )
+        state_tag = "<span class=\"tag tag-pass\">已启用</span>" if s["enabled"] else "<span class=\"tag tag-muted\">已暂停</span>"
+        stale_tag = " <span class=\"tag tag-warn\">配置版本已变化</span>" if stale else ""  # 3.11 的 f-string 表达式里不能有反斜杠
         rows.append(
             f'<tr id="schedule-{e(s["scout_id"])}"><td>{e(scout["name"])}<div class="muted"><code>{e(s["scout_id"])}</code></div></td>'
-            f'<td>{"<span class=\"tag tag-pass\">已启用</span>" if s["enabled"] else "<span class=\"tag tag-muted\">已暂停</span>"}'
-            f'{" <span class=\"tag tag-warn\">配置版本已变化</span>" if stale else ""}</td>'
+            f'<td>{state_tag}{stale_tag}</td>'
             f'<td>{e(when)} · {e(s["timezone"])}</td><td>{e(s["next_run_at"] or "—")}</td>'
             f'<td>每次执行 ≤ {s["budget_requests"]} 次 / 每页 {s["page_size"]} 条</td><td>{e(last)}</td><td>{action}</td></tr>'
         )

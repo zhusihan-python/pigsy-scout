@@ -131,10 +131,14 @@ def _cost_item(row: dict) -> str:
 
 def _cost_rows_html(rows: list[dict]) -> str:
     e = _views().e
+
+    def tiers_text(r: dict) -> str:  # 嵌套 f-string 另算：3.11 不支持在内层复用外层引号
+        return "；".join(f"≥{t['min_qty']} {e(r['unit'])}：{e(t['price'])}" for t in r["tiers"])
+
     body = "".join(
         f'<tr><td>{e(r["supplier"])}<div class="muted"><a href="{e(r["url"])}" target="_blank" rel="noopener noreferrer">来源链接</a></div></td>'
         f'<td>{e(core.CHANNEL_LABELS.get(r["channel"], r["channel"]))}</td>'
-        f'<td>{"；".join(f"≥{t["min_qty"]} {e(r["unit"])}：{e(t["price"])}" for t in r["tiers"])}</td>'
+        f'<td>{tiers_text(r)}</td>'
         f'<td>{e(r["currency"])} / {e(r["unit"])}</td><td>{e(r["spec_text"] or "规格未知")}<br><span class="muted">{e(core.SPEC_LABELS.get(r["spec_state"], r["spec_state"]))}</span></td>'
         f'<td>{e(r["difference"] or "差异未说明")}</td><td>{e(_cost_item(r))}</td>'
         f'<td>{e(r["observed_at"])}{"<br>有效至 " + e(r["valid_until"]) if r["valid_until"] else ""}</td>'

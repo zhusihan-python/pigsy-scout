@@ -2003,8 +2003,12 @@ register_connector(
 )
 
 
-def _make_youtube_before_request(wb: "WorkbenchStore", source_id: str, purpose: str, trigger_kind: str):
-    """每次真实 YouTube HTTP GET 前重查来源/用途权限、回放门禁并原子扣减 1 次限流配额。"""
+def make_youtube_request_gate(wb: "WorkbenchStore", source_id: str, purpose: str, trigger_kind: str):
+    """YouTube 外联共享入口：探测（预览、手动、重试、定时）与评论取证（手动、批量、定时）每次真实 HTTP GET
+    前都只经过这里——重查来源/用途权限、回放门禁，再原子扣减 1 次来源小时限流配额。
+
+    被阻断（撤权、回放、额度已满）时在发出请求之前抛出且不扣费；放行即记 1 次，不论上游随后成败。
+    回放缓存、复用快照与已读评论不经过这里，零扣费。"""
 
     def _before_request(_endpoint: str, _url: str) -> None:
         current = wb.get_source(source_id)
@@ -2102,7 +2106,7 @@ def _preview_youtube_discovery(
             f"{exc}。请前往「新增 Scout → 路径 B」选择本来源后填写关键词并预览。"
         ) from None
     effective_purpose = purpose or "creator_scouting"
-    before_request = _make_youtube_before_request(wb, source["source_id"], effective_purpose, "preview")
+    before_request = make_youtube_request_gate(wb, source["source_id"], effective_purpose, "preview")
     snapshot = yt_discovery.fetch_youtube_public(
         norm,
         key_file=wb.youtube_api_key_file,
@@ -2188,7 +2192,7 @@ def _run_youtube_discovery(
             wb.bind_run_youtube_snapshot(run_row["run_id"], snapshot_id, snap_hash)
 
     if snapshot is None:
-        gate = _make_youtube_before_request(wb, source["source_id"], purpose, run_row["trigger_kind"])
+        gate = make_youtube_request_gate(wb, source["source_id"], purpose, run_row["trigger_kind"])
         performed = {"search_list": 0, "channels_list": 0}
 
         def before_request(endpoint: str, _url: str) -> None:

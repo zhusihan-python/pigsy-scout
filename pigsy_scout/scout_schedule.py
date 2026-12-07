@@ -711,14 +711,7 @@ class ScheduleService:
         except comments_mod.CommentExpiredError:
             return {"status": STEP_SKIPPED, "requests": 0, "message": "来源快照已到期，旧视频不再增量读取"}
         store = svc.store
-        # 评论请求与探测共用来源的每小时计数：每次实际请求前原子扣减同一个额度，被限流时不发请求
-        source = self.wb.get_source(self.wb.get_run(source_run).get("source_id") or "")
-
-        def before_request(_endpoint: str, _url: str) -> None:
-            rate = self.wb.acquire_rate_limit(source["source_id"], source["rate_limit_per_hour"], "scheduled")
-            if not rate["allowed"]:
-                raise comments_mod.CommentError(rate["reason"], kind="rate_limited")
-
+        # 评论请求与探测共用来源的每小时计数：每次实际请求前经共享入口原子扣减同一个额度，被限流时不发请求
         cursor = self.store.cursor(scout_id, SOURCE_COMMENTS, video_id)
         backlog = self.store.get_backlog(scout_id, video_id)
         token = backlog["token"] if backlog and cursor else ""
@@ -728,7 +721,7 @@ class ScheduleService:
             try:
                 res = svc.fetch_top_level_page(source_run, item_key, video_id, order="time",
                                                max_results=int(schedule["page_size"]), now=at,
-                                               resume_token=token or None, keep_paging=True, before_request=before_request)
+                                               resume_token=token or None, keep_paging=True, trigger_kind="scheduled")
             except Exception as exc:  # noqa: BLE001 - 原样抛出，只补记本步已发出的页数
                 blocked = getattr(exc, "kind", "") == "rate_limited"  # 被限流：本次请求没有发出
                 exc.sent = requests if blocked else requests + 1

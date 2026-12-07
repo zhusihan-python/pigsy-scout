@@ -382,12 +382,13 @@ def render_queue(app, *, decision: str = "", run_id: str = "", include_archived:
         f'{e(urlencode({**base, "show_archived": "1" if on else ""}))}">{label}</a>'
         for on, label in ((False, "待复核"), (True, f"含已有归档引用（{archived_count}）"))
     )
+    empty_batches = "<h3>最近的批量</h3><p class=\"muted\">还没有提交过批量。</p>"  # 3.11 的 f-string 表达式里不能有反斜杠
     return (
         '<section class="card" id="analysis-queue"><div class="card-head"><h2>路径 B · 待复核候选队列</h2>'
         '<span class="sub">机器只给出识别与价值筛选结论；付款方、数量、利润和授权只采信人工补证。'
         '这里没有确认、外联、归档或恢复入口。</span></div>'
         f'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">{filters}</div>{toggle}{run_note}{table}</section>'
-        f'<section class="card" id="analysis-batches">{_batch_table_html(svc=svc) or "<h3>最近的批量</h3><p class=\"muted\">还没有提交过批量。</p>"}</section>'
+        f'<section class="card" id="analysis-batches">{_batch_table_html(svc=svc) or empty_batches}</section>'
     )
 
 
@@ -428,6 +429,10 @@ def render_six_question_card(signal: dict, result: dict) -> str:
 def render_supplement_form(action: str, history: list[dict], *, hidden: str = "") -> str:
     v = _views()
     e = v.e
+
+    def fields_text(entry: dict) -> str:  # 嵌套 f-string 另算：3.11 不支持在内层复用外层引号
+        return "；".join(f"{k}={'是' if val is True else val}" for k, val in (entry.get("fields") or {}).items())
+
     latest = dict((history[-1] if history else {}).get("fields") or {})
     parts = []
     for key, label, allowed in core.SUPPLEMENT_CHOICES:
@@ -444,7 +449,7 @@ def render_supplement_form(action: str, history: list[dict], *, hidden: str = ""
     history_rows = "".join(
         f'<tr data-supplement="{e(str(i))}"><td class="mono">{e(str(entry.get("at", "")).replace("T", " "))}</td>'
         f'<td>{e(entry.get("by", ""))}</td>'
-        f'<td class="wrap">{e("；".join(f"{k}={'是' if val is True else val}" for k, val in (entry.get("fields") or {}).items()) or "（清空补证，仅凭原文）")}</td>'
+        f'<td class="wrap">{e(fields_text(entry) or "（清空补证，仅凭原文）")}</td>'
         f'<td>{_decision_badge(entry.get("decision", ""))}</td><td class="wrap">{e(entry.get("reason", ""))}</td>'
         f'<td class="mono">{e(entry.get("version", ""))}</td></tr>'
         for i, entry in enumerate(reversed(history), 1)
@@ -568,6 +573,9 @@ def render_candidate_page(app, a: dict, *, selected_demand_id: str = "") -> str:
     ]
     if a.get("purged_at"):
         trace.append(("留存", f"接口原文已于 {e(a['purged_at'])} 到期清理"))
+    supplement = render_supplement_form(  # 先算好再放进 f-string：3.11 不支持在表达式里复用外层引号
+        f"/analysis/candidates/{e(a['analysis_id'])}/rescreen", a.get("supplements") or [],
+    )
     return (
         '<div class="page-head"><div class="crumbs"><a href="/analysis">← 待复核候选</a></div>'
         f'<h2>候选分析卡 {_decision_badge(a["decision"])}</h2></div>'
@@ -583,7 +591,7 @@ def render_candidate_page(app, a: dict, *, selected_demand_id: str = "") -> str:
             '如需继续，请先在需求页填写原因恢复为待核实。</p></section>'
             if a["status"] == core.STATUS_ARCHIVED_CITED
             else f'<section class="card" id="analysis-supplement-card">'
-                 f'{render_supplement_form(f"/analysis/candidates/{e(a["analysis_id"])}/rescreen", a.get("supplements") or [])}</section>'
+                 f'{supplement}</section>'
                  + _link_section(svc, a, selected_demand_id=selected_demand_id) + _new_demand_section(a)
         )
     )

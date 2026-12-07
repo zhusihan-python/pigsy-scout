@@ -371,7 +371,8 @@ def _post_lexicon(app, _groups, _query, form):
         )
     except core.AggregateError as exc:
         return _redirect(f"{back}&{urlencode({'err': str(exc)})}")
-    return _redirect(f"{back}&{urlencode({'msg': f'词表已保存为 v{lexicon["version"]}'})}")
+    saved = f'词表已保存为 v{lexicon["version"]}'  # 先算好再放进 f-string：3.11 不支持表达式里复用外层引号
+    return _redirect(f"{back}&{urlencode({'msg': saved})}")
 
 
 def _mount(app) -> None:

@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import hashlib
 import json
 from pathlib import Path
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -458,6 +460,15 @@ class W4ValidationAndMetricsTests(unittest.TestCase):
         # 1. 创建两个演示采购 Scout（命中同一回放公告集），加上一个草稿 Scout（多版本）与一个失败运行 Scout
         s1, r1 = self._create_and_run_procurement("采购 Scout-A", observed_at="2026-12-01T08:00:00Z")
         s2, r2 = self._create_and_run_procurement("采购 Scout-B", observed_at="2026-12-01T09:00:00Z")
+        # 运行的 finished_at 取真实时钟，而本用例的快照时点固定为 2026-12-07T00:00Z：真实时间越过它之后，
+        # 成功运行会落到窗口外（活跃数变 0）。把完成时刻写成各自的模拟观察时刻（窗口内、真实 UTC 格式），
+        # 统计仍走 finished_at 主路径。
+        with contextlib.closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.execute("UPDATE runs SET finished_at = observed_at WHERE run_id IN (?, ?)", (r1["run_id"], r2["run_id"]))
+        self.assertEqual(
+            [self.wb.get_run(r["run_id"]).get("finished_at") for r in (r1, r2)],
+            ["2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z"],
+        )
 
         # 给 Scout-A 新增 v2 版本：Scout 总数仍计 1 次
         cfg_a2 = workbench.default_scout_config("procurement", "find-tender-replay")

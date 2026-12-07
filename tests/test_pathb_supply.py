@@ -335,7 +335,7 @@ class SupplyTests(unittest.TestCase):
         self.assertEqual(len(tasks), 1)
         # 按页面真实提交的内容关闭：回归——关闭表单曾不带 group_id，页面上永远关不了任务
         html = app.get("/pathb/supply?scout_id=scout-b1", host)[2].decode()
-        close_form = html[html.index(f'action="/pathb/supply/task/{tasks[0]['task_id']}/close"'):]
+        close_form = html[html.index(f'action="/pathb/supply/task/{tasks[0]["task_id"]}/close"'):]
         self.assertIn(f'name="group_id" value="{self.gid}"', close_form[:close_form.index("</form>")])
         self.assertEqual(post(f"/pathb/supply/task/{tasks[0]['task_id']}/close", outcome="已核实", by="op", group_id=self.gid)[0], 303)
         status, _, loc = post(f"/pathb/supply/task/{tasks[0]['task_id']}/close", outcome="x", by="op", group_id="nope")
