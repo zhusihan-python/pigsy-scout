@@ -1,6 +1,357 @@
 {
   "components": {
     "schemas": {
+      "AdminMeta": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "mode": {
+            "const": "admin",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "as_of"
+        ],
+        "title": "AdminMeta",
+        "type": "object"
+      },
+      "AdminScoutDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "active_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Version Id"
+          },
+          "config_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Enabled"
+          },
+          "discovered_count": {
+            "title": "Discovered Count",
+            "type": "integer"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_run_status": {
+            "title": "Last Run Status",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "path_type": {
+            "enum": [
+              "procurement",
+              "creator"
+            ],
+            "title": "Path Type",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedule_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Enabled"
+          },
+          "schedule_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule State"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_status": {
+            "title": "Scout Status",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoutVersionRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionView"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scout_id",
+          "name",
+          "path_type",
+          "scout_status",
+          "version",
+          "config_enabled",
+          "schedule_enabled",
+          "schedule_state",
+          "running",
+          "next_run_at",
+          "last_run",
+          "last_run_status",
+          "discovered_count",
+          "versions",
+          "active_version_id",
+          "schedule"
+        ],
+        "title": "AdminScoutDetail",
+        "type": "object"
+      },
+      "AdminScoutDetailEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminScoutDetail"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminScoutDetailEnvelope",
+        "type": "object"
+      },
+      "AdminScoutItem": {
+        "additionalProperties": false,
+        "description": "配置启用、调度启用与运行中三个状态分列；没有记录时为 null 或 unknown。",
+        "properties": {
+          "config_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Enabled"
+          },
+          "discovered_count": {
+            "title": "Discovered Count",
+            "type": "integer"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_run_status": {
+            "title": "Last Run Status",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "path_type": {
+            "enum": [
+              "procurement",
+              "creator"
+            ],
+            "title": "Path Type",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "schedule_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Enabled"
+          },
+          "schedule_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule State"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_status": {
+            "title": "Scout Status",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoutVersionRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scout_id",
+          "name",
+          "path_type",
+          "scout_status",
+          "version",
+          "config_enabled",
+          "schedule_enabled",
+          "schedule_state",
+          "running",
+          "next_run_at",
+          "last_run",
+          "last_run_status",
+          "discovered_count"
+        ],
+        "title": "AdminScoutItem",
+        "type": "object"
+      },
+      "AdminScouts": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminScoutsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminScouts",
+        "type": "object"
+      },
+      "AdminScoutsData": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminScoutItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "schedule_enabled": {
+            "title": "Schedule Enabled",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "enabled",
+          "schedule_enabled",
+          "items"
+        ],
+        "title": "AdminScoutsData",
+        "type": "object"
+      },
       "BatchMetrics": {
         "properties": {
           "batch_id": {
@@ -202,6 +553,427 @@
           "leads"
         ],
         "title": "BatchState",
+        "type": "object"
+      },
+      "Capability": {
+        "additionalProperties": false,
+        "description": "能力发现：未配置管理时 write_enabled=false，写端点全部 503。",
+        "properties": {
+          "csrf_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csrf Token"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "replay_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Only"
+          },
+          "scheduler": {
+            "$ref": "#/components/schemas/SchedulerState"
+          },
+          "scouts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scouts"
+          },
+          "write_enabled": {
+            "title": "Write Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "write_enabled",
+          "reason_code",
+          "reason",
+          "csrf_token",
+          "replay_only",
+          "scheduler",
+          "scouts"
+        ],
+        "title": "Capability",
+        "type": "object"
+      },
+      "CapabilityData": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "CapabilityData",
+        "type": "object"
+      },
+      "CollectionRunDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "auth_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Reason"
+          },
+          "auth_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Status"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "data_class": {
+            "title": "Data Class",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evaluated_at": {
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "evaluated_at_mode": {
+            "title": "Evaluated At Mode",
+            "type": "string"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "input_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Ref"
+          },
+          "item_count": {
+            "title": "Item Count",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "collection",
+            "title": "Kind",
+            "type": "string"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "origin_trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Trigger"
+          },
+          "retry_of_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Of Run Id"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger_kind": {
+            "title": "Trigger Kind",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          },
+          "window_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window From"
+          },
+          "window_mode": {
+            "title": "Window Mode",
+            "type": "string"
+          },
+          "window_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window To"
+          }
+        },
+        "required": [
+          "run_id",
+          "scout_id",
+          "version_id",
+          "version_tag",
+          "kind",
+          "trigger_kind",
+          "origin_trigger",
+          "retry_of_run_id",
+          "status",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "item_count",
+          "error",
+          "connector",
+          "data_class",
+          "window_mode",
+          "window_from",
+          "window_to",
+          "evaluated_at",
+          "evaluated_at_mode",
+          "observed_at",
+          "input_ref",
+          "evidence_count",
+          "auth_status",
+          "auth_reason"
+        ],
+        "title": "CollectionRunDetail",
+        "type": "object"
+      },
+      "CollectionRunSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "item_count": {
+            "title": "Item Count",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "collection",
+            "title": "Kind",
+            "type": "string"
+          },
+          "origin_trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Trigger"
+          },
+          "retry_of_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Of Run Id"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger_kind": {
+            "title": "Trigger Kind",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "scout_id",
+          "version_id",
+          "version_tag",
+          "kind",
+          "trigger_kind",
+          "origin_trigger",
+          "retry_of_run_id",
+          "status",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "item_count",
+          "error"
+        ],
+        "title": "CollectionRunSummary",
         "type": "object"
       },
       "DecisionRecord": {
@@ -1328,6 +2100,86 @@
         "title": "RealOverviewData",
         "type": "object"
       },
+      "RunCreateBody": {
+        "additionalProperties": false,
+        "description": "手动运行：不接受 input_override 与 trigger_kind，输入一律用来源默认值。",
+        "properties": {
+          "evaluated_at": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated At"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "window_from": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window From"
+          },
+          "window_to": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window To"
+          }
+        },
+        "title": "RunCreateBody",
+        "type": "object"
+      },
+      "RunDetailEnvelope": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionRunDetail"
+              },
+              {
+                "$ref": "#/components/schemas/ScheduleRunDetail"
+              }
+            ],
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "RunDetailEnvelope",
+        "type": "object"
+      },
       "RunFailure": {
         "properties": {
           "failed_steps": {
@@ -1347,6 +2199,746 @@
           "sources"
         ],
         "title": "RunFailure",
+        "type": "object"
+      },
+      "RunItemView": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Count"
+          },
+          "final_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Outcome"
+          },
+          "item_key": {
+            "title": "Item Key",
+            "type": "string"
+          },
+          "profile_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Only"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "item_key",
+          "title",
+          "status",
+          "final_outcome",
+          "profile_only",
+          "evidence_count"
+        ],
+        "title": "RunItemView",
+        "type": "object"
+      },
+      "RunItemsData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunItemView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "total",
+          "items"
+        ],
+        "title": "RunItemsData",
+        "type": "object"
+      },
+      "RunItemsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RunItemsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "RunItemsEnvelope",
+        "type": "object"
+      },
+      "RunsData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionRunSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_recent": {
+            "title": "Total Recent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_recent",
+          "items"
+        ],
+        "title": "RunsData",
+        "type": "object"
+      },
+      "RunsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RunsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "RunsEnvelope",
+        "type": "object"
+      },
+      "ScheduleData": {
+        "additionalProperties": false,
+        "properties": {
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schedule"
+        ],
+        "title": "ScheduleData",
+        "type": "object"
+      },
+      "ScheduleEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ScheduleData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ScheduleEnvelope",
+        "type": "object"
+      },
+      "SchedulePauseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "operator": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operator"
+        ],
+        "title": "SchedulePauseBody",
+        "type": "object"
+      },
+      "ScheduleRunDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "failure": {
+            "$ref": "#/components/schemas/ScheduleRunFailure"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "const": "increment",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "planned_for": {
+            "title": "Planned For",
+            "type": "string"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "retry_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Of"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "trigger_kind": {
+            "title": "Trigger Kind",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "scout_id",
+          "version_id",
+          "kind",
+          "trigger_kind",
+          "retry_of",
+          "planned_for",
+          "started_at",
+          "finished_at",
+          "status",
+          "requests",
+          "note",
+          "failure",
+          "steps"
+        ],
+        "title": "ScheduleRunDetail",
+        "type": "object"
+      },
+      "ScheduleRunFailure": {
+        "additionalProperties": false,
+        "description": "定时增量运行的失败摘要；与 M3 只读视图的 RunFailure 是不同组件，避免契约重名。",
+        "properties": {
+          "failed_steps": {
+            "title": "Failed Steps",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "failed_steps",
+          "sources"
+        ],
+        "title": "ScheduleRunFailure",
+        "type": "object"
+      },
+      "ScheduleRunSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "failure": {
+            "$ref": "#/components/schemas/ScheduleRunFailure"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "const": "increment",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "planned_for": {
+            "title": "Planned For",
+            "type": "string"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "retry_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Of"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger_kind": {
+            "title": "Trigger Kind",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "scout_id",
+          "version_id",
+          "kind",
+          "trigger_kind",
+          "retry_of",
+          "planned_for",
+          "started_at",
+          "finished_at",
+          "status",
+          "requests",
+          "note",
+          "failure"
+        ],
+        "title": "ScheduleRunSummary",
+        "type": "object"
+      },
+      "ScheduleRunsData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleRunSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ScheduleRunsData",
+        "type": "object"
+      },
+      "ScheduleRunsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ScheduleRunsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ScheduleRunsEnvelope",
+        "type": "object"
+      },
+      "ScheduleSaveBody": {
+        "additionalProperties": false,
+        "properties": {
+          "budget_requests": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Budget Requests",
+            "type": "integer"
+          },
+          "daily_at": {
+            "anyOf": [
+              {
+                "maxLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily At"
+          },
+          "frequency": {
+            "enum": [
+              "interval",
+              "daily"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "interval_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Minutes"
+          },
+          "operator": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "frequency",
+          "budget_requests",
+          "page_size",
+          "operator"
+        ],
+        "title": "ScheduleSaveBody",
+        "type": "object"
+      },
+      "ScheduleStep": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "cursor_after": {
+            "title": "Cursor After",
+            "type": "string"
+          },
+          "cursor_before": {
+            "title": "Cursor Before",
+            "type": "string"
+          },
+          "late_comments": {
+            "title": "Late Comments",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "new_comments": {
+            "title": "New Comments",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id",
+          "source",
+          "video_id",
+          "status",
+          "cursor_before",
+          "cursor_after",
+          "requests",
+          "new_comments",
+          "late_comments",
+          "at",
+          "message"
+        ],
+        "title": "ScheduleStep",
+        "type": "object"
+      },
+      "ScheduleView": {
+        "additionalProperties": false,
+        "properties": {
+          "budget_requests": {
+            "title": "Budget Requests",
+            "type": "integer"
+          },
+          "daily_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily At"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "frequency": {
+            "enum": [
+              "interval",
+              "daily"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "interval_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Minutes"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scout_id",
+          "version_id",
+          "enabled",
+          "timezone",
+          "frequency",
+          "interval_minutes",
+          "daily_at",
+          "budget_requests",
+          "page_size",
+          "next_run_at",
+          "state",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "ScheduleView",
+        "type": "object"
+      },
+      "SchedulerState": {
+        "additionalProperties": false,
+        "properties": {
+          "automatic": {
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_tick_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Tick At"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "disabled"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "automatic",
+          "interval_seconds",
+          "state",
+          "last_tick_at",
+          "last_error"
+        ],
+        "title": "SchedulerState",
         "type": "object"
       },
       "Scout": {
@@ -1452,6 +3044,129 @@
         "title": "Scout",
         "type": "object"
       },
+      "ScoutCreateBody": {
+        "additionalProperties": false,
+        "description": "请求只接受白名单字段；config 里的文件字段沿用来源校验回写，不接受路径控制。",
+        "properties": {
+          "change_note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Note"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "path_type": {
+            "enum": [
+              "procurement",
+              "creator"
+            ],
+            "title": "Path Type",
+            "type": "string"
+          },
+          "source_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path_type",
+          "source_id"
+        ],
+        "title": "ScoutCreateBody",
+        "type": "object"
+      },
+      "ScoutEditBody": {
+        "additionalProperties": false,
+        "properties": {
+          "base_version_id": {
+            "description": "必填：编辑所基于的版本；缺省拒绝（不静默覆盖），不等于当前最新版本时返回 409",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Base Version Id",
+            "type": "string"
+          },
+          "change_note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Note"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "缺省沿用当前最新版本的来源；给出时改为该来源并重新校验",
+            "title": "Source Id"
+          }
+        },
+        "required": [
+          "name",
+          "config",
+          "base_version_id"
+        ],
+        "title": "ScoutEditBody",
+        "type": "object"
+      },
+      "ScoutStatusBody": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "draft",
+              "enabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ScoutStatusBody",
+        "type": "object"
+      },
       "ScoutVersion": {
         "properties": {
           "version_id": {
@@ -1480,6 +3195,29 @@
           "version_tag"
         ],
         "title": "ScoutVersion",
+        "type": "object"
+      },
+      "ScoutVersionRef": {
+        "properties": {
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_num": {
+            "title": "Version Num",
+            "type": "integer"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "version_num",
+          "version_tag"
+        ],
+        "title": "ScoutVersionRef",
         "type": "object"
       },
       "Scouts": {
@@ -1766,6 +3504,49 @@
         "title": "TaskRecord",
         "type": "object"
       },
+      "TickEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TickResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "TickEnvelope",
+        "type": "object"
+      },
+      "TickResult": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "executed": {
+            "title": "Executed",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleRunSummary"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked_at",
+          "executed",
+          "runs"
+        ],
+        "title": "TickResult",
+        "type": "object"
+      },
       "TotalMetrics": {
         "properties": {
           "attribution": {
@@ -1942,16 +3723,1728 @@
         ],
         "title": "VersionGroup",
         "type": "object"
+      },
+      "VersionView": {
+        "additionalProperties": false,
+        "properties": {
+          "change_note": {
+            "title": "Change Note",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "run_count": {
+            "title": "Run Count",
+            "type": "integer"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_num": {
+            "title": "Version Num",
+            "type": "integer"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "version_num",
+          "version_tag",
+          "change_note",
+          "created_at",
+          "run_count",
+          "config"
+        ],
+        "title": "VersionView",
+        "type": "object"
+      },
+      "VersionsData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VersionView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "VersionsData",
+        "type": "object"
+      },
+      "VersionsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/VersionsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "VersionsEnvelope",
+        "type": "object"
       }
     }
   },
   "info": {
-    "description": "内部商机探测与验证工作台的只读 API。业务接口必须显式传 mode：demo 为合成样例；real 只读启动时指定的冻结快照与数据库，不可用时返回 503 并说明原因。",
+    "description": "内部商机探测与验证工作台的 API。业务接口必须显式传 mode：demo 为合成样例；real 只读启动时指定的冻结快照与数据库，不可用时返回 503 并说明原因。另提供 /api/v1/admin/* 管理与调度接口：仅在启动时显式给 --admin-config 指定独立可写工作台后可写，写入校验 Host、同源、CSRF 与 JSON；未配置时一律 503 拒写。",
     "title": "Pigsy Scout UI 2.0 API",
     "version": "v1"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/capability": {
+      "get": {
+        "operationId": "admin_capability_api_v1_admin_capability_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityData"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          }
+        },
+        "summary": "Admin Capability"
+      }
+    },
+    "/api/v1/admin/runs/{run_id}": {
+      "get": {
+        "operationId": "admin_run_detail_api_v1_admin_runs__run_id__get",
+        "parameters": [
+          {
+            "description": "运行 id：run-* 为采集运行，sch-* 为定时增量（含步骤）",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "运行 id：run-* 为采集运行，sch-* 为定时增量（含步骤）",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Run Detail"
+      }
+    },
+    "/api/v1/admin/runs/{run_id}/items": {
+      "get": {
+        "operationId": "admin_run_items_api_v1_admin_runs__run_id__items_get",
+        "parameters": [
+          {
+            "description": "采集运行 id（run-*）",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "采集运行 id（run-*）",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunItemsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Run Items"
+      }
+    },
+    "/api/v1/admin/runs/{run_id}/retry": {
+      "post": {
+        "operationId": "admin_retry_run_api_v1_admin_runs__run_id__retry_post",
+        "parameters": [
+          {
+            "description": "运行 id（采集或定时增量）",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "运行 id（采集或定时增量）",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "可选幂等键（1–128 字符）：执行前原子占位并绑定请求摘要。同键重放返回原运行的当前状态，绝不再次执行；同键不同载荷 409；中断后重启按占位解析唯一结局。重新提交意图必须换新键。不带键按旧客户端处理（仅 409 在途保护）",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "可选幂等键（1–128 字符）：执行前原子占位并绑定请求摘要。同键重放返回原运行的当前状态，绝不再次执行；同键不同载荷 409；中断后重启按占位解析唯一结局。重新提交意图必须换新键。不带键按旧客户端处理（仅 409 在途保护）",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "已有进行中的运行 / 版本冲突 / 幂等键已被占用"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Retry Run"
+      }
+    },
+    "/api/v1/admin/runs/{run_id}/steps": {
+      "get": {
+        "operationId": "admin_run_steps_api_v1_admin_runs__run_id__steps_get",
+        "parameters": [
+          {
+            "description": "定时增量运行 id（sch-*）",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "定时增量运行 id（sch-*）",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Run Steps"
+      }
+    },
+    "/api/v1/admin/scheduler/tick": {
+      "post": {
+        "description": "手动检查到点计划并真正执行（与进程内循环同一入口）；只认领一次，重复到点只跑一次。",
+        "operationId": "admin_scheduler_tick_api_v1_admin_scheduler_tick_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Scheduler Tick"
+      }
+    },
+    "/api/v1/admin/scouts": {
+      "get": {
+        "operationId": "admin_scouts_api_v1_admin_scouts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScouts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Scouts"
+      },
+      "post": {
+        "operationId": "admin_create_scout_api_v1_admin_scouts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoutCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScoutDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Create Scout"
+      }
+    },
+    "/api/v1/admin/scouts/{scout_id}": {
+      "get": {
+        "operationId": "admin_scout_detail_api_v1_admin_scouts__scout_id__get",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScoutDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Scout Detail"
+      },
+      "post": {
+        "operationId": "admin_edit_scout_api_v1_admin_scouts__scout_id__post",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoutEditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScoutDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "已有进行中的运行 / 版本冲突 / 幂等键已被占用"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Edit Scout"
+      }
+    },
+    "/api/v1/admin/scouts/{scout_id}/runs": {
+      "get": {
+        "operationId": "admin_scout_runs_api_v1_admin_scouts__scout_id__runs_get",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "返回最近多少条",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "返回最近多少条",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Scout Runs"
+      },
+      "post": {
+        "operationId": "admin_start_run_api_v1_admin_scouts__scout_id__runs_post",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "可选幂等键（1–128 字符）：执行前原子占位并绑定请求摘要。同键重放返回原运行的当前状态，绝不再次执行；同键不同载荷 409；中断后重启按占位解析唯一结局。重新提交意图必须换新键。不带键按旧客户端处理（仅 409 在途保护）",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "可选幂等键（1–128 字符）：执行前原子占位并绑定请求摘要。同键重放返回原运行的当前状态，绝不再次执行；同键不同载荷 409；中断后重启按占位解析唯一结局。重新提交意图必须换新键。不带键按旧客户端处理（仅 409 在途保护）",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "已有进行中的运行 / 版本冲突 / 幂等键已被占用"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Start Run"
+      }
+    },
+    "/api/v1/admin/scouts/{scout_id}/schedule": {
+      "get": {
+        "operationId": "admin_scout_schedule_api_v1_admin_scouts__scout_id__schedule_get",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Scout Schedule"
+      },
+      "put": {
+        "operationId": "admin_save_schedule_api_v1_admin_scouts__scout_id__schedule_put",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleSaveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Save Schedule"
+      }
+    },
+    "/api/v1/admin/scouts/{scout_id}/schedule/pause": {
+      "post": {
+        "operationId": "admin_pause_schedule_api_v1_admin_scouts__scout_id__schedule_pause_post",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulePauseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Pause Schedule"
+      }
+    },
+    "/api/v1/admin/scouts/{scout_id}/schedule/resume": {
+      "post": {
+        "operationId": "admin_resume_schedule_api_v1_admin_scouts__scout_id__schedule_resume_post",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulePauseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Resume Schedule"
+      }
+    },
+    "/api/v1/admin/scouts/{scout_id}/schedule/runs": {
+      "get": {
+        "operationId": "admin_scout_schedule_runs_api_v1_admin_scouts__scout_id__schedule_runs_get",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleRunsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Scout Schedule Runs"
+      }
+    },
+    "/api/v1/admin/scouts/{scout_id}/status": {
+      "post": {
+        "operationId": "admin_scout_status_api_v1_admin_scouts__scout_id__status_post",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoutStatusBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScoutDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Scout Status"
+      }
+    },
+    "/api/v1/admin/scouts/{scout_id}/versions": {
+      "get": {
+        "operationId": "admin_scout_versions_api_v1_admin_scouts__scout_id__versions_get",
+        "parameters": [
+          {
+            "description": "Scout id",
+            "in": "path",
+            "name": "scout_id",
+            "required": true,
+            "schema": {
+              "description": "Scout id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Scout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Scout Versions"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health_api_v1_health_get",

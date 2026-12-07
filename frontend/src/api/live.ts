@@ -1,6 +1,19 @@
 // 真实 HTTP 客户端：同源 /api/v1，任何失败都抛 ApiError，由界面显示错误与重试。
-import { ApiError, CHECKS, decode, type Api, type RealOpportunityDetail } from './contract'
+import { ApiError, CHECKS, decode, isRecord, shape, str, type Api, type RealOpportunityDetail } from './contract'
 import { toMetrics, toScouts } from './real-view'
+import {
+  type AdminApi,
+  type AdminRunDetail,
+  type AdminScoutDetail,
+  type AdminScoutsData,
+  type Capability,
+  type Envelope,
+  type RunItemsData,
+  type RunsData,
+  type ScheduleDraft,
+  type ScheduleRunsData,
+  type ScheduleView,
+} from './manage'
 import type { components } from './schema.d.ts'
 
 type Wire<T extends keyof components['schemas']> = components['schemas'][T]
@@ -53,7 +66,101 @@ async function get<T>(dataMode: 'demo' | 'real', path: string, params: Record<st
   return result
 }
 
-/** 每种数据模式一个客户端；请求始终显式带 mode。真实模式多出探测、指标与按 ID 查详情 */
+// ===== M4 管理客户端（/api/v1/admin/*）：信封 meta.mode 恒为 admin；写请求先取 CSRF，再带幂等头 =====
+type AdminEnvelopeData =
+  | AdminScoutsData
+  | AdminScoutDetail
+  | Capability
+  | ScheduleView
+  | RunsData
+  | ScheduleRunsData
+  | RunItemsData
+  | AdminRunDetail
+
+const adminEnvelope = shape({ data: (v, p) => (isRecord(v) ? null : `${p} 应为对象`), meta: shape({ mode: str, as_of: str }) })
+
+async function adminRequest<T extends AdminEnvelopeData>(
+  method: 'GET' | 'POST' | 'PUT',
+  path: string,
+  opts: { body?: unknown; csrf?: string | null; idempotencyKey?: string } = {},
+): Promise<Envelope<T>> {
+  const headers: Record<string, string> = { accept: 'application/json' }
+  if (opts.body !== undefined) headers['content-type'] = 'application/json'
+  if (opts.csrf) headers['x-csrf-token'] = opts.csrf
+  if (opts.idempotencyKey) headers['idempotency-key'] = opts.idempotencyKey
+  let res: Response
+  try {
+    res = await fetch(`${PREFIX}${path}`, {
+      method,
+      headers,
+      ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
+    })
+  } catch {
+    throw new ApiError('network', '无法连接服务，请确认本机 API 已启动')
+  }
+  if (!res.ok) throw await readError(res)
+  let json: unknown
+  try {
+    json = await res.json()
+  } catch {
+    throw new ApiError('contract_mismatch', '响应不是合法 JSON', res.status)
+  }
+  const result = decode<Envelope<T>>(json, adminEnvelope, path)
+  if ((json as { meta?: { mode?: unknown } } | null)?.meta?.mode !== 'admin')
+    throw new ApiError('contract_mismatch', '响应不符合契约：admin 响应 meta.mode 不是 admin', res.status)
+  return result
+}
+
+/** 管理客户端：capability 永远 200，写前置取 csrf_token；未返回 token 时写方法本地即拒绝 */
+export function adminApi(): AdminApi {
+  let csrf: string | null = null
+  const requireCsrf = (): string => {
+    if (!csrf) throw new ApiError('admin_not_configured', '服务未开放探测管理写入（能力发现未返回 CSRF token）；不提供模拟成功。')
+    return csrf
+  }
+  return {
+    capability: async () => {
+      const env = await adminRequest<Capability>('GET', '/admin/capability')
+      csrf = env.data.csrf_token
+      return env.data
+    },
+    list: () => adminRequest<AdminScoutsData>('GET', '/admin/scouts'),
+    detail: (id) => adminRequest<AdminScoutDetail>('GET', `/admin/scouts/${encodeURIComponent(id)}`),
+    create: (body) => adminRequest<AdminScoutDetail>('POST', '/admin/scouts', { body, csrf: requireCsrf() }),
+    edit: (id, body) => adminRequest<AdminScoutDetail>('POST', `/admin/scouts/${encodeURIComponent(id)}`, { body, csrf: requireCsrf() }),
+    setStatus: (id, status) =>
+      adminRequest<AdminScoutDetail>('POST', `/admin/scouts/${encodeURIComponent(id)}/status`, { body: { status }, csrf: requireCsrf() }),
+    saveSchedule: (id, draft) =>
+      adminRequest<ScheduleView>('PUT', `/admin/scouts/${encodeURIComponent(id)}/schedule`, { body: wireScheduleBody(draft), csrf: requireCsrf() }),
+    pauseSchedule: (id, operator) =>
+      adminRequest<ScheduleView>('POST', `/admin/scouts/${encodeURIComponent(id)}/schedule/pause`, { body: { operator }, csrf: requireCsrf() }),
+    resumeSchedule: (id, operator) =>
+      adminRequest<ScheduleView>('POST', `/admin/scouts/${encodeURIComponent(id)}/schedule/resume`, { body: { operator }, csrf: requireCsrf() }),
+    runs: (id, limit) => adminRequest<RunsData>('GET', `/admin/scouts/${encodeURIComponent(id)}/runs${limit ? `?limit=${limit}` : ''}`),
+    scheduleRuns: (id) => adminRequest<ScheduleRunsData>('GET', `/admin/scouts/${encodeURIComponent(id)}/schedule/runs`),
+    runDetail: (runId) => adminRequest<AdminRunDetail>('GET', `/admin/runs/${encodeURIComponent(runId)}`),
+    runItems: (runId) => adminRequest<RunItemsData>('GET', `/admin/runs/${encodeURIComponent(runId)}/items`),
+    runNow: (id, idempotencyKey) =>
+      adminRequest<AdminRunDetail>('POST', `/admin/scouts/${encodeURIComponent(id)}/runs`, { body: {}, csrf: requireCsrf(), idempotencyKey }),
+    retryRun: (runId, idempotencyKey) =>
+      // 空对象体不可省：写守卫要求 application/json，无 body 连 content-type 都不会带（2026-12-07 浏览器补验 415）
+      adminRequest<AdminRunDetail>('POST', `/admin/runs/${encodeURIComponent(runId)}/retry`, { body: {}, csrf: requireCsrf(), idempotencyKey }),
+  }
+}
+
+function wireScheduleBody(draft: ScheduleDraft) {
+  return {
+    timezone: draft.timezone,
+    frequency: draft.frequency,
+    interval_minutes: draft.frequency === 'interval' ? draft.interval_minutes : null,
+    daily_at: draft.frequency === 'daily' ? draft.daily_at : null,
+    budget_requests: draft.budget_requests,
+    page_size: draft.page_size,
+    operator: draft.operator,
+  }
+}
+
+/** 每种数据模式一个客户端；请求始终显式带 mode。真实模式多出探测、指标、按 ID 查详情与管理客户端 */
 export function liveApi(real: boolean): Api {
   const dataMode = real ? 'real' : 'demo'
   return {
@@ -78,5 +185,6 @@ export function liveApi(real: boolean): Api {
           },
         }
       : {}),
+    ...(real ? { manage: adminApi() } : {}),
   }
 }

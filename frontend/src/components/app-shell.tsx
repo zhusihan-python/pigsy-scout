@@ -22,6 +22,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { apiStatusText, useHealth, useLegacyUrl, useNetworkFailure } from '@/hooks'
 import { MetaProvider, useMeta } from '@/meta-context'
 import { useDataMode, useSwitchDataMode, withMode } from '@/data-mode'
+import { adminBadgeName, adminModeLabel } from '@/api'
 
 interface NavItem {
   to: string
@@ -228,6 +229,9 @@ export function AppShell() {
 export function ModeSwitch() {
   const mode = useDataMode()
   const switchMode = useSwitchDataMode()
+  const meta = useMeta()
+  // 管理实例（回放工作台 / 独立管理库）不再把数据模式按钮写作「真实数据」，避免误导
+  const realLabel = adminModeLabel(meta.origin) ?? '真实数据'
   const option = (value: DataMode, label: string) => (
     <button
       type="button"
@@ -243,7 +247,7 @@ export function ModeSwitch() {
   return (
     <div role="group" aria-label="数据模式" className="flex items-center gap-1.5">
       {option('demo', '演示数据')}
-      {option('real', '真实数据')}
+      {option('real', realLabel)}
     </div>
   )
 }
@@ -256,10 +260,22 @@ export function ModeBadge() {
   const meta = useMeta()
   const mode = useDataMode()
   const real = mode === 'real'
-  const cls = real ? 'border-pine bg-pine-soft text-pine' : 'border-dashed border-amber bg-white text-amber'
+  // 管理实例按 capability.replay_only 分流：回放工作台用琥珀虚线（隔离测试，不是真实运营），
+  // 独立管理工作台用绿实线；两者都不再使用「真实数据」字样，避免把回放库标成真实运营。
+  const adminName = real ? adminBadgeName(meta.origin) : null
+  const adminReplay = adminName === '回放工作台 · 隔离测试'
+  const cls = adminReplay
+    ? 'border-dashed border-amber bg-amber-soft text-amber font-medium'
+    : real && !adminReplay
+      ? 'border-pine bg-pine-soft text-pine'
+      : 'border-dashed border-amber bg-white text-amber'
   let text: string
   if (TRANSPORT === 'mock') text = real ? '真实数据 · 未配置' : '示例数据 · 模拟'
-  else {
+  else if (adminName) {
+    text = meta.meta
+      ? `${adminName} · API mode=${meta.meta.mode} · 截至 ${formatBeijing(meta.meta.as_of)} 北京时间`
+      : `${adminName} · API ${meta.failed ? '读取失败' : '读取中'}`
+  } else {
     const name = real ? '真实数据' : '演示数据 · 模拟'
     text = meta.meta
       ? `${name}${meta.origin ? ` · ${meta.origin}` : ''} · API mode=${meta.meta.mode} · 截至 ${formatBeijing(meta.meta.as_of)} 北京时间`

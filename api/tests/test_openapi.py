@@ -27,14 +27,39 @@ class ExportTest(unittest.TestCase):
         contract = json.loads(export_openapi.render())
         self.assertEqual(contract["openapi"], "3.1.0")
         self.assertEqual(contract["info"]["version"], "v1")
-        self.assertEqual(sorted(contract["paths"]), ["/api/v1/health", "/api/v1/metrics", "/api/v1/opportunities",
-                                                     "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview",
-                                                     "/api/v1/scouts"])
+        m3_paths = ["/api/v1/health", "/api/v1/metrics", "/api/v1/opportunities",
+                    "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"]
+        admin_paths = sorted(p for p in contract["paths"] if p.startswith("/api/v1/admin/"))
+        self.assertEqual(sorted(p for p in contract["paths"] if not p.startswith("/api/v1/admin/")), m3_paths)
+        self.assertEqual(len(admin_paths), 15)
+        # M3 只读接口与 admin 读接口只有 GET；写操作在各自端点上（scouts/{id}/runs 同时挂 GET 列表与 POST 手动运行）
+        for path in m3_paths:
+            self.assertEqual(list(contract["paths"][path]), ["get"], path)
+        write_ops = {(path, method) for path in admin_paths for method in contract["paths"][path]}
+        self.assertEqual(write_ops, {
+            ("/api/v1/admin/capability", "get"),
+            ("/api/v1/admin/runs/{run_id}", "get"),
+            ("/api/v1/admin/runs/{run_id}/items", "get"),
+            ("/api/v1/admin/runs/{run_id}/steps", "get"),
+            ("/api/v1/admin/runs/{run_id}/retry", "post"),
+            ("/api/v1/admin/scheduler/tick", "post"),
+            ("/api/v1/admin/scouts", "get"), ("/api/v1/admin/scouts", "post"),
+            ("/api/v1/admin/scouts/{scout_id}", "get"), ("/api/v1/admin/scouts/{scout_id}", "post"),
+            ("/api/v1/admin/scouts/{scout_id}/runs", "get"), ("/api/v1/admin/scouts/{scout_id}/runs", "post"),
+            ("/api/v1/admin/scouts/{scout_id}/schedule", "get"), ("/api/v1/admin/scouts/{scout_id}/schedule", "put"),
+            ("/api/v1/admin/scouts/{scout_id}/schedule/pause", "post"),
+            ("/api/v1/admin/scouts/{scout_id}/schedule/resume", "post"),
+            ("/api/v1/admin/scouts/{scout_id}/schedule/runs", "get"),
+            ("/api/v1/admin/scouts/{scout_id}/status", "post"),
+            ("/api/v1/admin/scouts/{scout_id}/versions", "get"),
+        })
         for path, operations in contract["paths"].items():
-            self.assertEqual(list(operations), ["get"], path)
-            if path != "/api/v1/health":
-                responses = operations["get"]["responses"]
-                self.assertTrue({"200", "404", "422", "503"} <= set(responses), (path, sorted(responses)))
+            for method, operation in operations.items():
+                responses = operation["responses"]
+                self.assertTrue({"200", "404", "422"} <= set(responses), (path, method, sorted(responses)))
+                # capability 永远可读（含未配置管理时），不需要 503
+                if path not in ("/api/v1/health", "/api/v1/admin/capability"):
+                    self.assertIn("503", responses, (path, method))
         for path in ("/api/v1/overview", "/api/v1/opportunities", "/api/v1/opportunities/{opportunity_id}"):
             mode = [p for p in contract["paths"][path]["get"]["parameters"] if p["name"] == "mode"]
             self.assertEqual([(m["in"], m["required"], m["schema"].get("enum")) for m in mode],

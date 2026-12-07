@@ -1,26 +1,32 @@
-"""UI 2.0 只读 API 的应用定义（M2 / M3-A）。
+"""UI 2.0 只读 API 的应用定义（M2 / M3-A / M4-A）。
 
-只有 GET：契约接口、`/openapi.json`，以及同源提供 frontend/dist 的静态文件。
+契约接口、`/openapi.json`，以及同源提供 frontend/dist 的静态文件。
 业务接口必须显式传 mode：demo 只读合成样例；real 只读启动时指定的冻结快照、批次库与运营库，
 不接收请求指定的路径，不可用时给出原因，不退回样例。
+M4 起可叠加显式 --admin-config 提供独立可写工作台的管理与调度 API（/api/v1/admin/*）：
+写入校验 Host、同源、CSRF 与 JSON，未配置管理时一律 503 拒写并报能力。
 静态缺失、路径穿越与未知 API 路径一律返回 JSON 错误，不回退到 index.html。
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
+import secrets
 import uuid
 from datetime import datetime
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Path as PathParam, Query, Request
+from fastapi import FastAPI, Header, Path as PathParam, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import demo, real
+from . import admin, demo, real
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
@@ -375,6 +381,360 @@ class Metrics(BaseModel):
     meta: Meta
 
 
+# ---------------------------------------------------------------- M4-A 管理与调度（/api/v1/admin/*）
+
+AdminPathType = Literal["procurement", "creator"]
+AdminRunStatus = str
+
+
+class AdminMeta(BaseModel):
+    mode: Literal["admin"]
+    as_of: str
+
+
+class SchedulerState(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    automatic: bool
+    interval_seconds: int | None
+    state: Literal["running", "disabled"]
+    last_tick_at: str | None
+    last_error: str | None
+
+
+class Capability(BaseModel):
+    """能力发现：未配置管理时 write_enabled=false，写端点全部 503。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    write_enabled: bool
+    reason_code: str | None
+    reason: str | None
+    csrf_token: str | None
+    replay_only: bool | None
+    scheduler: SchedulerState
+    scouts: int | None
+
+
+class CapabilityData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    data: Capability
+    meta: AdminMeta
+
+
+class ScoutVersionRef(BaseModel):
+    version_id: str
+    version_num: int
+    version_tag: str
+
+
+class CollectionRunSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    scout_id: str
+    version_id: str
+    version_tag: str
+    kind: Literal["collection"]
+    trigger_kind: str
+    origin_trigger: str | None
+    retry_of_run_id: str | None
+    status: AdminRunStatus
+    created_at: str
+    started_at: str | None
+    finished_at: str | None
+    item_count: int
+    error: str | None
+
+
+class AdminScoutItem(BaseModel):
+    """配置启用、调度启用与运行中三个状态分列；没有记录时为 null 或 unknown。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scout_id: str
+    name: str
+    path_type: AdminPathType
+    scout_status: str
+    version: ScoutVersionRef | None
+    config_enabled: bool | None
+    schedule_enabled: bool | None
+    schedule_state: str | None
+    running: bool
+    next_run_at: str | None
+    last_run: CollectionRunSummary | None
+    last_run_status: str
+    discovered_count: int
+
+
+class AdminScoutsData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    enabled: int
+    schedule_enabled: int
+    items: list[AdminScoutItem]
+
+
+class AdminScouts(BaseModel):
+    data: AdminScoutsData
+    meta: AdminMeta
+
+
+class VersionView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version_id: str
+    version_num: int
+    version_tag: str
+    change_note: str
+    created_at: str
+    run_count: int
+    config: dict
+
+
+class ScheduleView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scout_id: str
+    version_id: str
+    enabled: bool
+    timezone: str
+    frequency: Literal["interval", "daily"]
+    interval_minutes: int | None
+    daily_at: str | None
+    budget_requests: int
+    page_size: int
+    next_run_at: str | None
+    state: str
+    updated_at: str
+    updated_by: str
+
+
+class AdminScoutDetail(AdminScoutItem):
+    versions: list[VersionView]
+    active_version_id: str | None
+    schedule: ScheduleView | None
+
+
+class AdminScoutDetailEnvelope(BaseModel):
+    data: AdminScoutDetail
+    meta: AdminMeta
+
+
+class VersionsData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[VersionView]
+
+
+class VersionsEnvelope(BaseModel):
+    data: VersionsData
+    meta: AdminMeta
+
+
+class RunsData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total_recent: int
+    items: list[CollectionRunSummary]
+
+
+class RunsEnvelope(BaseModel):
+    data: RunsData
+    meta: AdminMeta
+
+
+class ScheduleRunFailure(BaseModel):
+    """定时增量运行的失败摘要；与 M3 只读视图的 RunFailure 是不同组件，避免契约重名。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    failed_steps: int
+    sources: list[str]
+
+
+class ScheduleStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    step_id: int
+    source: str
+    video_id: str
+    status: str
+    cursor_before: str
+    cursor_after: str
+    requests: int
+    new_comments: int
+    late_comments: int
+    at: str
+    message: str
+
+
+class ScheduleRunSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    scout_id: str
+    version_id: str
+    kind: Literal["increment"]
+    trigger_kind: str
+    retry_of: str | None
+    planned_for: str
+    started_at: str
+    finished_at: str | None
+    status: str
+    requests: int
+    note: str
+    failure: ScheduleRunFailure
+
+
+class ScheduleRunDetail(ScheduleRunSummary):
+    steps: list[ScheduleStep]
+
+
+class CollectionRunDetail(CollectionRunSummary):
+    connector: str
+    data_class: str
+    window_mode: str
+    window_from: str | None
+    window_to: str | None
+    evaluated_at: str
+    evaluated_at_mode: str
+    observed_at: str
+    input_ref: str | None
+    evidence_count: int
+    auth_status: str | None
+    auth_reason: str | None
+
+
+AdminRunDetail = CollectionRunDetail | ScheduleRunDetail
+
+
+class RunDetailEnvelope(BaseModel):
+    data: AdminRunDetail
+    meta: AdminMeta
+
+
+class RunItemView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_key: str
+    title: str | None
+    status: str | None
+    final_outcome: str | None
+    profile_only: bool | None
+    evidence_count: int | None
+
+
+class RunItemsData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    total: int
+    items: list[RunItemView]
+
+
+class RunItemsEnvelope(BaseModel):
+    data: RunItemsData
+    meta: AdminMeta
+
+
+class ScheduleData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schedule: ScheduleView | None
+
+
+class ScheduleEnvelope(BaseModel):
+    data: ScheduleData
+    meta: AdminMeta
+
+
+class ScheduleRunsData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[ScheduleRunSummary]
+
+
+class ScheduleRunsEnvelope(BaseModel):
+    data: ScheduleRunsData
+    meta: AdminMeta
+
+
+class TickResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    checked_at: str
+    executed: int
+    runs: list[ScheduleRunSummary]
+
+
+class TickEnvelope(BaseModel):
+    data: TickResult
+    meta: AdminMeta
+
+
+class ScoutCreateBody(BaseModel):
+    """请求只接受白名单字段；config 里的文件字段沿用来源校验回写，不接受路径控制。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    path_type: AdminPathType
+    source_id: str = Field(min_length=1, max_length=100)
+    config: dict = Field(default_factory=dict)
+    change_note: str | None = Field(default=None, max_length=500)
+
+
+class ScoutEditBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    config: dict
+    source_id: str | None = Field(default=None, max_length=100,
+                                  description="缺省沿用当前最新版本的来源；给出时改为该来源并重新校验")
+    base_version_id: str = Field(min_length=1, max_length=64,
+                                 description="必填：编辑所基于的版本；缺省拒绝（不静默覆盖），"
+                                             "不等于当前最新版本时返回 409")
+    change_note: str | None = Field(default=None, max_length=500)
+
+
+class ScoutStatusBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["draft", "enabled"]
+
+
+class RunCreateBody(BaseModel):
+    """手动运行：不接受 input_override 与 trigger_kind，输入一律用来源默认值。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version_id: str | None = Field(default=None, max_length=64)
+    window_from: str | None = Field(default=None, max_length=32)
+    window_to: str | None = Field(default=None, max_length=32)
+    evaluated_at: str | None = Field(default=None, max_length=32)
+
+
+class ScheduleSaveBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    timezone: str = Field(min_length=1, max_length=64)
+    frequency: Literal["interval", "daily"]
+    interval_minutes: int | None = Field(default=None, ge=1, le=1440)
+    daily_at: str | None = Field(default=None, max_length=5)
+    budget_requests: int = Field(ge=1, le=100)
+    page_size: int = Field(ge=1, le=100)
+    operator: str = Field(min_length=1, max_length=100)
+
+
+class SchedulePauseBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    operator: str = Field(min_length=1, max_length=100)
+
+
 class ApiError(Exception):
     """带契约错误码的 HTTP 错误。"""
 
@@ -396,6 +756,13 @@ REAL_RESPONSES = {**ERROR_RESPONSES, 503: {"model": ErrorBody, "description": "�
 
 def _as_of() -> str:
     return demo.AS_OF.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def payload_digest(payload) -> str:
+    """幂等键绑定的请求摘要：规范化 JSON 的 sha256，同键不同载荷即可判 409。"""
+
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def resolve_static(dist: Path, path: str) -> Path | None:
@@ -443,17 +810,69 @@ def _paginate(rows: list[dict], *, page: int, page_size: int, sort: str, order: 
 
 
 def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEND_DIST,
-               real_config: Path | None = None) -> FastAPI:
+               real_config: Path | None = None, admin_config: Path | None = None) -> FastAPI:
     sources = real.load_sources(real_config)
+    admin_state: admin.Admin | None = None
+    if admin_config is not None:
+        cfg = admin.load_admin_config(admin_config)
+        admin.check_no_overlap(cfg, admin.frozen_paths(sources))
+        admin_state = admin.Admin(cfg)
     app = FastAPI(
         title="Pigsy Scout UI 2.0 API",
         version="v1",
-        description="内部商机探测与验证工作台的只读 API。业务接口必须显式传 mode："
-                    "demo 为合成样例；real 只读启动时指定的冻结快照与数据库，不可用时返回 503 并说明原因。",
+        description="内部商机探测与验证工作台的 API。业务接口必须显式传 mode："
+                    "demo 为合成样例；real 只读启动时指定的冻结快照与数据库，不可用时返回 503 并说明原因。"
+                    "另提供 /api/v1/admin/* 管理与调度接口：仅在启动时显式给 --admin-config 指定独立可写"
+                    "工作台后可写，写入校验 Host、同源、CSRF 与 JSON；未配置时一律 503 拒写。",
         openapi_url="/openapi.json",
         docs_url=None,
         redoc_url=None,
     )
+    app.state.admin = admin_state  # 未配置时为 None；测试与诊断用
+
+    # 先注册管理防护（在 request_id 中间件内侧，错误响应仍带 request_id）；再注册的 assign_request_id 在外层。
+    # 管理接口读取也查 Host；写入另查严格同源（scheme + 主机 + 端口）、CSRF 与 JSON。
+    @app.middleware("http")
+    async def admin_guard(request: Request, call_next):
+        if request.url.path.startswith(admin.ADMIN_PREFIX + "/"):
+            host = request.headers.get("host", "")
+            host_err = admin.host_error(host)
+            if host_err:
+                return JSONResponse(status_code=403, content=error_body(
+                    403, host_err, "Host 不是本机回环地址（或格式非法）：管理接口只接受 127.0.0.1 / localhost / [::1]"))
+            if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+                if admin_state is None:
+                    return JSONResponse(status_code=503, content=error_body(
+                        503, "admin_not_configured", admin.REASONS["admin_not_configured"]))
+                origin = request.headers.get("origin")
+                if origin is None:
+                    referer = request.headers.get("referer")
+                    if referer:
+                        try:
+                            parts = urlsplit(referer)
+                            origin = f"{parts.scheme}://{parts.netloc}" if parts.scheme else ""
+                        except ValueError:
+                            origin = referer  # 畸形值交由 origin_error 判定
+                origin_err = admin.origin_error(origin or "", host, request_scheme=request.url.scheme,
+                                                required=True)
+                if origin_err:
+                    text = ("写入必须携带有效 Origin 或 Referer 且与其同源"
+                            if origin_err == "origin_required"
+                            else "Origin / Referer 与服务不同源或 scheme 不符（或格式非法）：管理写入只接受"
+                                 "与实际请求 scheme 一致的同源请求")
+                    return JSONResponse(status_code=403, content=error_body(403, origin_err, text))
+                token = request.headers.get("x-csrf-token", "")
+                if not token:
+                    return JSONResponse(status_code=403, content=error_body(
+                        403, "csrf_required", "缺少 X-CSRF-Token 头：先从 GET /api/v1/admin/capability 获取"))
+                if not secrets.compare_digest(token, admin_state.csrf_token):
+                    return JSONResponse(status_code=403, content=error_body(
+                        403, "csrf_invalid", "X-CSRF-Token 不正确：重新读取 /api/v1/admin/capability"))
+                media = request.headers.get("content-type", "").split(";")[0].strip().lower()
+                if media != "application/json":
+                    return JSONResponse(status_code=415, content=error_body(
+                        415, "json_required", "写入请求必须是 application/json 对象"))
+        return await call_next(request)
 
     @app.middleware("http")
     async def assign_request_id(request: Request, call_next):
@@ -474,6 +893,10 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
     @app.exception_handler(real.RealError)
     async def real_error_handler(request: Request, exc: real.RealError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content=error_body(exc.status_code, exc.code, str(exc)))
+
+    @app.exception_handler(admin.AdminError)
+    async def admin_error_handler(request: Request, exc: admin.AdminError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status_code, content=error_body(exc.status_code, exc.code, exc.message))
 
     @app.exception_handler(RequestValidationError)
     async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -566,6 +989,183 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
         data = real.metrics_report(real.load(sources, batch_id=batch_id, source=source, config_version=config_version),
                                    batch_id=batch_id, source=source, config_version=config_version)
         return {"data": data, "meta": {"mode": "real", "as_of": data["as_of"]}}
+
+    # ---------------------------------------------------------------- M4-A 管理与调度（读取）
+
+    ADMIN_RESPONSES = {
+        **ERROR_RESPONSES,
+        403: {"model": ErrorBody, "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"},
+        415: {"model": ErrorBody, "description": "写入请求不是 application/json"},
+        503: {"model": ErrorBody, "description": "管理未配置或写锁被占用：只读服务不提供管理能力"},
+    }
+    RUNS_RESPONSES = {**ADMIN_RESPONSES, 409: {"model": ErrorBody,
+                                               "description": "已有进行中的运行 / 版本冲突 / 幂等键已被占用"}}
+    IDEMPOTENCY_DOC = ("可选幂等键（1–128 字符）：执行前原子占位并绑定请求摘要。同键重放返回原运行的当前"
+                       "状态，绝不再次执行；同键不同载荷 409；中断后重启按占位解析唯一结局。"
+                       "重新提交意图必须换新键。不带键按旧客户端处理（仅 409 在途保护）")
+
+    def admin_meta() -> dict:
+        return {"mode": "admin", "as_of": admin.read_time()}
+
+    def _require_admin() -> admin.Admin:
+        if admin_state is None:
+            raise admin.not_configured()
+        return admin_state
+
+    @app.get(f"{admin.ADMIN_PREFIX}/capability", response_model=CapabilityData, responses=ERROR_RESPONSES)
+    async def admin_capability() -> dict:
+        # 能力端点永远可读：未配置管理时也告诉前端「写已禁用」及其原因
+        if admin_state is None:
+            data = {"write_enabled": False, "reason_code": "admin_not_configured",
+                    "reason": admin.REASONS["admin_not_configured"], "csrf_token": None, "replay_only": None,
+                    "scheduler": {"automatic": False, "interval_seconds": None, "state": "disabled",
+                                  "last_tick_at": None, "last_error": None},
+                    "scouts": None}
+        else:
+            data = admin_state.capability()
+        return {"data": data, "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/scouts", response_model=AdminScouts, responses=ADMIN_RESPONSES)
+    async def admin_scouts() -> dict:
+        return {"data": _require_admin().scouts(), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}", response_model=AdminScoutDetailEnvelope,
+             responses=ADMIN_RESPONSES)
+    async def admin_scout_detail(
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().scout_detail(scout_id), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/versions", response_model=VersionsEnvelope,
+             responses=ADMIN_RESPONSES)
+    async def admin_scout_versions(
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().versions(scout_id), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/runs", response_model=RunsEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_scout_runs(
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+        limit: int = Query(default=admin.RUNS_PAGE_DEFAULT, ge=1, le=admin.MAX_PAGE, description="返回最近多少条"),
+    ) -> dict:
+        return {"data": _require_admin().runs(scout_id, limit=limit), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/schedule", response_model=ScheduleEnvelope,
+             responses=ADMIN_RESPONSES)
+    async def admin_scout_schedule(
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().schedule_view(scout_id), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/schedule/runs", response_model=ScheduleRunsEnvelope,
+             responses=ADMIN_RESPONSES)
+    async def admin_scout_schedule_runs(
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().schedule_runs(scout_id), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/runs/{{run_id}}", response_model=RunDetailEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_run_detail(
+        run_id: str = PathParam(min_length=1, max_length=64,
+                                description="运行 id：run-* 为采集运行，sch-* 为定时增量（含步骤）"),
+    ) -> dict:
+        return {"data": _require_admin().run_detail(run_id), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/runs/{{run_id}}/items", response_model=RunItemsEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_run_items(
+        run_id: str = PathParam(min_length=1, max_length=64, description="采集运行 id（run-*）"),
+    ) -> dict:
+        return {"data": _require_admin().run_items(run_id), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/runs/{{run_id}}/steps", response_model=RunDetailEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_run_steps(
+        run_id: str = PathParam(min_length=1, max_length=64, description="定时增量运行 id（sch-*）"),
+    ) -> dict:
+        return {"data": _require_admin().run_detail(run_id), "meta": admin_meta()}
+
+    # ---------------------------------------------------------------- M4-A 管理与调度（写入；经写保护中间件）
+
+    @app.post(f"{admin.ADMIN_PREFIX}/scouts", response_model=AdminScoutDetailEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_create_scout(body: ScoutCreateBody) -> dict:
+        return {"data": _require_admin().create_scout(body.model_dump()), "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}", response_model=AdminScoutDetailEnvelope,
+              responses=RUNS_RESPONSES)
+    async def admin_edit_scout(
+        body: ScoutEditBody,
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().edit_scout(scout_id, body.model_dump()), "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/status", response_model=AdminScoutDetailEnvelope,
+              responses=ADMIN_RESPONSES)
+    async def admin_scout_status(
+        body: ScoutStatusBody,
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().set_status(scout_id, body.status), "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/runs", response_model=RunDetailEnvelope,
+              responses=RUNS_RESPONSES)
+    async def admin_start_run(
+        body: RunCreateBody,
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=1, max_length=128,
+                                             description=IDEMPOTENCY_DOC),
+    ) -> dict:
+        return {"data": _require_admin().start_manual_run(
+            scout_id, body.model_dump(),
+            idem_scope=f"/api/v1/admin/scouts/{scout_id}/runs", idem_key=idempotency_key,
+            idem_digest=payload_digest(body.model_dump())), "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/runs/{{run_id}}/retry", response_model=RunDetailEnvelope,
+              responses=RUNS_RESPONSES)
+    async def admin_retry_run(
+        run_id: str = PathParam(min_length=1, max_length=64, description="运行 id（采集或定时增量）"),
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=1, max_length=128,
+                                             description=IDEMPOTENCY_DOC),
+    ) -> dict:
+        return {"data": _require_admin().retry_run(run_id, idem_scope="/api/v1/admin/runs/retry",
+                                                   idem_key=idempotency_key,
+                                                   idem_digest=payload_digest({"run_id": run_id})),
+                "meta": admin_meta()}
+
+    @app.put(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/schedule", response_model=ScheduleEnvelope,
+             responses=ADMIN_RESPONSES)
+    async def admin_save_schedule(
+        body: ScheduleSaveBody,
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().save_schedule(scout_id, body.model_dump()), "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/schedule/pause", response_model=ScheduleEnvelope,
+              responses=ADMIN_RESPONSES)
+    async def admin_pause_schedule(
+        body: SchedulePauseBody,
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().pause_resume(scout_id, enabled=False, operator=body.operator),
+                "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/scouts/{{scout_id}}/schedule/resume", response_model=ScheduleEnvelope,
+              responses=ADMIN_RESPONSES)
+    async def admin_resume_schedule(
+        body: SchedulePauseBody,
+        scout_id: str = PathParam(min_length=1, max_length=64, description="Scout id"),
+    ) -> dict:
+        return {"data": _require_admin().pause_resume(scout_id, enabled=True, operator=body.operator),
+                "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/scheduler/tick", response_model=TickEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_scheduler_tick() -> dict:
+        """手动检查到点计划并真正执行（与进程内循环同一入口）；只认领一次，重复到点只跑一次。"""
+
+        return {"data": _require_admin().tick_now(), "meta": admin_meta()}
+
+    @app.on_event("shutdown")
+    async def shutdown_admin() -> None:
+        if admin_state is not None:
+            admin_state.shutdown()
 
     # 兜底路由放在最后：未知 API 路径与静态文件都在这里判定，绝不回退 HTML。
     # 前端以 /app/ 为 base：/app/<文件> 直接对应 dist/<文件>；不是文件、且不在 /app/assets/ 下、也不带扩展名的

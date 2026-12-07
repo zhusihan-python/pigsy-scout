@@ -4,6 +4,268 @@
  */
 
 export interface paths {
+    "/api/v1/admin/capability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Capability */
+        get: operations["admin_capability_api_v1_admin_capability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Run Detail */
+        get: operations["admin_run_detail_api_v1_admin_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/runs/{run_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Run Items */
+        get: operations["admin_run_items_api_v1_admin_runs__run_id__items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/runs/{run_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Retry Run */
+        post: operations["admin_retry_run_api_v1_admin_runs__run_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/runs/{run_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Run Steps */
+        get: operations["admin_run_steps_api_v1_admin_runs__run_id__steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scheduler/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Scheduler Tick
+         * @description 手动检查到点计划并真正执行（与进程内循环同一入口）；只认领一次，重复到点只跑一次。
+         */
+        post: operations["admin_scheduler_tick_api_v1_admin_scheduler_tick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Scouts */
+        get: operations["admin_scouts_api_v1_admin_scouts_get"];
+        put?: never;
+        /** Admin Create Scout */
+        post: operations["admin_create_scout_api_v1_admin_scouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts/{scout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Scout Detail */
+        get: operations["admin_scout_detail_api_v1_admin_scouts__scout_id__get"];
+        put?: never;
+        /** Admin Edit Scout */
+        post: operations["admin_edit_scout_api_v1_admin_scouts__scout_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts/{scout_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Scout Runs */
+        get: operations["admin_scout_runs_api_v1_admin_scouts__scout_id__runs_get"];
+        put?: never;
+        /** Admin Start Run */
+        post: operations["admin_start_run_api_v1_admin_scouts__scout_id__runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts/{scout_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Scout Schedule */
+        get: operations["admin_scout_schedule_api_v1_admin_scouts__scout_id__schedule_get"];
+        /** Admin Save Schedule */
+        put: operations["admin_save_schedule_api_v1_admin_scouts__scout_id__schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts/{scout_id}/schedule/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Pause Schedule */
+        post: operations["admin_pause_schedule_api_v1_admin_scouts__scout_id__schedule_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts/{scout_id}/schedule/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Resume Schedule */
+        post: operations["admin_resume_schedule_api_v1_admin_scouts__scout_id__schedule_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts/{scout_id}/schedule/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Scout Schedule Runs */
+        get: operations["admin_scout_schedule_runs_api_v1_admin_scouts__scout_id__schedule_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts/{scout_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Scout Status */
+        post: operations["admin_scout_status_api_v1_admin_scouts__scout_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scouts/{scout_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Scout Versions */
+        get: operations["admin_scout_versions_api_v1_admin_scouts__scout_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -110,6 +372,105 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminMeta */
+        AdminMeta: {
+            /** As Of */
+            as_of: string;
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "admin";
+        };
+        /** AdminScoutDetail */
+        AdminScoutDetail: {
+            /** Active Version Id */
+            active_version_id: string | null;
+            /** Config Enabled */
+            config_enabled: boolean | null;
+            /** Discovered Count */
+            discovered_count: number;
+            last_run: components["schemas"]["CollectionRunSummary"] | null;
+            /** Last Run Status */
+            last_run_status: string;
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at: string | null;
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            /** Running */
+            running: boolean;
+            schedule: components["schemas"]["ScheduleView"] | null;
+            /** Schedule Enabled */
+            schedule_enabled: boolean | null;
+            /** Schedule State */
+            schedule_state: string | null;
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Status */
+            scout_status: string;
+            version: components["schemas"]["ScoutVersionRef"] | null;
+            /** Versions */
+            versions: components["schemas"]["VersionView"][];
+        };
+        /** AdminScoutDetailEnvelope */
+        AdminScoutDetailEnvelope: {
+            data: components["schemas"]["AdminScoutDetail"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /**
+         * AdminScoutItem
+         * @description 配置启用、调度启用与运行中三个状态分列；没有记录时为 null 或 unknown。
+         */
+        AdminScoutItem: {
+            /** Config Enabled */
+            config_enabled: boolean | null;
+            /** Discovered Count */
+            discovered_count: number;
+            last_run: components["schemas"]["CollectionRunSummary"] | null;
+            /** Last Run Status */
+            last_run_status: string;
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at: string | null;
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            /** Running */
+            running: boolean;
+            /** Schedule Enabled */
+            schedule_enabled: boolean | null;
+            /** Schedule State */
+            schedule_state: string | null;
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Status */
+            scout_status: string;
+            version: components["schemas"]["ScoutVersionRef"] | null;
+        };
+        /** AdminScouts */
+        AdminScouts: {
+            data: components["schemas"]["AdminScoutsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** AdminScoutsData */
+        AdminScoutsData: {
+            /** Enabled */
+            enabled: number;
+            /** Items */
+            items: components["schemas"]["AdminScoutItem"][];
+            /** Schedule Enabled */
+            schedule_enabled: number;
+            /** Total */
+            total: number;
+        };
         /** BatchMetrics */
         BatchMetrics: {
             /** Batch Id */
@@ -181,6 +542,122 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable";
+        };
+        /**
+         * Capability
+         * @description 能力发现：未配置管理时 write_enabled=false，写端点全部 503。
+         */
+        Capability: {
+            /** Csrf Token */
+            csrf_token: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Replay Only */
+            replay_only: boolean | null;
+            scheduler: components["schemas"]["SchedulerState"];
+            /** Scouts */
+            scouts: number | null;
+            /** Write Enabled */
+            write_enabled: boolean;
+        };
+        /** CapabilityData */
+        CapabilityData: {
+            data: components["schemas"]["Capability"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** CollectionRunDetail */
+        CollectionRunDetail: {
+            /** Auth Reason */
+            auth_reason: string | null;
+            /** Auth Status */
+            auth_status: string | null;
+            /** Connector */
+            connector: string;
+            /** Created At */
+            created_at: string;
+            /** Data Class */
+            data_class: string;
+            /** Error */
+            error: string | null;
+            /** Evaluated At */
+            evaluated_at: string;
+            /** Evaluated At Mode */
+            evaluated_at_mode: string;
+            /** Evidence Count */
+            evidence_count: number;
+            /** Finished At */
+            finished_at: string | null;
+            /** Input Ref */
+            input_ref: string | null;
+            /** Item Count */
+            item_count: number;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "collection";
+            /** Observed At */
+            observed_at: string;
+            /** Origin Trigger */
+            origin_trigger: string | null;
+            /** Retry Of Run Id */
+            retry_of_run_id: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Scout Id */
+            scout_id: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+            /** Trigger Kind */
+            trigger_kind: string;
+            /** Version Id */
+            version_id: string;
+            /** Version Tag */
+            version_tag: string;
+            /** Window From */
+            window_from: string | null;
+            /** Window Mode */
+            window_mode: string;
+            /** Window To */
+            window_to: string | null;
+        };
+        /** CollectionRunSummary */
+        CollectionRunSummary: {
+            /** Created At */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Item Count */
+            item_count: number;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "collection";
+            /** Origin Trigger */
+            origin_trigger: string | null;
+            /** Retry Of Run Id */
+            retry_of_run_id: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Scout Id */
+            scout_id: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+            /** Trigger Kind */
+            trigger_kind: string;
+            /** Version Id */
+            version_id: string;
+            /** Version Tag */
+            version_tag: string;
         };
         /** DecisionRecord */
         DecisionRecord: {
@@ -578,12 +1055,264 @@ export interface components {
             /** Total Scouts */
             total_scouts: number | null;
         };
+        /**
+         * RunCreateBody
+         * @description 手动运行：不接受 input_override 与 trigger_kind，输入一律用来源默认值。
+         */
+        RunCreateBody: {
+            /** Evaluated At */
+            evaluated_at?: string | null;
+            /** Version Id */
+            version_id?: string | null;
+            /** Window From */
+            window_from?: string | null;
+            /** Window To */
+            window_to?: string | null;
+        };
+        /** RunDetailEnvelope */
+        RunDetailEnvelope: {
+            /** Data */
+            data: components["schemas"]["CollectionRunDetail"] | components["schemas"]["ScheduleRunDetail"];
+            meta: components["schemas"]["AdminMeta"];
+        };
         /** RunFailure */
         RunFailure: {
             /** Failed Steps */
             failed_steps: number;
             /** Sources */
             sources: string[];
+        };
+        /** RunItemView */
+        RunItemView: {
+            /** Evidence Count */
+            evidence_count: number | null;
+            /** Final Outcome */
+            final_outcome: string | null;
+            /** Item Key */
+            item_key: string;
+            /** Profile Only */
+            profile_only: boolean | null;
+            /** Status */
+            status: string | null;
+            /** Title */
+            title: string | null;
+        };
+        /** RunItemsData */
+        RunItemsData: {
+            /** Items */
+            items: components["schemas"]["RunItemView"][];
+            /** Run Id */
+            run_id: string;
+            /** Total */
+            total: number;
+        };
+        /** RunItemsEnvelope */
+        RunItemsEnvelope: {
+            data: components["schemas"]["RunItemsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** RunsData */
+        RunsData: {
+            /** Items */
+            items: components["schemas"]["CollectionRunSummary"][];
+            /** Total Recent */
+            total_recent: number;
+        };
+        /** RunsEnvelope */
+        RunsEnvelope: {
+            data: components["schemas"]["RunsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** ScheduleData */
+        ScheduleData: {
+            schedule: components["schemas"]["ScheduleView"] | null;
+        };
+        /** ScheduleEnvelope */
+        ScheduleEnvelope: {
+            data: components["schemas"]["ScheduleData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** SchedulePauseBody */
+        SchedulePauseBody: {
+            /** Operator */
+            operator: string;
+        };
+        /** ScheduleRunDetail */
+        ScheduleRunDetail: {
+            failure: components["schemas"]["ScheduleRunFailure"];
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "increment";
+            /** Note */
+            note: string;
+            /** Planned For */
+            planned_for: string;
+            /** Requests */
+            requests: number;
+            /** Retry Of */
+            retry_of: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Scout Id */
+            scout_id: string;
+            /** Started At */
+            started_at: string;
+            /** Status */
+            status: string;
+            /** Steps */
+            steps: components["schemas"]["ScheduleStep"][];
+            /** Trigger Kind */
+            trigger_kind: string;
+            /** Version Id */
+            version_id: string;
+        };
+        /**
+         * ScheduleRunFailure
+         * @description 定时增量运行的失败摘要；与 M3 只读视图的 RunFailure 是不同组件，避免契约重名。
+         */
+        ScheduleRunFailure: {
+            /** Failed Steps */
+            failed_steps: number;
+            /** Sources */
+            sources: string[];
+        };
+        /** ScheduleRunSummary */
+        ScheduleRunSummary: {
+            failure: components["schemas"]["ScheduleRunFailure"];
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "increment";
+            /** Note */
+            note: string;
+            /** Planned For */
+            planned_for: string;
+            /** Requests */
+            requests: number;
+            /** Retry Of */
+            retry_of: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Scout Id */
+            scout_id: string;
+            /** Started At */
+            started_at: string;
+            /** Status */
+            status: string;
+            /** Trigger Kind */
+            trigger_kind: string;
+            /** Version Id */
+            version_id: string;
+        };
+        /** ScheduleRunsData */
+        ScheduleRunsData: {
+            /** Items */
+            items: components["schemas"]["ScheduleRunSummary"][];
+        };
+        /** ScheduleRunsEnvelope */
+        ScheduleRunsEnvelope: {
+            data: components["schemas"]["ScheduleRunsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** ScheduleSaveBody */
+        ScheduleSaveBody: {
+            /** Budget Requests */
+            budget_requests: number;
+            /** Daily At */
+            daily_at?: string | null;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "interval" | "daily";
+            /** Interval Minutes */
+            interval_minutes?: number | null;
+            /** Operator */
+            operator: string;
+            /** Page Size */
+            page_size: number;
+            /** Timezone */
+            timezone: string;
+        };
+        /** ScheduleStep */
+        ScheduleStep: {
+            /** At */
+            at: string;
+            /** Cursor After */
+            cursor_after: string;
+            /** Cursor Before */
+            cursor_before: string;
+            /** Late Comments */
+            late_comments: number;
+            /** Message */
+            message: string;
+            /** New Comments */
+            new_comments: number;
+            /** Requests */
+            requests: number;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Step Id */
+            step_id: number;
+            /** Video Id */
+            video_id: string;
+        };
+        /** ScheduleView */
+        ScheduleView: {
+            /** Budget Requests */
+            budget_requests: number;
+            /** Daily At */
+            daily_at: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "interval" | "daily";
+            /** Interval Minutes */
+            interval_minutes: number | null;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Page Size */
+            page_size: number;
+            /** Scout Id */
+            scout_id: string;
+            /** State */
+            state: string;
+            /** Timezone */
+            timezone: string;
+            /** Updated At */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string;
+            /** Version Id */
+            version_id: string;
+        };
+        /** SchedulerState */
+        SchedulerState: {
+            /** Automatic */
+            automatic: boolean;
+            /** Interval Seconds */
+            interval_seconds: number | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Tick At */
+            last_tick_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "disabled";
         };
         /**
          * Scout
@@ -610,6 +1339,56 @@ export interface components {
             scout_status: string;
             version: components["schemas"]["ScoutVersion"] | null;
         };
+        /**
+         * ScoutCreateBody
+         * @description 请求只接受白名单字段；config 里的文件字段沿用来源校验回写，不接受路径控制。
+         */
+        ScoutCreateBody: {
+            /** Change Note */
+            change_note?: string | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            /** Source Id */
+            source_id: string;
+        };
+        /** ScoutEditBody */
+        ScoutEditBody: {
+            /**
+             * Base Version Id
+             * @description 必填：编辑所基于的版本；缺省拒绝（不静默覆盖），不等于当前最新版本时返回 409
+             */
+            base_version_id: string;
+            /** Change Note */
+            change_note?: string | null;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Source Id
+             * @description 缺省沿用当前最新版本的来源；给出时改为该来源并重新校验
+             */
+            source_id?: string | null;
+        };
+        /** ScoutStatusBody */
+        ScoutStatusBody: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "enabled";
+        };
         /** ScoutVersion */
         ScoutVersion: {
             /** Version Id */
@@ -618,6 +1397,15 @@ export interface components {
             version_num: number;
             /** Version Tag */
             version_tag: string | null;
+        };
+        /** ScoutVersionRef */
+        ScoutVersionRef: {
+            /** Version Id */
+            version_id: string;
+            /** Version Num */
+            version_num: number;
+            /** Version Tag */
+            version_tag: string;
         };
         /** Scouts */
         Scouts: {
@@ -715,6 +1503,20 @@ export interface components {
             /** Task Id */
             task_id: number;
         };
+        /** TickEnvelope */
+        TickEnvelope: {
+            data: components["schemas"]["TickResult"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** TickResult */
+        TickResult: {
+            /** Checked At */
+            checked_at: string;
+            /** Executed */
+            executed: number;
+            /** Runs */
+            runs: components["schemas"]["ScheduleRunSummary"][];
+        };
         /** TotalMetrics */
         TotalMetrics: {
             /** Attribution */
@@ -776,6 +1578,35 @@ export interface components {
             /** Quote Immature */
             quote_immature: number;
         };
+        /** VersionView */
+        VersionView: {
+            /** Change Note */
+            change_note: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Created At */
+            created_at: string;
+            /** Run Count */
+            run_count: number;
+            /** Version Id */
+            version_id: string;
+            /** Version Num */
+            version_num: number;
+            /** Version Tag */
+            version_tag: string;
+        };
+        /** VersionsData */
+        VersionsData: {
+            /** Items */
+            items: components["schemas"]["VersionView"][];
+        };
+        /** VersionsEnvelope */
+        VersionsEnvelope: {
+            data: components["schemas"]["VersionsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
     };
     responses: never;
     parameters: never;
@@ -785,6 +1616,1323 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    admin_capability_api_v1_admin_capability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityData"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_run_detail_api_v1_admin_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 运行 id：run-* 为采集运行，sch-* 为定时增量（含步骤） */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_run_items_api_v1_admin_runs__run_id__items_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 采集运行 id（run-*） */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunItemsEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_retry_run_api_v1_admin_runs__run_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 可选幂等键（1–128 字符）：执行前原子占位并绑定请求摘要。同键重放返回原运行的当前状态，绝不再次执行；同键不同载荷 409；中断后重启按占位解析唯一结局。重新提交意图必须换新键。不带键按旧客户端处理（仅 409 在途保护） */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                /** @description 运行 id（采集或定时增量） */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 已有进行中的运行 / 版本冲突 / 幂等键已被占用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_run_steps_api_v1_admin_runs__run_id__steps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 定时增量运行 id（sch-*） */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_scheduler_tick_api_v1_admin_scheduler_tick_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_scouts_api_v1_admin_scouts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminScouts"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_create_scout_api_v1_admin_scouts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoutCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminScoutDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_scout_detail_api_v1_admin_scouts__scout_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminScoutDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_edit_scout_api_v1_admin_scouts__scout_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoutEditBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminScoutDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 已有进行中的运行 / 版本冲突 / 幂等键已被占用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_scout_runs_api_v1_admin_scouts__scout_id__runs_get: {
+        parameters: {
+            query?: {
+                /** @description 返回最近多少条 */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_start_run_api_v1_admin_scouts__scout_id__runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 可选幂等键（1–128 字符）：执行前原子占位并绑定请求摘要。同键重放返回原运行的当前状态，绝不再次执行；同键不同载荷 409；中断后重启按占位解析唯一结局。重新提交意图必须换新键。不带键按旧客户端处理（仅 409 在途保护） */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 已有进行中的运行 / 版本冲突 / 幂等键已被占用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_scout_schedule_api_v1_admin_scouts__scout_id__schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_save_schedule_api_v1_admin_scouts__scout_id__schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleSaveBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_pause_schedule_api_v1_admin_scouts__scout_id__schedule_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePauseBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_resume_schedule_api_v1_admin_scouts__scout_id__schedule_resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePauseBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_scout_schedule_runs_api_v1_admin_scouts__scout_id__schedule_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleRunsEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_scout_status_api_v1_admin_scouts__scout_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoutStatusBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminScoutDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_scout_versions_api_v1_admin_scouts__scout_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Scout id */
+                scout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionsEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     health_api_v1_health_get: {
         parameters: {
             query?: never;

@@ -4,6 +4,9 @@ import { NotOpenPage } from '@/routes/not-open'
 import { AnalyticsPage } from '@/routes/analytics'
 import { OpportunitiesPage } from '@/routes/opportunities'
 import { ScoutsPage } from '@/routes/scouts'
+import { ScoutNewPage } from '@/routes/scout-new'
+import { ScoutDetailPage } from '@/routes/scout-detail'
+import { ScoutEditPage } from '@/routes/scout-edit'
 import { OverviewPage } from '@/routes/overview'
 
 export default function App() {
@@ -14,6 +17,9 @@ export default function App() {
           <Route index element={<OverviewPage />} />
           <Route path="opportunities" element={<OpportunitiesPage />} />
           <Route path="scouts" element={<ScoutsPage />} />
+          <Route path="scouts/new" element={<ScoutNewPage />} />
+          <Route path="scouts/:id" element={<ScoutDetailPage />} />
+          <Route path="scouts/:id/edit" element={<ScoutEditPage />} />
           <Route path="projects" element={<NotOpenPage />} />
           <Route path="resources" element={<NotOpenPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />

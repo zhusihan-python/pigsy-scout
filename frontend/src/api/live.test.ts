@@ -156,3 +156,34 @@ describe('live · 真实模式的探测、指标与详情', () => {
     expect(demo.getOpportunityDetail).toBeUndefined()
   })
 })
+
+describe('live · M4 admin 客户端写请求形状', () => {
+  it('重试必须带 JSON 空体、content-type、CSRF 与幂等头（写守卫拒绝无 body 请求：2026-12-07 浏览器补验 415）', async () => {
+    stub(
+      json({ data: { csrf_token: 'tok-1' }, meta: { mode: 'admin', as_of: '2026-12-07T06:00:00Z' } }),
+      json({ data: { run_id: 'sch-9', status: 'queued' }, meta: { mode: 'admin', as_of: '2026-12-07T06:00:00Z' } }),
+    )
+    await real.manage!.capability()
+    await real.manage!.retryRun('sch-9', 'idem-1')
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(String(url)).toContain('/api/v1/admin/runs/sch-9/retry')
+    const headers = init.headers as Record<string, string>
+    expect(headers['content-type']).toBe('application/json')
+    expect(headers['x-csrf-token']).toBe('tok-1')
+    expect(headers['idempotency-key']).toBe('idem-1')
+    expect(init.body).toBe('{}')
+  })
+  it('立即运行同样带 JSON 空体与全部写头', async () => {
+    stub(
+      json({ data: { csrf_token: 'tok-2' }, meta: { mode: 'admin', as_of: '2026-12-07T06:00:00Z' } }),
+      json({ data: { run_id: 'r-1', status: 'queued' }, meta: { mode: 'admin', as_of: '2026-12-07T06:00:00Z' } }),
+    )
+    await real.manage!.capability()
+    await real.manage!.runNow('sc-1', 'idem-2')
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(String(url)).toContain('/api/v1/admin/scouts/sc-1/runs')
+    const headers = init.headers as Record<string, string>
+    expect(headers['content-type']).toBe('application/json')
+    expect(init.body).toBe('{}')
+  })
+})

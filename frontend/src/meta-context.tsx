@@ -1,8 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Meta } from '@/api'
 
+/** 管理信封的 mode 是 admin；页头只显示 mode 与 as_of，放宽为字符串 */
+export type ReportMeta = Pick<Meta, 'as_of'> & { mode: string }
+
 export interface MetaState {
-  meta: Meta | null
+  meta: ReportMeta | null
   /** 页面最近一次读取失败，页头不再显示「读取中」 */
   failed: boolean
   /** 数据来源类别（运营数据或模拟数据），由页面随 meta 报上来 */
@@ -22,7 +25,7 @@ export function MetaProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function useReportMeta(meta: Meta | undefined, failed = false, origin: string | null = null) {
+export function useReportMeta(meta: ReportMeta | undefined, failed = false, origin: string | null = null) {
   const set = useContext(SetterContext)
   useEffect(() => {
     set({ meta: meta ?? null, failed, origin })

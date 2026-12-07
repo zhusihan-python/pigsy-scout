@@ -18,3 +18,4 @@ export const apiFor = (dataMode: DataMode): Api => (TRANSPORT === 'live' ? LIVE 
 export const api: Api = apiFor('demo')
 
 export * from './contract'
+export * from './manage'

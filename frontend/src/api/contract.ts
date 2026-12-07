@@ -2,6 +2,7 @@
 // schema.d.ts 由 openapi-typescript 生成；这里只把字符串字段收窄为契约里的枚举，
 // 并在响应到达时校验，服务返回不符合契约的数据时抛错，不回退到样例。
 import type { components } from './schema.d.ts'
+import type { AdminApi } from './manage'
 
 export type Health = components['schemas']['Health']
 export type Meta = components['schemas']['Meta']
@@ -150,6 +151,8 @@ export interface Api {
   getOpportunityDetail?: (id: string) => Promise<OpportunityDetail | RealOpportunityDetail | null>
   getScouts?: (signal?: AbortSignal) => Promise<{ data: ScoutPageView; meta: Meta }>
   getMetrics?: (signal?: AbortSignal) => Promise<{ data: MetricsView; meta: Meta }>
+  /** 仅真实模式提供；A 的 M4 契约发布前为临时形状（api/manage.ts） */
+  readonly manage?: AdminApi
 }
 
 export const isRealOverview = (data: OverviewData | RealOverviewData): data is RealOverviewData => 'data_origin' in data
@@ -173,11 +176,11 @@ export class ApiError extends Error {
   }
 }
 
-type Check = (value: unknown, path: string) => null | string
+export type Check = (value: unknown, path: string) => null | string
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-const str: Check = (v, p) => (typeof v === 'string' ? null : `${p} 应为字符串`)
+export const str: Check = (v, p) => (typeof v === 'string' ? null : `${p} 应为字符串`)
 const int: Check = (v, p) => (typeof v === 'number' && Number.isInteger(v) ? null : `${p} 应为整数`)
 const oneOf =
   (values: readonly string[]): Check =>
@@ -185,7 +188,7 @@ const oneOf =
     typeof v === 'string' && (values as readonly string[]).includes(v) ? null : `${p} 应为 ${values.join(' | ')}`
 
 /** 按 shape 校验对象；只声明契约里的必填字段，额外字段原样保留。 */
-function shape(shape: Record<string, Check>): Check {
+export function shape(shape: Record<string, Check>): Check {
   return (v, p) => {
     if (!isRecord(v)) return `${p} 应为对象`
     for (const [key, check] of Object.entries(shape)) {
