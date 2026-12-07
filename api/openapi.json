@@ -1,0 +1,616 @@
+{
+  "components": {
+    "schemas": {
+      "ErrorBody": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "Funnel": {
+        "properties": {
+          "entered": {
+            "title": "Entered",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entered",
+          "passed",
+          "pending",
+          "rejected",
+          "verified"
+        ],
+        "title": "Funnel",
+        "type": "object"
+      },
+      "Health": {
+        "properties": {
+          "legacy_url": {
+            "title": "Legacy Url",
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "const": "v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "legacy_url"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "Meta": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "mode": {
+            "const": "demo",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "as_of"
+        ],
+        "title": "Meta",
+        "type": "object"
+      },
+      "Opportunities": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OpportunitiesData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Opportunities",
+        "type": "object"
+      },
+      "OpportunitiesData": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Opportunity"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "OpportunitiesData",
+        "type": "object"
+      },
+      "Opportunity": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "path_type": {
+            "title": "Path Type",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "path_type",
+          "status",
+          "created_at",
+          "summary"
+        ],
+        "title": "Opportunity",
+        "type": "object"
+      },
+      "Overview": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OverviewData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Overview",
+        "type": "object"
+      },
+      "OverviewData": {
+        "properties": {
+          "active_count": {
+            "title": "Active Count",
+            "type": "integer"
+          },
+          "active_scouts": {
+            "title": "Active Scouts",
+            "type": "integer"
+          },
+          "funnel": {
+            "$ref": "#/components/schemas/Funnel"
+          },
+          "new_today": {
+            "title": "New Today",
+            "type": "integer"
+          },
+          "pending_count": {
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "total_scouts": {
+            "title": "Total Scouts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_scouts",
+          "total_scouts",
+          "active_count",
+          "new_today",
+          "pending_count",
+          "sources",
+          "tasks",
+          "funnel"
+        ],
+        "title": "OverviewData",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "Task": {
+        "properties": {
+          "due_date": {
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "due_date",
+          "status"
+        ],
+        "title": "Task",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "内部商机探测与验证工作台的只读 API。M2 阶段只提供合成样例：业务接口必须显式传 mode=demo。",
+    "title": "Pigsy Scout UI 2.0 API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/v1/opportunities": {
+      "get": {
+        "operationId": "opportunities_api_v1_opportunities_get",
+        "parameters": [
+          {
+            "description": "数据模式；M2 只开放 demo（合成样例）",
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "const": "demo",
+              "description": "数据模式；M2 只开放 demo（合成样例）",
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "description": "标题或摘要包含的文本，不区分大小写",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "标题或摘要包含的文本，不区分大小写",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "商机类型",
+            "in": "query",
+            "name": "path_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "procurement",
+                    "creator"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "商机类型",
+              "title": "Path Type"
+            }
+          },
+          {
+            "description": "商机状态",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "passed",
+                    "rejected",
+                    "verified"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "商机状态",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "只看北京时间今日入池",
+            "in": "query",
+            "name": "today_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "只看北京时间今日入池",
+              "title": "Today Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "排除 rejected",
+            "in": "query",
+            "name": "active_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "排除 rejected",
+              "title": "Active Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "页码，从 1 开始；越界返回空列表",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "页码，从 1 开始；越界返回空列表",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "每页条数",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "主排序字段；主键相同时按 id 升序",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "description": "主排序字段；主键相同时按 id 升序",
+              "enum": [
+                "created_at",
+                "title"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "排序方向",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "description": "排序方向",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Opportunities"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          }
+        },
+        "summary": "Opportunities"
+      }
+    },
+    "/api/v1/overview": {
+      "get": {
+        "operationId": "overview_api_v1_overview_get",
+        "parameters": [
+          {
+            "description": "数据模式；M2 只开放 demo（合成样例）",
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "const": "demo",
+              "description": "数据模式；M2 只开放 demo（合成样例）",
+              "title": "Mode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          }
+        },
+        "summary": "Overview"
+      }
+    }
+  }
+}

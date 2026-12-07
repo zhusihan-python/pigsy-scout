@@ -1,0 +1,19 @@
+# UI 2.0 只读 API（M2）的独立依赖环境。与 `python -m pigsy_scout web` 旧入口的依赖互不影响。
+# 仅从官方 PyPI 解析并锁定；运行与导出一律 `uv run --frozen --project api ...`。
+
+[project]
+name = "pigsy-scout-ui2-api"
+version = "0.1.0"
+private = true
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.165.2",
+    "pydantic==2.14.4",
+    "starlette==1.10.0",
+    "uvicorn==0.55.0",
+]
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
