@@ -25,6 +25,14 @@ import type {
 import type { components } from './schema.d.ts'
 import { ANALYTICS_CHECKS, type AdminAnalyticsData, type AnalyticsCenterApi } from './analytics'
 import { PROJECT_CHECKS, type AdminProjectsData, type ProjectCenterApi, type ProjectDetail, type ProjectWriteResult } from './projects'
+import {
+  SETTINGS_CHECKS,
+  type AdminSettingsData,
+  type AdminSourceDetail,
+  type AdminSourcesData,
+  type AdminSourceWriteResult,
+  type SettingsApi,
+} from './settings'
 import { SUPPLIER_CHECKS, type AdminSupplierDetail, type AdminSuppliersData, type AdminSupplierWriteResult, type SupplierCenterApi } from './suppliers'
 
 type Wire<T extends keyof components['schemas']> = components['schemas'][T]
@@ -98,6 +106,10 @@ type AdminEnvelopeData =
   | ProjectDetail
   | ProjectWriteResult
   | AdminAnalyticsData
+  | AdminSettingsData
+  | AdminSourcesData
+  | AdminSourceDetail
+  | AdminSourceWriteResult
 
 /** 写守卫要求的 CSRF token：能力发现时取得；M4 与 M5 的写请求共用，未返回 token 时写方法本地即拒绝 */
 let adminCsrf: string | null = null
@@ -278,6 +290,52 @@ export function analyticsApi(): AnalyticsCenterApi {
   }
 }
 
+// ===== M9 系统设置与数据源配置客户端（/api/v1/admin/settings、/sources；写操作须 CSRF + 请求体 idempotency_key）=====
+export function settingsApi(): SettingsApi {
+  const base = (id: string) => `/admin/sources/${encodeURIComponent(id)}`
+  const withCsrf = async (): Promise<string> => {
+    const token = adminCsrf ? adminCsrf : (await fetchCapability()).csrf_token
+    if (!token) throw new ApiError('admin_not_configured', ADMIN_NOT_CONFIGURED)
+    return token
+  }
+  return {
+    summary: (signal) =>
+      adminRequest<AdminSettingsData>('GET', '/admin/settings', { signal, dataCheck: SETTINGS_CHECKS.summary }),
+    listSources: (query, signal) => {
+      const params = search({
+        q: query.q?.trim(),
+        connector: query.connector,
+        access_mode: query.access_mode,
+        usage_policy: query.usage_policy,
+        purpose: query.purpose,
+        recorded_only: query.recorded_only,
+        page: query.page,
+        page_size: query.page_size,
+        sort: query.sort,
+        order: query.order,
+      })
+      return adminRequest<AdminSourcesData>('GET', `/admin/sources${params ? `?${params}` : ''}`, {
+        signal,
+        dataCheck: SETTINGS_CHECKS.sources,
+      })
+    },
+    sourceDetail: (id, signal) =>
+      adminRequest<AdminSourceDetail>('GET', base(id), { signal, dataCheck: SETTINGS_CHECKS.detail }),
+    createSource: async (body) =>
+      adminRequest<AdminSourceWriteResult>('POST', '/admin/sources', {
+        body,
+        csrf: await withCsrf(),
+        dataCheck: SETTINGS_CHECKS.write,
+      }),
+    editSource: async (id, body) =>
+      adminRequest<AdminSourceWriteResult>('POST', base(id), {
+        body,
+        csrf: await withCsrf(),
+        dataCheck: SETTINGS_CHECKS.write,
+      }),
+  }
+}
+
 function wireScheduleBody(draft: ScheduleDraft) {
   return {
     timezone: draft.timezone,
@@ -328,6 +386,7 @@ export function liveApi(real: boolean): Api {
           suppliers: supplierApi(),
           projects: projectApi(),
           analytics: analyticsApi(),
+          settings: settingsApi(),
         }
       : {}),
   }

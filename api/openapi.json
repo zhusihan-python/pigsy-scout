@@ -1005,6 +1005,618 @@
         "title": "AdminScoutsData",
         "type": "object"
       },
+      "AdminSettingsData": {
+        "additionalProperties": false,
+        "description": "GET /api/v1/admin/settings 完整只读设置摘要。",
+        "properties": {
+          "catalog": {
+            "$ref": "#/components/schemas/SettingsCatalog"
+          },
+          "health": {
+            "$ref": "#/components/schemas/SettingsHealthBlock"
+          },
+          "platforms": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformAuthOverview"
+            },
+            "title": "Platforms",
+            "type": "array"
+          },
+          "replay_only": {
+            "title": "Replay Only",
+            "type": "boolean"
+          },
+          "schedules": {
+            "$ref": "#/components/schemas/SettingsSchedulesBlock"
+          },
+          "side_effect_notice": {
+            "title": "Side Effect Notice",
+            "type": "string"
+          },
+          "source_kind": {
+            "const": "workbench",
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "sources_summary": {
+            "$ref": "#/components/schemas/SettingsSourcesSummary"
+          }
+        },
+        "required": [
+          "source_kind",
+          "replay_only",
+          "side_effect_notice",
+          "catalog",
+          "sources_summary",
+          "platforms",
+          "schedules",
+          "health"
+        ],
+        "title": "AdminSettingsData",
+        "type": "object"
+      },
+      "AdminSettingsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminSettingsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminSettingsEnvelope",
+        "type": "object"
+      },
+      "AdminSourceDetail": {
+        "additionalProperties": false,
+        "description": "数据源详情（含连接器配置、逐用途核对、受影响 Scout 清单与编辑影响提示）。",
+        "properties": {
+          "access_mode": {
+            "title": "Access Mode",
+            "type": "string"
+          },
+          "access_mode_label": {
+            "title": "Access Mode Label",
+            "type": "string"
+          },
+          "affected_scout_count": {
+            "title": "Affected Scout Count",
+            "type": "integer"
+          },
+          "affected_scouts": {
+            "items": {
+              "$ref": "#/components/schemas/AffectedScoutRef"
+            },
+            "title": "Affected Scouts",
+            "type": "array"
+          },
+          "authorization": {
+            "$ref": "#/components/schemas/SourceAuthorizationState"
+          },
+          "config": {
+            "$ref": "#/components/schemas/SourceConfigView"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "connector_label": {
+            "title": "Connector Label",
+            "type": "string"
+          },
+          "connector_registered": {
+            "title": "Connector Registered",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "credential": {
+            "$ref": "#/components/schemas/SourceCredentialState"
+          },
+          "data_scope": {
+            "title": "Data Scope",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "editable_config_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Editable Config Keys",
+            "type": "array"
+          },
+          "enabled_scout_count": {
+            "title": "Enabled Scout Count",
+            "type": "integer"
+          },
+          "endpoint_fixed": {
+            "description": "true 表示该连接器/接入方式锁定官方端点，不可改为自定义地址",
+            "title": "Endpoint Fixed",
+            "type": "boolean"
+          },
+          "endpoint_hint": {
+            "title": "Endpoint Hint",
+            "type": "string"
+          },
+          "endpoint_masked": {
+            "title": "Endpoint Masked",
+            "type": "boolean"
+          },
+          "endpoint_or_path": {
+            "description": "已脱敏的官方端点或工作区相对引用；如原值含受限内容已替换为占位并标记 endpoint_masked=true",
+            "title": "Endpoint Or Path",
+            "type": "string"
+          },
+          "impact": {
+            "$ref": "#/components/schemas/SourceImpactSummary"
+          },
+          "is_recorded": {
+            "title": "Is Recorded",
+            "type": "boolean"
+          },
+          "last_result_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Result Summary"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "masked_fields": {
+            "description": "读取时发生脱敏替换的字段名；编辑时应省略这些字段以免误传占位文本",
+            "items": {
+              "type": "string"
+            },
+            "title": "Masked Fields",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Path Types",
+            "type": "array"
+          },
+          "purpose_checks": {
+            "items": {
+              "$ref": "#/components/schemas/PurposeCheck"
+            },
+            "title": "Purpose Checks",
+            "type": "array"
+          },
+          "rate_limit": {
+            "$ref": "#/components/schemas/SourceRateLimitState"
+          },
+          "scheduled_scout_count": {
+            "title": "Scheduled Scout Count",
+            "type": "integer"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/SourceVerificationState"
+          },
+          "version": {
+            "description": "乐观并发版本号，每次经管理接口编辑加 1",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "name",
+          "connector",
+          "connector_label",
+          "connector_registered",
+          "access_mode",
+          "access_mode_label",
+          "is_recorded",
+          "path_types",
+          "description",
+          "data_scope",
+          "endpoint_or_path",
+          "endpoint_masked",
+          "version",
+          "rate_limit",
+          "authorization",
+          "credential",
+          "verification",
+          "affected_scout_count",
+          "enabled_scout_count",
+          "scheduled_scout_count",
+          "last_run_at",
+          "last_result_summary",
+          "created_at",
+          "updated_at",
+          "updated_by",
+          "config",
+          "masked_fields",
+          "purpose_checks",
+          "affected_scouts",
+          "impact",
+          "editable_config_keys",
+          "endpoint_fixed",
+          "endpoint_hint"
+        ],
+        "title": "AdminSourceDetail",
+        "type": "object"
+      },
+      "AdminSourceDetailEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminSourceDetail"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminSourceDetailEnvelope",
+        "type": "object"
+      },
+      "AdminSourceItem": {
+        "additionalProperties": false,
+        "description": "数据源列表项（只读摘要）。",
+        "properties": {
+          "access_mode": {
+            "title": "Access Mode",
+            "type": "string"
+          },
+          "access_mode_label": {
+            "title": "Access Mode Label",
+            "type": "string"
+          },
+          "affected_scout_count": {
+            "title": "Affected Scout Count",
+            "type": "integer"
+          },
+          "authorization": {
+            "$ref": "#/components/schemas/SourceAuthorizationState"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "connector_label": {
+            "title": "Connector Label",
+            "type": "string"
+          },
+          "connector_registered": {
+            "title": "Connector Registered",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "credential": {
+            "$ref": "#/components/schemas/SourceCredentialState"
+          },
+          "data_scope": {
+            "title": "Data Scope",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled_scout_count": {
+            "title": "Enabled Scout Count",
+            "type": "integer"
+          },
+          "endpoint_masked": {
+            "title": "Endpoint Masked",
+            "type": "boolean"
+          },
+          "endpoint_or_path": {
+            "description": "已脱敏的官方端点或工作区相对引用；如原值含受限内容已替换为占位并标记 endpoint_masked=true",
+            "title": "Endpoint Or Path",
+            "type": "string"
+          },
+          "is_recorded": {
+            "title": "Is Recorded",
+            "type": "boolean"
+          },
+          "last_result_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Result Summary"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Path Types",
+            "type": "array"
+          },
+          "rate_limit": {
+            "$ref": "#/components/schemas/SourceRateLimitState"
+          },
+          "scheduled_scout_count": {
+            "title": "Scheduled Scout Count",
+            "type": "integer"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/SourceVerificationState"
+          },
+          "version": {
+            "description": "乐观并发版本号，每次经管理接口编辑加 1",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "name",
+          "connector",
+          "connector_label",
+          "connector_registered",
+          "access_mode",
+          "access_mode_label",
+          "is_recorded",
+          "path_types",
+          "description",
+          "data_scope",
+          "endpoint_or_path",
+          "endpoint_masked",
+          "version",
+          "rate_limit",
+          "authorization",
+          "credential",
+          "verification",
+          "affected_scout_count",
+          "enabled_scout_count",
+          "scheduled_scout_count",
+          "last_run_at",
+          "last_result_summary",
+          "created_at",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "AdminSourceItem",
+        "type": "object"
+      },
+      "AdminSourceWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "create",
+              "edit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "kind",
+          "source_id",
+          "operator",
+          "recorded_at",
+          "replayed"
+        ],
+        "title": "AdminSourceWrite",
+        "type": "object"
+      },
+      "AdminSourceWriteResult": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/AdminSourceDetail"
+          },
+          "write": {
+            "$ref": "#/components/schemas/AdminSourceWrite"
+          }
+        },
+        "required": [
+          "write",
+          "source"
+        ],
+        "title": "AdminSourceWriteResult",
+        "type": "object"
+      },
+      "AdminSourceWriteResultEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminSourceWriteResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminSourceWriteResultEnvelope",
+        "type": "object"
+      },
+      "AdminSourcesData": {
+        "additionalProperties": false,
+        "properties": {
+          "applied_filters": {
+            "$ref": "#/components/schemas/SourcesAppliedFilters"
+          },
+          "filter_options": {
+            "$ref": "#/components/schemas/SourcesFilterOptions"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSourceItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "order": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "sort": {
+            "enum": [
+              "name",
+              "updated_at",
+              "created_at",
+              "source_id"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "sort",
+          "order",
+          "applied_filters",
+          "filter_options"
+        ],
+        "title": "AdminSourcesData",
+        "type": "object"
+      },
+      "AdminSourcesEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminSourcesData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminSourcesEnvelope",
+        "type": "object"
+      },
       "AdminSupplier": {
         "additionalProperties": false,
         "description": "供应商摘要（列表项）。",
@@ -1918,6 +2530,103 @@
           "next_step"
         ],
         "title": "AdvanceAction",
+        "type": "object"
+      },
+      "AffectedScoutRef": {
+        "additionalProperties": false,
+        "properties": {
+          "configured_purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configured Purpose"
+          },
+          "matched_versions": {
+            "title": "Matched Versions",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "path_type": {
+            "title": "Path Type",
+            "type": "string"
+          },
+          "schedule_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Enabled"
+          },
+          "schedule_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule State"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_status": {
+            "title": "Scout Status",
+            "type": "string"
+          },
+          "uses_in_active": {
+            "title": "Uses In Active",
+            "type": "boolean"
+          },
+          "uses_in_latest": {
+            "title": "Uses In Latest",
+            "type": "boolean"
+          },
+          "uses_in_schedule": {
+            "title": "Uses In Schedule",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scout_id",
+          "name",
+          "path_type",
+          "scout_status",
+          "uses_in_latest",
+          "uses_in_active",
+          "uses_in_schedule",
+          "matched_versions",
+          "configured_purpose",
+          "schedule_enabled",
+          "schedule_state",
+          "next_run_at"
+        ],
+        "title": "AffectedScoutRef",
         "type": "object"
       },
       "AnalyticsAppliedFilters": {
@@ -3157,6 +3866,91 @@
         "title": "CollectionRunSummary",
         "type": "object"
       },
+      "ConnectorCatalogItem": {
+        "additionalProperties": false,
+        "properties": {
+          "access_mode_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Access Mode Labels",
+            "type": "array"
+          },
+          "access_modes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Access Modes",
+            "type": "array"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "credential_requirement": {
+            "enum": [
+              "none",
+              "server_api_key_file"
+            ],
+            "title": "Credential Requirement",
+            "type": "string"
+          },
+          "default_purpose": {
+            "title": "Default Purpose",
+            "type": "string"
+          },
+          "editable_config_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Editable Config Keys",
+            "type": "array"
+          },
+          "endpoint_fixed_modes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Endpoint Fixed Modes",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "official_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official Endpoint"
+          },
+          "path_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Path Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "connector",
+          "label",
+          "access_modes",
+          "access_mode_labels",
+          "default_purpose",
+          "path_types",
+          "credential_requirement",
+          "endpoint_fixed_modes",
+          "official_endpoint",
+          "editable_config_keys"
+        ],
+        "title": "ConnectorCatalogItem",
+        "type": "object"
+      },
       "ConversionStage": {
         "additionalProperties": false,
         "description": "冻结报告证据支持的单个转化阶段；成熟分母、未成熟、超期与仅报价分列。",
@@ -3270,6 +4064,90 @@
           "note"
         ],
         "title": "ConversionStage",
+        "type": "object"
+      },
+      "DataFreshnessView": {
+        "additionalProperties": false,
+        "description": "数据新鲜度维度：仅取工作台已有运行与配置时间戳，与服务存活、计划启用互不混淆。",
+        "properties": {
+          "latest_collection_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Collection Run At"
+          },
+          "latest_schedule_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Schedule Run At"
+          },
+          "latest_source_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Source Updated At"
+          },
+          "latest_succeeded_collection_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Succeeded Collection At"
+          },
+          "latest_succeeded_schedule_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Succeeded Schedule At"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "has_data",
+              "no_runs_yet"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "latest_collection_run_at",
+          "latest_succeeded_collection_at",
+          "latest_schedule_run_at",
+          "latest_succeeded_schedule_at",
+          "latest_source_updated_at",
+          "note"
+        ],
+        "title": "DataFreshnessView",
         "type": "object"
       },
       "DecisionRecord": {
@@ -3730,6 +4608,350 @@
         "title": "ExpireAction",
         "type": "object"
       },
+      "ExternalPlatformHealthView": {
+        "additionalProperties": false,
+        "description": "外部平台连通性维度：设置接口永不发外联探测，缺历史实测证据一律不推断在线。",
+        "properties": {
+          "live_probe_performed": {
+            "const": false,
+            "title": "Live Probe Performed",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "sources_authorized": {
+            "title": "Sources Authorized",
+            "type": "integer"
+          },
+          "sources_forbidden": {
+            "title": "Sources Forbidden",
+            "type": "integer"
+          },
+          "sources_missing_auth": {
+            "title": "Sources Missing Auth",
+            "type": "integer"
+          },
+          "sources_total": {
+            "title": "Sources Total",
+            "type": "integer"
+          },
+          "sources_unknown_verification": {
+            "title": "Sources Unknown Verification",
+            "type": "integer"
+          },
+          "sources_with_live_evidence": {
+            "title": "Sources With Live Evidence",
+            "type": "integer"
+          },
+          "summary_status": {
+            "const": "not_probed_online",
+            "title": "Summary Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "live_probe_performed",
+          "summary_status",
+          "sources_total",
+          "sources_authorized",
+          "sources_missing_auth",
+          "sources_forbidden",
+          "sources_with_live_evidence",
+          "sources_unknown_verification",
+          "note"
+        ],
+        "title": "ExternalPlatformHealthView",
+        "type": "object"
+      },
+      "FieldPermissionCatalogItem": {
+        "additionalProperties": false,
+        "properties": {
+          "display_only": {
+            "title": "Display Only",
+            "type": "boolean"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "self_disclosed_only": {
+            "title": "Self Disclosed Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "field",
+          "label",
+          "self_disclosed_only",
+          "display_only"
+        ],
+        "title": "FieldPermissionCatalogItem",
+        "type": "object"
+      },
+      "FieldPermissionsInput": {
+        "additionalProperties": false,
+        "description": "博主发现导出的字段权限输入；只允许已知十项字段，省略字段保留既有值（新建时默认 not_granted）。",
+        "properties": {
+          "active_followers": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Followers"
+          },
+          "alt_metrics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Metrics"
+          },
+          "audience_gender": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Gender"
+          },
+          "audience_region": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Region"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "creator_gender": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Gender"
+          },
+          "creator_location": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Location"
+          },
+          "creator_nationality": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Nationality"
+          },
+          "follower_growth": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follower Growth"
+          },
+          "followers": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "not_granted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followers"
+          }
+        },
+        "title": "FieldPermissionsInput",
+        "type": "object"
+      },
+      "FieldPermissionsView": {
+        "additionalProperties": false,
+        "description": "博主发现导出的十项字段权限记录；未登记一律按 not_granted。",
+        "properties": {
+          "active_followers": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Active Followers",
+            "type": "string"
+          },
+          "alt_metrics": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Alt Metrics",
+            "type": "string"
+          },
+          "audience_gender": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Audience Gender",
+            "type": "string"
+          },
+          "audience_region": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Audience Region",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "creator_gender": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Creator Gender",
+            "type": "string"
+          },
+          "creator_location": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Creator Location",
+            "type": "string"
+          },
+          "creator_nationality": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Creator Nationality",
+            "type": "string"
+          },
+          "follower_growth": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Follower Growth",
+            "type": "string"
+          },
+          "followers": {
+            "enum": [
+              "granted",
+              "not_granted"
+            ],
+            "title": "Followers",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "creator_location",
+          "audience_region",
+          "creator_nationality",
+          "creator_gender",
+          "followers",
+          "follower_growth",
+          "active_followers",
+          "alt_metrics",
+          "audience_gender"
+        ],
+        "title": "FieldPermissionsView",
+        "type": "object"
+      },
       "Frequency": {
         "properties": {
           "daily_at": {
@@ -3957,6 +5179,48 @@
           "legacy_url"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "HealthAnomaliesView": {
+        "additionalProperties": false,
+        "properties": {
+          "blocked_collection_runs": {
+            "title": "Blocked Collection Runs",
+            "type": "integer"
+          },
+          "failed_collection_runs": {
+            "title": "Failed Collection Runs",
+            "type": "integer"
+          },
+          "failed_or_partial_schedule_runs": {
+            "title": "Failed Or Partial Schedule Runs",
+            "type": "integer"
+          },
+          "interrupted_schedule_runs": {
+            "title": "Interrupted Schedule Runs",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsAnomaly"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_anomalies": {
+            "title": "Total Anomalies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_anomalies",
+          "failed_collection_runs",
+          "blocked_collection_runs",
+          "failed_or_partial_schedule_runs",
+          "interrupted_schedule_runs",
+          "items"
+        ],
+        "title": "HealthAnomaliesView",
         "type": "object"
       },
       "LastRun": {
@@ -7054,6 +8318,153 @@
         "title": "OverviewData",
         "type": "object"
       },
+      "PlatformAuthOverview": {
+        "additionalProperties": false,
+        "description": "平台授权与验证矩阵条目：严格区分授权记录、凭据配置与平台实际验证。",
+        "properties": {
+          "authorization_status": {
+            "enum": [
+              "authorized",
+              "partial",
+              "forbidden",
+              "missing_auth",
+              "pending_integration"
+            ],
+            "title": "Authorization Status",
+            "type": "string"
+          },
+          "authorization_summary": {
+            "title": "Authorization Summary",
+            "type": "string"
+          },
+          "connector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector"
+          },
+          "credential_requirement": {
+            "enum": [
+              "none",
+              "server_api_key_file"
+            ],
+            "title": "Credential Requirement",
+            "type": "string"
+          },
+          "credential_status": {
+            "enum": [
+              "not_required",
+              "configured",
+              "not_configured"
+            ],
+            "title": "Credential Status",
+            "type": "string"
+          },
+          "credential_summary": {
+            "title": "Credential Summary",
+            "type": "string"
+          },
+          "data_content": {
+            "title": "Data Content",
+            "type": "string"
+          },
+          "doc_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Url"
+          },
+          "integration_status": {
+            "enum": [
+              "registered",
+              "candidate"
+            ],
+            "title": "Integration Status",
+            "type": "string"
+          },
+          "live_platform_verified": {
+            "title": "Live Platform Verified",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "platform_id": {
+            "title": "Platform Id",
+            "type": "string"
+          },
+          "source_count": {
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "verification_status": {
+            "enum": [
+              "verified_historical",
+              "local_verified",
+              "last_run_failed",
+              "blocked",
+              "pending_authorization",
+              "unknown"
+            ],
+            "title": "Verification Status",
+            "type": "string"
+          },
+          "verification_summary": {
+            "title": "Verification Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform_id",
+          "name",
+          "integration_status",
+          "connector",
+          "data_content",
+          "source_ids",
+          "source_count",
+          "authorization_status",
+          "authorization_summary",
+          "credential_requirement",
+          "credential_status",
+          "credential_summary",
+          "verification_status",
+          "live_platform_verified",
+          "verification_summary",
+          "next_step",
+          "doc_url"
+        ],
+        "title": "PlatformAuthOverview",
+        "type": "object"
+      },
       "Progress": {
         "properties": {
           "confirmed": {
@@ -8253,6 +9664,70 @@
           "actual_roi"
         ],
         "title": "ProjectVarianceItem",
+        "type": "object"
+      },
+      "PurposeCatalogItem": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "label"
+        ],
+        "title": "PurposeCatalogItem",
+        "type": "object"
+      },
+      "PurposeCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "allowed",
+              "forbidden",
+              "missing_auth",
+              "purpose_mismatch"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "label",
+          "configured",
+          "allowed",
+          "status",
+          "reason"
+        ],
+        "title": "PurposeCheck",
         "type": "object"
       },
       "QuoteAction": {
@@ -11109,6 +12584,896 @@
         "title": "Screening",
         "type": "object"
       },
+      "ServiceLivenessView": {
+        "additionalProperties": false,
+        "description": "服务存活维度：仅证明当前本地 API 进程已响应；不主动探测旧入口，无证据不推断在线。",
+        "properties": {
+          "api_status": {
+            "const": "ok",
+            "title": "Api Status",
+            "type": "string"
+          },
+          "api_version": {
+            "const": "v1",
+            "title": "Api Version",
+            "type": "string"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "legacy_note": {
+            "title": "Legacy Note",
+            "type": "string"
+          },
+          "legacy_status": {
+            "const": "unknown",
+            "title": "Legacy Status",
+            "type": "string"
+          },
+          "legacy_url": {
+            "title": "Legacy Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_status",
+          "api_version",
+          "legacy_url",
+          "legacy_status",
+          "legacy_note",
+          "checked_at"
+        ],
+        "title": "ServiceLivenessView",
+        "type": "object"
+      },
+      "SettingsAnomaly": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "warning",
+              "error"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_kind": {
+            "enum": [
+              "scheduler",
+              "source",
+              "scout"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "target_kind",
+          "target_id",
+          "message"
+        ],
+        "title": "SettingsAnomaly",
+        "type": "object"
+      },
+      "SettingsCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorCatalogItem"
+            },
+            "title": "Connectors",
+            "type": "array"
+          },
+          "field_permissions": {
+            "items": {
+              "$ref": "#/components/schemas/FieldPermissionCatalogItem"
+            },
+            "title": "Field Permissions",
+            "type": "array"
+          },
+          "purposes": {
+            "items": {
+              "$ref": "#/components/schemas/PurposeCatalogItem"
+            },
+            "title": "Purposes",
+            "type": "array"
+          },
+          "usage_policies": {
+            "items": {
+              "$ref": "#/components/schemas/UsagePolicyCatalogItem"
+            },
+            "title": "Usage Policies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "connectors",
+          "purposes",
+          "usage_policies",
+          "field_permissions"
+        ],
+        "title": "SettingsCatalog",
+        "type": "object"
+      },
+      "SettingsHealthBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "anomalies": {
+            "$ref": "#/components/schemas/HealthAnomaliesView"
+          },
+          "data_freshness": {
+            "$ref": "#/components/schemas/DataFreshnessView"
+          },
+          "external_platforms": {
+            "$ref": "#/components/schemas/ExternalPlatformHealthView"
+          },
+          "service": {
+            "$ref": "#/components/schemas/ServiceLivenessView"
+          },
+          "workbench": {
+            "$ref": "#/components/schemas/WorkbenchBoundaryView"
+          }
+        },
+        "required": [
+          "service",
+          "workbench",
+          "data_freshness",
+          "external_platforms",
+          "anomalies"
+        ],
+        "title": "SettingsHealthBlock",
+        "type": "object"
+      },
+      "SettingsM4ScheduleActions": {
+        "additionalProperties": false,
+        "properties": {
+          "can_edit_schedule": {
+            "title": "Can Edit Schedule",
+            "type": "boolean"
+          },
+          "can_pause": {
+            "title": "Can Pause",
+            "type": "boolean"
+          },
+          "can_resume": {
+            "title": "Can Resume",
+            "type": "boolean"
+          },
+          "pause_endpoint": {
+            "title": "Pause Endpoint",
+            "type": "string"
+          },
+          "resume_endpoint": {
+            "title": "Resume Endpoint",
+            "type": "string"
+          },
+          "schedule_endpoint": {
+            "title": "Schedule Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "can_edit_schedule",
+          "can_pause",
+          "can_resume",
+          "schedule_endpoint",
+          "pause_endpoint",
+          "resume_endpoint"
+        ],
+        "title": "SettingsM4ScheduleActions",
+        "type": "object"
+      },
+      "SettingsRecentCollectionRun": {
+        "additionalProperties": false,
+        "properties": {
+          "auth_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Reason"
+          },
+          "auth_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Status"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "data_class": {
+            "title": "Data Class",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "item_count": {
+            "title": "Item Count",
+            "type": "integer"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger_kind": {
+            "title": "Trigger Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "trigger_kind",
+          "data_class",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "observed_at",
+          "item_count",
+          "error",
+          "auth_status",
+          "auth_reason"
+        ],
+        "title": "SettingsRecentCollectionRun",
+        "type": "object"
+      },
+      "SettingsRecentScheduleRun": {
+        "additionalProperties": false,
+        "properties": {
+          "failed_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed Sources",
+            "type": "array"
+          },
+          "failed_steps": {
+            "title": "Failed Steps",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "planned_for": {
+            "title": "Planned For",
+            "type": "string"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger_kind": {
+            "title": "Trigger Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "trigger_kind",
+          "planned_for",
+          "started_at",
+          "finished_at",
+          "requests",
+          "failed_steps",
+          "failed_sources",
+          "note"
+        ],
+        "title": "SettingsRecentScheduleRun",
+        "type": "object"
+      },
+      "SettingsScheduleConfig": {
+        "additionalProperties": false,
+        "description": "与 M4 ScheduleView 同形的计划配置，便于设置页直接复用 M4 编辑/暂停/恢复接口。",
+        "properties": {
+          "budget_requests": {
+            "title": "Budget Requests",
+            "type": "integer"
+          },
+          "daily_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily At"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "frequency": {
+            "enum": [
+              "interval",
+              "daily"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "interval_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Minutes"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scout_id",
+          "version_id",
+          "enabled",
+          "timezone",
+          "frequency",
+          "interval_minutes",
+          "daily_at",
+          "budget_requests",
+          "page_size",
+          "next_run_at",
+          "state",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "SettingsScheduleConfig",
+        "type": "object"
+      },
+      "SettingsScheduleCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "configured_schedules": {
+            "title": "Configured Schedules",
+            "type": "integer"
+          },
+          "currently_running": {
+            "title": "Currently Running",
+            "type": "integer"
+          },
+          "enabled_scouts": {
+            "title": "Enabled Scouts",
+            "type": "integer"
+          },
+          "schedule_enabled": {
+            "title": "Schedule Enabled",
+            "type": "integer"
+          },
+          "schedule_paused": {
+            "title": "Schedule Paused",
+            "type": "integer"
+          },
+          "total_scouts": {
+            "title": "Total Scouts",
+            "type": "integer"
+          },
+          "with_recent_anomalies": {
+            "title": "With Recent Anomalies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_scouts",
+          "enabled_scouts",
+          "configured_schedules",
+          "schedule_enabled",
+          "schedule_paused",
+          "currently_running",
+          "with_recent_anomalies"
+        ],
+        "title": "SettingsScheduleCounts",
+        "type": "object"
+      },
+      "SettingsScheduleItem": {
+        "additionalProperties": false,
+        "description": "单个 Scout 的调度汇总：计划启用、实际运行与数据新鲜度明确分列。",
+        "properties": {
+          "actually_running": {
+            "description": "实际运行状态：存在运行中的调度或排队/运行中的采集任务时为 true",
+            "title": "Actually Running",
+            "type": "boolean"
+          },
+          "anomalies": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsAnomaly"
+            },
+            "title": "Anomalies",
+            "type": "array"
+          },
+          "backlog_videos": {
+            "title": "Backlog Videos",
+            "type": "integer"
+          },
+          "freshness_status": {
+            "enum": [
+              "recorded_succeeded",
+              "last_run_unsuccessful",
+              "no_runs"
+            ],
+            "title": "Freshness Status",
+            "type": "string"
+          },
+          "last_collection_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingsRecentCollectionRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_schedule_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingsRecentScheduleRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Run At"
+          },
+          "latest_succeeded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Succeeded At"
+          },
+          "m4_actions": {
+            "$ref": "#/components/schemas/SettingsM4ScheduleActions"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "path_type": {
+            "title": "Path Type",
+            "type": "string"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingsScheduleConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedule_configured": {
+            "title": "Schedule Configured",
+            "type": "boolean"
+          },
+          "schedule_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "计划启用状态；未配置定时计划时为 null",
+            "title": "Schedule Enabled"
+          },
+          "schedule_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule State"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_status": {
+            "title": "Scout Status",
+            "type": "string"
+          },
+          "source_authorization_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Authorization Status"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingsScoutVersionRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scout_id",
+          "name",
+          "path_type",
+          "scout_status",
+          "source_id",
+          "source_name",
+          "source_authorization_status",
+          "version",
+          "schedule_configured",
+          "schedule_enabled",
+          "schedule_state",
+          "actually_running",
+          "next_run_at",
+          "schedule",
+          "last_schedule_run",
+          "last_collection_run",
+          "freshness_status",
+          "latest_succeeded_at",
+          "latest_run_at",
+          "backlog_videos",
+          "anomalies",
+          "m4_actions"
+        ],
+        "title": "SettingsScheduleItem",
+        "type": "object"
+      },
+      "SettingsSchedulerLoop": {
+        "additionalProperties": false,
+        "properties": {
+          "automatic": {
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_tick_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Tick At"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "disabled"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "automatic",
+          "interval_seconds",
+          "state",
+          "last_tick_at",
+          "last_error",
+          "note"
+        ],
+        "title": "SettingsSchedulerLoop",
+        "type": "object"
+      },
+      "SettingsSchedulesBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/SettingsScheduleCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsScheduleItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "scheduler": {
+            "$ref": "#/components/schemas/SettingsSchedulerLoop"
+          }
+        },
+        "required": [
+          "scheduler",
+          "counts",
+          "items"
+        ],
+        "title": "SettingsSchedulesBlock",
+        "type": "object"
+      },
+      "SettingsScoutVersionRef": {
+        "additionalProperties": false,
+        "properties": {
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_num": {
+            "title": "Version Num",
+            "type": "integer"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "version_num",
+          "version_tag"
+        ],
+        "title": "SettingsScoutVersionRef",
+        "type": "object"
+      },
+      "SettingsSourcesSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "authorized": {
+            "title": "Authorized",
+            "type": "integer"
+          },
+          "forbidden": {
+            "title": "Forbidden",
+            "type": "integer"
+          },
+          "live_count": {
+            "title": "Live Count",
+            "type": "integer"
+          },
+          "missing_auth": {
+            "title": "Missing Auth",
+            "type": "integer"
+          },
+          "purpose_mismatch": {
+            "title": "Purpose Mismatch",
+            "type": "integer"
+          },
+          "recorded_count": {
+            "title": "Recorded Count",
+            "type": "integer"
+          },
+          "replay_only_blocked_count": {
+            "title": "Replay Only Blocked Count",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "authorized",
+          "missing_auth",
+          "forbidden",
+          "purpose_mismatch",
+          "recorded_count",
+          "live_count",
+          "replay_only_blocked_count"
+        ],
+        "title": "SettingsSourcesSummary",
+        "type": "object"
+      },
       "Source": {
         "properties": {
           "name": {
@@ -11125,6 +13490,964 @@
           "status"
         ],
         "title": "Source",
+        "type": "object"
+      },
+      "SourceAuthorizationState": {
+        "additionalProperties": false,
+        "description": "授权记录维度（复用 check_source_authorization）：仅代表运营登记的授权策略与用途，不代表凭据已配或平台已通。",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "allowed_purpose_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Purpose Labels",
+            "type": "array"
+          },
+          "allowed_purposes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Purposes",
+            "type": "array"
+          },
+          "auth_note": {
+            "title": "Auth Note",
+            "type": "string"
+          },
+          "auth_record_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "可选授权记录编号或文档引用；未登记为 null",
+            "title": "Auth Record Ref"
+          },
+          "auth_subject": {
+            "title": "Auth Subject",
+            "type": "string"
+          },
+          "checked_purpose": {
+            "title": "Checked Purpose",
+            "type": "string"
+          },
+          "checked_purpose_label": {
+            "title": "Checked Purpose Label",
+            "type": "string"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "pre_collection_intercept": {
+            "description": "true 表示采集前将被拦截（禁止、缺授权或用途不符），绝不触网或读文件",
+            "title": "Pre Collection Intercept",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "replay_only_blocked": {
+            "description": "当前服务以回放模式运行时，该在线来源是否会在联网前被阻断",
+            "title": "Replay Only Blocked",
+            "type": "boolean"
+          },
+          "replay_only_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Only Reason"
+          },
+          "status": {
+            "enum": [
+              "allowed",
+              "forbidden",
+              "missing_auth",
+              "purpose_mismatch"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usage_policy": {
+            "enum": [
+              "allowed",
+              "forbidden",
+              "missing_auth"
+            ],
+            "title": "Usage Policy",
+            "type": "string"
+          },
+          "usage_policy_label": {
+            "title": "Usage Policy Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "usage_policy",
+          "usage_policy_label",
+          "status",
+          "allowed",
+          "pre_collection_intercept",
+          "checked_purpose",
+          "checked_purpose_label",
+          "auth_subject",
+          "auth_record_ref",
+          "allowed_purposes",
+          "allowed_purpose_labels",
+          "auth_note",
+          "reason",
+          "next_step",
+          "replay_only_blocked",
+          "replay_only_reason"
+        ],
+        "title": "SourceAuthorizationState",
+        "type": "object"
+      },
+      "SourceConfigInput": {
+        "additionalProperties": false,
+        "description": "数据源连接器安全配置输入；未知字段与凭据类字段一律 422 拒绝。",
+        "properties": {
+          "cache_seconds": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 60.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Seconds"
+          },
+          "default_preview_window_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Find a Tender 预览默认窗口（1–1440 分钟）",
+            "title": "Default Preview Window Minutes"
+          },
+          "field_permissions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldPermissionsInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "博主发现导出的字段授权记录（仅 creator_discovery 连接器允许）"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "论坛连接器默认关键词",
+            "title": "Keywords"
+          },
+          "max_pages": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Pages"
+          },
+          "max_window_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Find a Tender 最大拉取窗口（分钟）",
+            "title": "Max Window Minutes"
+          },
+          "min_interval_seconds": {
+            "anyOf": [
+              {
+                "maximum": 3600.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Interval Seconds"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "论坛连接器采集方式",
+            "title": "Mode"
+          },
+          "page_size": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Find a Tender 每页条数（1–100）",
+            "title": "Page Size"
+          },
+          "pagesize": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pagesize"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "enum": [
+                  "youtube",
+                  "tiktok",
+                  "instagram"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "博主发现导出所属平台（youtube / tiktok / instagram）；YouTube 公开只读固定 youtube",
+            "title": "Platform"
+          },
+          "quota_retry_seconds": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 60.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quota Retry Seconds"
+          },
+          "replay_dir": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "论坛录制目录安全相对引用（须在允许工作区内）",
+            "title": "Replay Dir"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "论坛连接器站点参数 site",
+            "title": "Site"
+          },
+          "stages": {
+            "anyOf": [
+              {
+                "enum": [
+                  "planning",
+                  "tender",
+                  "award"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Find a Tender 在线接口公告阶段",
+            "title": "Stages"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "论坛连接器官方 HTTPS 网址（不含凭据）",
+            "title": "Url"
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          }
+        },
+        "title": "SourceConfigInput",
+        "type": "object"
+      },
+      "SourceConfigView": {
+        "additionalProperties": false,
+        "description": "数据源连接器安全配置视图；仅含白名单安全字段，绝不含凭据键或本机绝对路径。",
+        "properties": {
+          "cache_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Seconds"
+          },
+          "default_preview_window_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Preview Window Minutes"
+          },
+          "field_permissions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldPermissionsView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keywords"
+          },
+          "max_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Pages"
+          },
+          "max_window_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Window Minutes"
+          },
+          "min_interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Interval Seconds"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "page_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Size"
+          },
+          "pagesize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pagesize"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "quota_retry_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quota Retry Seconds"
+          },
+          "replay_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Dir"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "stages": {
+            "anyOf": [
+              {
+                "enum": [
+                  "planning",
+                  "tender",
+                  "award"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stages"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          }
+        },
+        "title": "SourceConfigView",
+        "type": "object"
+      },
+      "SourceCreateBody": {
+        "additionalProperties": false,
+        "description": "新建数据源请求：只接收既有已注册连接器的白名单字段与安全引用。",
+        "properties": {
+          "access_mode": {
+            "description": "该连接器支持的接入方式",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Access Mode",
+            "type": "string"
+          },
+          "allowed_purposes": {
+            "description": "允许的采集用途列表（须在系统已知用途目录内）",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Allowed Purposes",
+            "type": "array"
+          },
+          "auth_note": {
+            "default": "",
+            "description": "授权与合规说明",
+            "maxLength": 2000,
+            "title": "Auth Note",
+            "type": "string"
+          },
+          "auth_record_ref": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "可选授权记录编号/引用（安全标识，不含本机绝对路径或密钥）",
+            "title": "Auth Record Ref"
+          },
+          "auth_subject": {
+            "default": "",
+            "description": "授权对象或开放许可依据；为空时采集前按缺授权拦截",
+            "maxLength": 500,
+            "title": "Auth Subject",
+            "type": "string"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceConfigInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "连接器白名单安全配置"
+          },
+          "connector": {
+            "description": "既有已注册连接器 ID",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connector",
+            "type": "string"
+          },
+          "data_scope": {
+            "default": "",
+            "description": "允许采集的数据范围说明",
+            "maxLength": 1000,
+            "title": "Data Scope",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "description": "数据源描述",
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "endpoint_or_path": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "安全来源引用：本地文件类来源须为允许工作区内的相对路径（不含 ..、盘符、协议）；官方接口锁定固定官方地址（可省略）",
+            "title": "Endpoint Or Path"
+          },
+          "idempotency_key": {
+            "description": "幂等标识（1–128 字符）：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409 idempotency_payload_mismatch。新意图必须换新键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "name": {
+            "description": "数据源名称",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "operator": {
+            "description": "操作人（1–100 字符）",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "rate_limit_per_hour": {
+            "description": "每小时请求频率上限（1–10000）",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Rate Limit Per Hour",
+            "type": "integer"
+          },
+          "usage_policy": {
+            "description": "授权策略：allowed / forbidden / missing_auth",
+            "enum": [
+              "allowed",
+              "forbidden",
+              "missing_auth"
+            ],
+            "title": "Usage Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "connector",
+          "access_mode",
+          "usage_policy",
+          "rate_limit_per_hour",
+          "idempotency_key",
+          "operator"
+        ],
+        "title": "SourceCreateBody",
+        "type": "object"
+      },
+      "SourceCredentialState": {
+        "additionalProperties": false,
+        "description": "凭据配置维度：只反映服务端受信配置是否存在且格式有效，绝不返回密钥与本机路径，也不代表平台在线可用。",
+        "properties": {
+          "accepts_api_input": {
+            "const": false,
+            "title": "Accepts Api Input",
+            "type": "boolean"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requirement": {
+            "enum": [
+              "none",
+              "server_api_key_file"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_required",
+              "configured",
+              "not_configured"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement",
+          "status",
+          "accepts_api_input",
+          "reason",
+          "next_step"
+        ],
+        "title": "SourceCredentialState",
+        "type": "object"
+      },
+      "SourceEditBody": {
+        "additionalProperties": false,
+        "description": "编辑数据源请求：须带 expected_version 与 idempotency_key；省略字段保留原值，拒绝脱敏占位覆盖。",
+        "properties": {
+          "allowed_purposes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Purposes"
+          },
+          "auth_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Note"
+          },
+          "auth_record_ref": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Record Ref"
+          },
+          "auth_subject": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Subject"
+          },
+          "clear_auth_record_ref": {
+            "default": false,
+            "description": "为 true 时清空 auth_record_ref",
+            "title": "Clear Auth Record Ref",
+            "type": "boolean"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceConfigInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "省略或 null 保留原配置；提交时按连接器白名单校验并合并更新非空键，拒绝脱敏占位符"
+          },
+          "data_scope": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Scope"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "endpoint_or_path": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "省略或 null 保留原配置；提交新值时须通过安全引用与连接器绑定校验，拒绝脱敏占位符",
+            "title": "Endpoint Or Path"
+          },
+          "expected_version": {
+            "description": "提交方读到的数据源版本（详情中的 version，初始为 1）；与库内当前版本不一致时返回 409 version_conflict，请刷新详情后重试",
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识（1–128 字符）：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409 idempotency_payload_mismatch。新意图必须换新键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "operator": {
+            "description": "操作人（1–100 字符）",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "rate_limit_per_hour": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Limit Per Hour"
+          },
+          "usage_policy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "allowed",
+                  "forbidden",
+                  "missing_auth"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage Policy"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator"
+        ],
+        "title": "SourceEditBody",
         "type": "object"
       },
       "SourceGroup": {
@@ -11190,6 +14513,35 @@
           "source"
         ],
         "title": "SourceGroup",
+        "type": "object"
+      },
+      "SourceImpactSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_scout_count": {
+            "title": "Affected Scout Count",
+            "type": "integer"
+          },
+          "enabled_scout_count": {
+            "title": "Enabled Scout Count",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "scheduled_scout_count": {
+            "title": "Scheduled Scout Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "affected_scout_count",
+          "enabled_scout_count",
+          "scheduled_scout_count",
+          "note"
+        ],
+        "title": "SourceImpactSummary",
         "type": "object"
       },
       "SourceQualityRow": {
@@ -11330,6 +14682,259 @@
           "opportunity_ids_truncated"
         ],
         "title": "SourceQualityRow",
+        "type": "object"
+      },
+      "SourceRateLimitState": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_now": {
+            "title": "Allowed Now",
+            "type": "boolean"
+          },
+          "limit_per_hour": {
+            "title": "Limit Per Hour",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "remaining_last_hour": {
+            "title": "Remaining Last Hour",
+            "type": "integer"
+          },
+          "used_last_hour": {
+            "title": "Used Last Hour",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit_per_hour",
+          "used_last_hour",
+          "remaining_last_hour",
+          "allowed_now",
+          "reason"
+        ],
+        "title": "SourceRateLimitState",
+        "type": "object"
+      },
+      "SourceVerificationState": {
+        "additionalProperties": false,
+        "description": "平台实际验证维度：仅基于工作台已有运行证据，绝不主动联网探活；缺证据标为 unknown 或 pending_authorization。",
+        "properties": {
+          "evidence_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence At"
+          },
+          "evidence_data_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Data Class"
+          },
+          "evidence_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Run Id"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "live_platform_verified": {
+            "description": "仅当存在真实/运营在线成功运行历史证据时为 true；本地回放与无证据均为 false",
+            "title": "Live Platform Verified",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "verified_historical",
+              "local_verified",
+              "last_run_failed",
+              "blocked",
+              "pending_authorization",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "status_label",
+          "live_platform_verified",
+          "evidence_run_id",
+          "evidence_at",
+          "evidence_data_class",
+          "last_error",
+          "note"
+        ],
+        "title": "SourceVerificationState",
+        "type": "object"
+      },
+      "SourcesAppliedFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "access_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Mode"
+          },
+          "connector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "recorded_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Only"
+          },
+          "usage_policy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "allowed",
+                  "forbidden",
+                  "missing_auth"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage Policy"
+          }
+        },
+        "required": [
+          "q",
+          "connector",
+          "access_mode",
+          "usage_policy",
+          "purpose",
+          "recorded_only"
+        ],
+        "title": "SourcesAppliedFilters",
+        "type": "object"
+      },
+      "SourcesFilterOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "access_modes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Access Modes",
+            "type": "array"
+          },
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Connectors",
+            "type": "array"
+          },
+          "purposes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Purposes",
+            "type": "array"
+          },
+          "usage_policies": {
+            "items": {
+              "enum": [
+                "allowed",
+                "forbidden",
+                "missing_auth"
+              ],
+              "type": "string"
+            },
+            "title": "Usage Policies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "connectors",
+          "access_modes",
+          "usage_policies",
+          "purposes"
+        ],
+        "title": "SourcesFilterOptions",
         "type": "object"
       },
       "StartImplementationAction": {
@@ -12079,6 +15684,30 @@
         "title": "TotalMetrics",
         "type": "object"
       },
+      "UsagePolicyCatalogItem": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "policy": {
+            "enum": [
+              "allowed",
+              "forbidden",
+              "missing_auth"
+            ],
+            "title": "Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy",
+          "label"
+        ],
+        "title": "UsagePolicyCatalogItem",
+        "type": "object"
+      },
       "Validation": {
         "properties": {
           "open": {
@@ -12445,6 +16074,51 @@
           "action"
         ],
         "title": "WithdrawAction",
+        "type": "object"
+      },
+      "WorkbenchBoundaryView": {
+        "additionalProperties": false,
+        "properties": {
+          "data_scope_note": {
+            "title": "Data Scope Note",
+            "type": "string"
+          },
+          "mode": {
+            "const": "admin",
+            "title": "Mode",
+            "type": "string"
+          },
+          "real_frozen_batch_count": {
+            "title": "Real Frozen Batch Count",
+            "type": "integer"
+          },
+          "real_frozen_configured": {
+            "title": "Real Frozen Configured",
+            "type": "boolean"
+          },
+          "replay_only": {
+            "title": "Replay Only",
+            "type": "boolean"
+          },
+          "write_enabled": {
+            "title": "Write Enabled",
+            "type": "boolean"
+          },
+          "writer_lock_held": {
+            "title": "Writer Lock Held",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "write_enabled",
+          "writer_lock_held",
+          "replay_only",
+          "real_frozen_configured",
+          "real_frozen_batch_count",
+          "data_scope_note"
+        ],
+        "title": "WorkbenchBoundaryView",
         "type": "object"
       }
     }
@@ -15418,6 +19092,597 @@
           }
         },
         "summary": "Admin Scout Versions"
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "description": "只读系统设置摘要：连接器与用途目录、数据源汇总、平台授权/凭据/验证矩阵、Scout 调度状态与系统健康。\n仅 GET；绝不写库，绝不触发探测、调度 tick、外联或历史数据重算。",
+        "operationId": "admin_settings_api_v1_admin_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettingsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Settings"
+      }
+    },
+    "/api/v1/admin/sources": {
+      "get": {
+        "description": "只读数据源列表：展示连接器、接入方式、范围、用途、限频、授权/凭据/验证三态与受影响 Scout 数。",
+        "operationId": "admin_sources_api_v1_admin_sources_get",
+        "parameters": [
+          {
+            "description": "关键词：来源 ID、名称、连接器、描述、范围、授权主体或授权记录引用包含的文本，不区分大小写",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "关键词：来源 ID、名称、连接器、描述、范围、授权主体或授权记录引用包含的文本，不区分大小写",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "按连接器筛选",
+            "in": "query",
+            "name": "connector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按连接器筛选",
+              "title": "Connector"
+            }
+          },
+          {
+            "description": "按接入方式筛选",
+            "in": "query",
+            "name": "access_mode",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按接入方式筛选",
+              "title": "Access Mode"
+            }
+          },
+          {
+            "description": "按授权策略筛选",
+            "in": "query",
+            "name": "usage_policy",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "allowed",
+                    "forbidden",
+                    "missing_auth"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按授权策略筛选",
+              "title": "Usage Policy"
+            }
+          },
+          {
+            "description": "按允许用途筛选",
+            "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按允许用途筛选",
+              "title": "Purpose"
+            }
+          },
+          {
+            "description": "true 仅看本地录制/样本来源；false 仅看在线来源",
+            "in": "query",
+            "name": "recorded_only",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true 仅看本地录制/样本来源；false 仅看在线来源",
+              "title": "Recorded Only"
+            }
+          },
+          {
+            "description": "页码，从 1 开始；越界返回空列表",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "页码，从 1 开始；越界返回空列表",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "每页条数",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "主排序字段；相同时按 source_id 升序",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "name",
+              "description": "主排序字段；相同时按 source_id 升序",
+              "enum": [
+                "name",
+                "updated_at",
+                "created_at",
+                "source_id"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "排序方向",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "description": "排序方向",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSourcesEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Sources"
+      },
+      "post": {
+        "description": "新建数据源：仅支持既有已注册连接器与白名单安全字段/引用；强制 idempotency_key 防重复创建，失败无部分写入。",
+        "operationId": "admin_source_create_api_v1_admin_sources_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSourceWriteResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本冲突（version_conflict）/ 幂等键已绑定不同的请求内容（idempotency_payload_mismatch）"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Source Create"
+      }
+    },
+    "/api/v1/admin/sources/{source_id}": {
+      "get": {
+        "description": "只读数据源详情：含版本、脱敏配置与 masked_fields、逐用途授权检查、凭据与验证状态、受影响 Scout 与保存影响说明。",
+        "operationId": "admin_source_detail_api_v1_admin_sources__source_id__get",
+        "parameters": [
+          {
+            "description": "数据源 id",
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "description": "数据源 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSourceDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Source Detail"
+      },
+      "post": {
+        "description": "编辑数据源：须带 expected_version（过期返回 409）与 idempotency_key；省略字段保留原值，拒绝脱敏占位覆盖原配置。",
+        "operationId": "admin_source_edit_api_v1_admin_sources__source_id__post",
+        "parameters": [
+          {
+            "description": "数据源 id",
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "description": "数据源 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceEditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSourceWriteResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本冲突（version_conflict）/ 幂等键已绑定不同的请求内容（idempotency_payload_mismatch）"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Source Edit"
       }
     },
     "/api/v1/admin/suppliers": {

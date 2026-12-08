@@ -4,6 +4,14 @@ import { liveApi } from './live'
 import { unconfiguredApi } from './unconfigured'
 import { wireMetrics, wireRealDetail, wireRealOverview, wireRealPage, wireScouts } from '@/test/real-fixtures'
 import { wireWorkbenchAnalytics } from '@/test/analytics-fixtures'
+import {
+  SETTINGS_ADMIN_META,
+  filterSynthSources,
+  settingsCapability,
+  synthSourceDetails,
+  synthWriteResult,
+  wireSettingsSummary,
+} from '@/test/settings-fixtures'
 
 const demo = liveApi(false)
 const real = liveApi(true)
@@ -272,5 +280,88 @@ describe('live · M8 冻结分析筛选与工作台数据分析客户端', () =>
       status: 503,
       requestId: 'req-503',
     })
+  })
+
+  it('M9 settings 客户端：演示模式不暴露；真实模式支持摘要、筛选列表、详情与带 CSRF 的新建/编辑，并校验契约', async () => {
+    expect(demo.settings).toBeUndefined()
+    expect(real.settings).toBeDefined()
+
+    // 1. GET /api/v1/admin/settings
+    stub(json(wireSettingsSummary()))
+    const summary = await real.settings!.summary()
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/v1/admin/settings')
+    expect(summary.data.platforms).toHaveLength(3)
+
+    // 2. GET /api/v1/admin/sources 带筛选与分页参数
+    stub(json(filterSynthSources(synthSourceDetails(), { connector: 'find_tender', usage_policy: 'allowed', recorded_only: true, page: 2, page_size: 20 })))
+    const listRes = await real.settings!.listSources({
+      q: ' 采购 ',
+      connector: 'find_tender',
+      usage_policy: 'allowed',
+      recorded_only: true,
+      page: 2,
+      page_size: 20,
+    })
+    const listUrl = new URL(String(fetchMock.mock.calls[0]?.[0]), 'http://localhost')
+    expect(listUrl.pathname).toBe('/api/v1/admin/sources')
+    expect(Object.fromEntries(listUrl.searchParams)).toEqual({
+      q: '采购',
+      connector: 'find_tender',
+      usage_policy: 'allowed',
+      recorded_only: 'true',
+      page: '2',
+      page_size: '20',
+    })
+    expect(listRes.data.page).toBe(2)
+    expect(listRes.data.page_size).toBe(20)
+    expect(listRes.data.items).toHaveLength(0)
+
+    // 3. GET /api/v1/admin/sources/{id}
+    const detailFixture = synthSourceDetails()[0]!
+    stub(json({ data: detailFixture, meta: SETTINGS_ADMIN_META }))
+    const detail = await real.settings!.sourceDetail('src-fts-replay')
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/v1/admin/sources/src-fts-replay')
+    expect(detail.data.masked_fields).toContain('endpoint_or_path')
+
+    // 4. POST /api/v1/admin/sources 经 capability 取得 CSRF 后携带 X-CSRF-Token 提交
+    stub(
+      json({ data: settingsCapability(), meta: SETTINGS_ADMIN_META }),
+      json({ data: synthWriteResult(detailFixture, 'create', 'ops-a'), meta: SETTINGS_ADMIN_META }),
+    )
+    await real.manage!.capability()
+    const created = await real.settings!.createSource({
+      name: '新建来源',
+      connector: 'find_tender',
+      access_mode: 'replay_file',
+      description: '',
+      data_scope: '',
+      auth_subject: '',
+      auth_note: '',
+      usage_policy: 'missing_auth',
+      rate_limit_per_hour: 30,
+      endpoint_or_path: 'fixtures/fts-2026-11-30.json',
+      idempotency_key: 'idem-live-1',
+      operator: 'ops-a',
+    })
+    expect(created.data.write.kind).toBe('create')
+    const writeCall = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(writeCall[0]).toBe('/api/v1/admin/sources')
+    expect(writeCall[1].method).toBe('POST')
+    expect((writeCall[1].headers as Record<string, string>)['x-csrf-token']).toBe('csrf-m9-test')
+
+    // 5. POST /api/v1/admin/sources/{id} 遇 409 version_conflict 保留错误信封
+    stub(json({ error: { code: 'version_conflict', message: '版本冲突', request_id: 'req-409' } }, 409))
+    await expect(
+      real.settings!.editSource('src-fts-replay', {
+        expected_version: 2,
+        clear_auth_record_ref: false,
+        idempotency_key: 'idem-live-2',
+        operator: 'ops-a',
+      }),
+    ).rejects.toMatchObject({ code: 'version_conflict', status: 409, requestId: 'req-409' })
+
+    // 6. 响应不符合契约时抛 contract_mismatch
+    stub(json({ data: { broken: true }, meta: SETTINGS_ADMIN_META }))
+    await expect(real.settings!.summary()).rejects.toMatchObject({ code: 'contract_mismatch' })
   })
 })

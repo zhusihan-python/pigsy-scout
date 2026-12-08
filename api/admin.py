@@ -421,6 +421,10 @@ class Admin:
         from .analytics import AnalyticsCenter
 
         self.analytics = AnalyticsCenter(self.wb, self.opportunities, self.projects, self.schedule.store)
+        # 系统设置与数据源管理（M9）：读操作经 ?mode=ro 零写入，写操作沿用管理保护、幂等与 409 版本冲突
+        from .settings import SettingsCenter
+
+        self.settings = SettingsCenter(self)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.last_tick_at: str | None = None

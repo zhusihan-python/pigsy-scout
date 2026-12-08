@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, analytics as an, demo, opportunities as opp, projects as prj, real, suppliers as sup
+from . import admin, analytics as an, demo, opportunities as opp, projects as prj, real, settings as stg, suppliers as sup
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
@@ -914,6 +914,30 @@ class AdminAnalyticsEnvelope(BaseModel):
     meta: AdminMeta
 
 
+# ---------------------------------------------------------------- M9-A 系统设置与数据源配置（/api/v1/admin/settings、/sources）
+# 模型与实现在 api/settings.py；这里只定义信封与路由。
+
+
+class AdminSettingsEnvelope(BaseModel):
+    data: stg.AdminSettingsData
+    meta: AdminMeta
+
+
+class AdminSourcesEnvelope(BaseModel):
+    data: stg.AdminSourcesData
+    meta: AdminMeta
+
+
+class AdminSourceDetailEnvelope(BaseModel):
+    data: stg.AdminSourceDetail
+    meta: AdminMeta
+
+
+class AdminSourceWriteResultEnvelope(BaseModel):
+    data: stg.AdminSourceWriteResult
+    meta: AdminMeta
+
+
 class ApiError(Exception):
     """带契约错误码的 HTTP 错误。"""
 
@@ -1075,9 +1099,15 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
     async def real_error_handler(request: Request, exc: real.RealError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content=error_body(exc.status_code, exc.code, str(exc)))
 
+    def _error_roots() -> tuple[Path, ...]:
+        if admin_state is None:
+            return ()
+        return (admin_state.wb.project_dir, *admin_state.wb.extra_roots)
+
     @app.exception_handler(admin.AdminError)
     async def admin_error_handler(request: Request, exc: admin.AdminError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content=error_body(exc.status_code, exc.code, exc.message))
+        msg = stg.sanitize_text(exc.message, roots=_error_roots())
+        return JSONResponse(status_code=exc.status_code, content=error_body(exc.status_code, exc.code, msg))
 
     @app.exception_handler(RequestValidationError)
     async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -1088,12 +1118,14 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
                 pieces[-1] = "未定义字段"  # 契约之外的字段名来自请求方：只说明多出字段，不回显字段名
             location = ".".join(str(piece) for piece in pieces)
             parts.append(f"{location}: {item['msg']}")
-        return JSONResponse(status_code=422, content=error_body(422, "invalid_parameter", "；".join(parts)))
+        msg = stg.sanitize_text("；".join(parts), roots=_error_roots())
+        return JSONResponse(status_code=422, content=error_body(422, "invalid_parameter", msg))
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         code = {404: "not_found", 405: "method_not_allowed"}.get(exc.status_code, f"http_{exc.status_code}")
-        return JSONResponse(status_code=exc.status_code, content=error_body(exc.status_code, code, str(exc.detail)))
+        msg = stg.sanitize_text(str(exc.detail), roots=_error_roots())
+        return JSONResponse(status_code=exc.status_code, content=error_body(exc.status_code, code, msg))
 
     @app.exception_handler(Exception)
     async def unhandled_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -1575,6 +1607,103 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
             data_class=data_class, scout_id=scout_id, version_id=version_id, path_type=path_type,
             currency=currency, scope=scope, window_from=window_from, window_to=window_to),
             "meta": admin_meta()}
+
+    # ---------------------------------------------------------------- M9-A 系统设置与数据源配置
+
+    SOURCE_RESPONSES = {
+        **ADMIN_RESPONSES,
+        409: {
+            "model": ErrorBody,
+            "description": "版本冲突（version_conflict）/ 幂等键已绑定不同的请求内容（idempotency_payload_mismatch）",
+        },
+    }
+
+    @app.get(f"{admin.ADMIN_PREFIX}/settings", response_model=AdminSettingsEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_settings() -> dict:
+        """只读系统设置摘要：连接器与用途目录、数据源汇总、平台授权/凭据/验证矩阵、Scout 调度状态与系统健康。
+        仅 GET；绝不写库，绝不触发探测、调度 tick、外联或历史数据重算。"""
+        return {
+            "data": _require_admin().settings.overview(
+                legacy_url=legacy_url,
+                real_configured=sources is not None,
+                real_batch_count=len(sources.batches) if sources is not None else 0,
+            ),
+            "meta": admin_meta(),
+        }
+
+    @app.get(f"{admin.ADMIN_PREFIX}/sources", response_model=AdminSourcesEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_sources(
+        q: str | None = Query(
+            default=None,
+            max_length=200,
+            description="关键词：来源 ID、名称、连接器、描述、范围、授权主体或授权记录引用包含的文本，不区分大小写",
+        ),
+        connector: str | None = Query(default=None, max_length=64, description="按连接器筛选"),
+        access_mode: str | None = Query(default=None, max_length=64, description="按接入方式筛选"),
+        usage_policy: stg.UsagePolicy | None = Query(default=None, description="按授权策略筛选"),
+        purpose: str | None = Query(default=None, max_length=64, description="按允许用途筛选"),
+        recorded_only: bool | None = Query(default=None, description="true 仅看本地录制/样本来源；false 仅看在线来源"),
+        page: int = Query(default=1, ge=1, description="页码，从 1 开始；越界返回空列表"),
+        page_size: int = Query(default=20, ge=1, le=100, description="每页条数"),
+        sort: stg.SourceSort = Query(default="name", description="主排序字段；相同时按 source_id 升序"),
+        order: stg.SortOrder = Query(default="asc", description="排序方向"),
+    ) -> dict:
+        """只读数据源列表：展示连接器、接入方式、范围、用途、限频、授权/凭据/验证三态与受影响 Scout 数。"""
+        return {
+            "data": _require_admin().settings.list_sources(
+                q=q,
+                connector=connector,
+                access_mode=access_mode,
+                usage_policy=usage_policy,
+                purpose=purpose,
+                recorded_only=recorded_only,
+                page=page,
+                page_size=page_size,
+                sort=sort,
+                order=order,
+            ),
+            "meta": admin_meta(),
+        }
+
+    @app.get(
+        f"{admin.ADMIN_PREFIX}/sources/{{source_id}}",
+        response_model=AdminSourceDetailEnvelope,
+        responses=ADMIN_RESPONSES,
+    )
+    async def admin_source_detail(
+        source_id: str = PathParam(min_length=1, max_length=64, description="数据源 id"),
+    ) -> dict:
+        """只读数据源详情：含版本、脱敏配置与 masked_fields、逐用途授权检查、凭据与验证状态、受影响 Scout 与保存影响说明。"""
+        return {"data": _require_admin().settings.source_detail(source_id), "meta": admin_meta()}
+
+    @app.post(
+        f"{admin.ADMIN_PREFIX}/sources",
+        response_model=AdminSourceWriteResultEnvelope,
+        responses=SOURCE_RESPONSES,
+    )
+    async def admin_source_create(body: stg.SourceCreateBody) -> dict:
+        """新建数据源：仅支持既有已注册连接器与白名单安全字段/引用；强制 idempotency_key 防重复创建，失败无部分写入。"""
+        payload = body.model_dump()
+        return {
+            "data": _require_admin().settings.create_source(payload, digest=payload_digest(payload)),
+            "meta": admin_meta(),
+        }
+
+    @app.post(
+        f"{admin.ADMIN_PREFIX}/sources/{{source_id}}",
+        response_model=AdminSourceWriteResultEnvelope,
+        responses=SOURCE_RESPONSES,
+    )
+    async def admin_source_edit(
+        body: stg.SourceEditBody,
+        source_id: str = PathParam(min_length=1, max_length=64, description="数据源 id"),
+    ) -> dict:
+        """编辑数据源：须带 expected_version（过期返回 409）与 idempotency_key；省略字段保留原值，拒绝脱敏占位覆盖原配置。"""
+        payload = body.model_dump()
+        return {
+            "data": _require_admin().settings.edit_source(source_id, payload, digest=payload_digest(payload)),
+            "meta": admin_meta(),
+        }
 
     @app.on_event("shutdown")
     async def shutdown_admin() -> None:

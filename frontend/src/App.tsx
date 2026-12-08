@@ -1,6 +1,5 @@
 import { Route, Routes } from 'react-router'
 import { AppShell, ErrorBoundary, NotFoundPage, RouteErrorPage } from '@/components/app-shell'
-import { NotOpenPage } from '@/routes/not-open'
 import { ProjectsPage } from '@/routes/projects'
 import { ProjectDetailPage } from '@/routes/project-detail'
 import { AnalyticsPage } from '@/routes/analytics'
@@ -12,6 +11,8 @@ import { ScoutEditPage } from '@/routes/scout-edit'
 import { OverviewPage } from '@/routes/overview'
 import { ResourcesPage } from '@/routes/resources'
 import { SupplierEditPage } from '@/routes/supplier-form'
+import { SettingsPage } from '@/routes/settings'
+import { SettingsSourceFormPage } from '@/routes/settings-source-form'
 
 export default function App() {
   return (
@@ -30,7 +31,9 @@ export default function App() {
           <Route path="resources/new" element={<SupplierEditPage />} />
           <Route path="resources/:id/edit" element={<SupplierEditPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
-          <Route path="settings" element={<NotOpenPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings/sources/new" element={<SettingsSourceFormPage />} />
+          <Route path="settings/sources/:id/edit" element={<SettingsSourceFormPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route errorElement={<RouteErrorPage />} />

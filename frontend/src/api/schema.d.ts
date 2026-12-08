@@ -418,6 +418,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Settings
+         * @description 只读系统设置摘要：连接器与用途目录、数据源汇总、平台授权/凭据/验证矩阵、Scout 调度状态与系统健康。
+         *     仅 GET；绝不写库，绝不触发探测、调度 tick、外联或历史数据重算。
+         */
+        get: operations["admin_settings_api_v1_admin_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Sources
+         * @description 只读数据源列表：展示连接器、接入方式、范围、用途、限频、授权/凭据/验证三态与受影响 Scout 数。
+         */
+        get: operations["admin_sources_api_v1_admin_sources_get"];
+        put?: never;
+        /**
+         * Admin Source Create
+         * @description 新建数据源：仅支持既有已注册连接器与白名单安全字段/引用；强制 idempotency_key 防重复创建，失败无部分写入。
+         */
+        post: operations["admin_source_create_api_v1_admin_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Source Detail
+         * @description 只读数据源详情：含版本、脱敏配置与 masked_fields、逐用途授权检查、凭据与验证状态、受影响 Scout 与保存影响说明。
+         */
+        get: operations["admin_source_detail_api_v1_admin_sources__source_id__get"];
+        put?: never;
+        /**
+         * Admin Source Edit
+         * @description 编辑数据源：须带 expected_version（过期返回 409）与 idempotency_key；省略字段保留原值，拒绝脱敏占位覆盖原配置。
+         */
+        post: operations["admin_source_edit_api_v1_admin_sources__source_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/suppliers": {
         parameters: {
             query?: never;
@@ -947,6 +1016,233 @@ export interface components {
             total: number;
         };
         /**
+         * AdminSettingsData
+         * @description GET /api/v1/admin/settings 完整只读设置摘要。
+         */
+        AdminSettingsData: {
+            catalog: components["schemas"]["SettingsCatalog"];
+            health: components["schemas"]["SettingsHealthBlock"];
+            /** Platforms */
+            platforms: components["schemas"]["PlatformAuthOverview"][];
+            /** Replay Only */
+            replay_only: boolean;
+            schedules: components["schemas"]["SettingsSchedulesBlock"];
+            /** Side Effect Notice */
+            side_effect_notice: string;
+            /**
+             * Source Kind
+             * @constant
+             */
+            source_kind: "workbench";
+            sources_summary: components["schemas"]["SettingsSourcesSummary"];
+        };
+        /** AdminSettingsEnvelope */
+        AdminSettingsEnvelope: {
+            data: components["schemas"]["AdminSettingsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /**
+         * AdminSourceDetail
+         * @description 数据源详情（含连接器配置、逐用途核对、受影响 Scout 清单与编辑影响提示）。
+         */
+        AdminSourceDetail: {
+            /** Access Mode */
+            access_mode: string;
+            /** Access Mode Label */
+            access_mode_label: string;
+            /** Affected Scout Count */
+            affected_scout_count: number;
+            /** Affected Scouts */
+            affected_scouts: components["schemas"]["AffectedScoutRef"][];
+            authorization: components["schemas"]["SourceAuthorizationState"];
+            config: components["schemas"]["SourceConfigView"];
+            /** Connector */
+            connector: string;
+            /** Connector Label */
+            connector_label: string;
+            /** Connector Registered */
+            connector_registered: boolean;
+            /** Created At */
+            created_at: string;
+            credential: components["schemas"]["SourceCredentialState"];
+            /** Data Scope */
+            data_scope: string;
+            /** Description */
+            description: string;
+            /** Editable Config Keys */
+            editable_config_keys: string[];
+            /** Enabled Scout Count */
+            enabled_scout_count: number;
+            /**
+             * Endpoint Fixed
+             * @description true 表示该连接器/接入方式锁定官方端点，不可改为自定义地址
+             */
+            endpoint_fixed: boolean;
+            /** Endpoint Hint */
+            endpoint_hint: string;
+            /** Endpoint Masked */
+            endpoint_masked: boolean;
+            /**
+             * Endpoint Or Path
+             * @description 已脱敏的官方端点或工作区相对引用；如原值含受限内容已替换为占位并标记 endpoint_masked=true
+             */
+            endpoint_or_path: string;
+            impact: components["schemas"]["SourceImpactSummary"];
+            /** Is Recorded */
+            is_recorded: boolean;
+            /** Last Result Summary */
+            last_result_summary: string | null;
+            /** Last Run At */
+            last_run_at: string | null;
+            /**
+             * Masked Fields
+             * @description 读取时发生脱敏替换的字段名；编辑时应省略这些字段以免误传占位文本
+             */
+            masked_fields: string[];
+            /** Name */
+            name: string;
+            /** Path Types */
+            path_types: string[];
+            /** Purpose Checks */
+            purpose_checks: components["schemas"]["PurposeCheck"][];
+            rate_limit: components["schemas"]["SourceRateLimitState"];
+            /** Scheduled Scout Count */
+            scheduled_scout_count: number;
+            /** Source Id */
+            source_id: string;
+            /** Updated At */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+            verification: components["schemas"]["SourceVerificationState"];
+            /**
+             * Version
+             * @description 乐观并发版本号，每次经管理接口编辑加 1
+             */
+            version: number;
+        };
+        /** AdminSourceDetailEnvelope */
+        AdminSourceDetailEnvelope: {
+            data: components["schemas"]["AdminSourceDetail"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /**
+         * AdminSourceItem
+         * @description 数据源列表项（只读摘要）。
+         */
+        AdminSourceItem: {
+            /** Access Mode */
+            access_mode: string;
+            /** Access Mode Label */
+            access_mode_label: string;
+            /** Affected Scout Count */
+            affected_scout_count: number;
+            authorization: components["schemas"]["SourceAuthorizationState"];
+            /** Connector */
+            connector: string;
+            /** Connector Label */
+            connector_label: string;
+            /** Connector Registered */
+            connector_registered: boolean;
+            /** Created At */
+            created_at: string;
+            credential: components["schemas"]["SourceCredentialState"];
+            /** Data Scope */
+            data_scope: string;
+            /** Description */
+            description: string;
+            /** Enabled Scout Count */
+            enabled_scout_count: number;
+            /** Endpoint Masked */
+            endpoint_masked: boolean;
+            /**
+             * Endpoint Or Path
+             * @description 已脱敏的官方端点或工作区相对引用；如原值含受限内容已替换为占位并标记 endpoint_masked=true
+             */
+            endpoint_or_path: string;
+            /** Is Recorded */
+            is_recorded: boolean;
+            /** Last Result Summary */
+            last_result_summary: string | null;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Name */
+            name: string;
+            /** Path Types */
+            path_types: string[];
+            rate_limit: components["schemas"]["SourceRateLimitState"];
+            /** Scheduled Scout Count */
+            scheduled_scout_count: number;
+            /** Source Id */
+            source_id: string;
+            /** Updated At */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+            verification: components["schemas"]["SourceVerificationState"];
+            /**
+             * Version
+             * @description 乐观并发版本号，每次经管理接口编辑加 1
+             */
+            version: number;
+        };
+        /** AdminSourceWrite */
+        AdminSourceWrite: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "edit";
+            /** Operator */
+            operator: string;
+            /** Record Id */
+            record_id: string;
+            /** Recorded At */
+            recorded_at: string;
+            /** Replayed */
+            replayed: boolean;
+            /** Source Id */
+            source_id: string;
+        };
+        /** AdminSourceWriteResult */
+        AdminSourceWriteResult: {
+            source: components["schemas"]["AdminSourceDetail"];
+            write: components["schemas"]["AdminSourceWrite"];
+        };
+        /** AdminSourceWriteResultEnvelope */
+        AdminSourceWriteResultEnvelope: {
+            data: components["schemas"]["AdminSourceWriteResult"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** AdminSourcesData */
+        AdminSourcesData: {
+            applied_filters: components["schemas"]["SourcesAppliedFilters"];
+            filter_options: components["schemas"]["SourcesFilterOptions"];
+            /** Items */
+            items: components["schemas"]["AdminSourceItem"][];
+            /**
+             * Order
+             * @enum {string}
+             */
+            order: "asc" | "desc";
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Sort
+             * @enum {string}
+             */
+            sort: "name" | "updated_at" | "created_at" | "source_id";
+            /** Total */
+            total: number;
+        };
+        /** AdminSourcesEnvelope */
+        AdminSourcesEnvelope: {
+            data: components["schemas"]["AdminSourcesData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /**
          * AdminSupplier
          * @description 供应商摘要（列表项）。
          */
@@ -1339,6 +1635,33 @@ export interface components {
              * @description 目标验证任务（详情 actions 里给出的 task_id）
              */
             task_id: number;
+        };
+        /** AffectedScoutRef */
+        AffectedScoutRef: {
+            /** Configured Purpose */
+            configured_purpose: string | null;
+            /** Matched Versions */
+            matched_versions: number;
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Path Type */
+            path_type: string;
+            /** Schedule Enabled */
+            schedule_enabled: boolean | null;
+            /** Schedule State */
+            schedule_state: string | null;
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Status */
+            scout_status: string;
+            /** Uses In Active */
+            uses_in_active: boolean;
+            /** Uses In Latest */
+            uses_in_latest: boolean;
+            /** Uses In Schedule */
+            uses_in_schedule: boolean;
         };
         /** AnalyticsAppliedFilters */
         AnalyticsAppliedFilters: {
@@ -1738,6 +2061,32 @@ export interface components {
             /** Version Tag */
             version_tag: string;
         };
+        /** ConnectorCatalogItem */
+        ConnectorCatalogItem: {
+            /** Access Mode Labels */
+            access_mode_labels: string[];
+            /** Access Modes */
+            access_modes: string[];
+            /** Connector */
+            connector: string;
+            /**
+             * Credential Requirement
+             * @enum {string}
+             */
+            credential_requirement: "none" | "server_api_key_file";
+            /** Default Purpose */
+            default_purpose: string;
+            /** Editable Config Keys */
+            editable_config_keys: string[];
+            /** Endpoint Fixed Modes */
+            endpoint_fixed_modes: string[];
+            /** Label */
+            label: string;
+            /** Official Endpoint */
+            official_endpoint: string | null;
+            /** Path Types */
+            path_types: string[];
+        };
         /**
          * ConversionStage
          * @description 冻结报告证据支持的单个转化阶段；成熟分母、未成熟、超期与仅报价分列。
@@ -1773,6 +2122,29 @@ export interface components {
              * @enum {string}
              */
             state: "ok" | "no_data";
+        };
+        /**
+         * DataFreshnessView
+         * @description 数据新鲜度维度：仅取工作台已有运行与配置时间戳，与服务存活、计划启用互不混淆。
+         */
+        DataFreshnessView: {
+            /** Latest Collection Run At */
+            latest_collection_run_at: string | null;
+            /** Latest Schedule Run At */
+            latest_schedule_run_at: string | null;
+            /** Latest Source Updated At */
+            latest_source_updated_at: string | null;
+            /** Latest Succeeded Collection At */
+            latest_succeeded_collection_at: string | null;
+            /** Latest Succeeded Schedule At */
+            latest_succeeded_schedule_at: string | null;
+            /** Note */
+            note: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "has_data" | "no_runs_yet";
         };
         /** DecisionRecord */
         DecisionRecord: {
@@ -1990,6 +2362,129 @@ export interface components {
              */
             task_id: number;
         };
+        /**
+         * ExternalPlatformHealthView
+         * @description 外部平台连通性维度：设置接口永不发外联探测，缺历史实测证据一律不推断在线。
+         */
+        ExternalPlatformHealthView: {
+            /**
+             * Live Probe Performed
+             * @constant
+             */
+            live_probe_performed: false;
+            /** Note */
+            note: string;
+            /** Sources Authorized */
+            sources_authorized: number;
+            /** Sources Forbidden */
+            sources_forbidden: number;
+            /** Sources Missing Auth */
+            sources_missing_auth: number;
+            /** Sources Total */
+            sources_total: number;
+            /** Sources Unknown Verification */
+            sources_unknown_verification: number;
+            /** Sources With Live Evidence */
+            sources_with_live_evidence: number;
+            /**
+             * Summary Status
+             * @constant
+             */
+            summary_status: "not_probed_online";
+        };
+        /** FieldPermissionCatalogItem */
+        FieldPermissionCatalogItem: {
+            /** Display Only */
+            display_only: boolean;
+            /** Field */
+            field: string;
+            /** Label */
+            label: string;
+            /** Self Disclosed Only */
+            self_disclosed_only: boolean;
+        };
+        /**
+         * FieldPermissionsInput
+         * @description 博主发现导出的字段权限输入；只允许已知十项字段，省略字段保留既有值（新建时默认 not_granted）。
+         */
+        FieldPermissionsInput: {
+            /** Active Followers */
+            active_followers?: ("granted" | "not_granted") | null;
+            /** Alt Metrics */
+            alt_metrics?: ("granted" | "not_granted") | null;
+            /** Audience Gender */
+            audience_gender?: ("granted" | "not_granted") | null;
+            /** Audience Region */
+            audience_region?: ("granted" | "not_granted") | null;
+            /** Category */
+            category?: ("granted" | "not_granted") | null;
+            /** Creator Gender */
+            creator_gender?: ("granted" | "not_granted") | null;
+            /** Creator Location */
+            creator_location?: ("granted" | "not_granted") | null;
+            /** Creator Nationality */
+            creator_nationality?: ("granted" | "not_granted") | null;
+            /** Follower Growth */
+            follower_growth?: ("granted" | "not_granted") | null;
+            /** Followers */
+            followers?: ("granted" | "not_granted") | null;
+        };
+        /**
+         * FieldPermissionsView
+         * @description 博主发现导出的十项字段权限记录；未登记一律按 not_granted。
+         */
+        FieldPermissionsView: {
+            /**
+             * Active Followers
+             * @enum {string}
+             */
+            active_followers: "granted" | "not_granted";
+            /**
+             * Alt Metrics
+             * @enum {string}
+             */
+            alt_metrics: "granted" | "not_granted";
+            /**
+             * Audience Gender
+             * @enum {string}
+             */
+            audience_gender: "granted" | "not_granted";
+            /**
+             * Audience Region
+             * @enum {string}
+             */
+            audience_region: "granted" | "not_granted";
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "granted" | "not_granted";
+            /**
+             * Creator Gender
+             * @enum {string}
+             */
+            creator_gender: "granted" | "not_granted";
+            /**
+             * Creator Location
+             * @enum {string}
+             */
+            creator_location: "granted" | "not_granted";
+            /**
+             * Creator Nationality
+             * @enum {string}
+             */
+            creator_nationality: "granted" | "not_granted";
+            /**
+             * Follower Growth
+             * @enum {string}
+             */
+            follower_growth: "granted" | "not_granted";
+            /**
+             * Followers
+             * @enum {string}
+             */
+            followers: "granted" | "not_granted";
+        };
         /** Frequency */
         Frequency: {
             /** Daily At */
@@ -2089,6 +2584,21 @@ export interface components {
              * @constant
              */
             version: "v1";
+        };
+        /** HealthAnomaliesView */
+        HealthAnomaliesView: {
+            /** Blocked Collection Runs */
+            blocked_collection_runs: number;
+            /** Failed Collection Runs */
+            failed_collection_runs: number;
+            /** Failed Or Partial Schedule Runs */
+            failed_or_partial_schedule_runs: number;
+            /** Interrupted Schedule Runs */
+            interrupted_schedule_runs: number;
+            /** Items */
+            items: components["schemas"]["SettingsAnomaly"][];
+            /** Total Anomalies */
+            total_anomalies: number;
         };
         /** LastRun */
         LastRun: {
@@ -3132,6 +3642,61 @@ export interface components {
             /** Total Scouts */
             total_scouts: number;
         };
+        /**
+         * PlatformAuthOverview
+         * @description 平台授权与验证矩阵条目：严格区分授权记录、凭据配置与平台实际验证。
+         */
+        PlatformAuthOverview: {
+            /**
+             * Authorization Status
+             * @enum {string}
+             */
+            authorization_status: "authorized" | "partial" | "forbidden" | "missing_auth" | "pending_integration";
+            /** Authorization Summary */
+            authorization_summary: string;
+            /** Connector */
+            connector: string | null;
+            /**
+             * Credential Requirement
+             * @enum {string}
+             */
+            credential_requirement: "none" | "server_api_key_file";
+            /**
+             * Credential Status
+             * @enum {string}
+             */
+            credential_status: "not_required" | "configured" | "not_configured";
+            /** Credential Summary */
+            credential_summary: string;
+            /** Data Content */
+            data_content: string;
+            /** Doc Url */
+            doc_url: string | null;
+            /**
+             * Integration Status
+             * @enum {string}
+             */
+            integration_status: "registered" | "candidate";
+            /** Live Platform Verified */
+            live_platform_verified: boolean;
+            /** Name */
+            name: string;
+            /** Next Step */
+            next_step: string | null;
+            /** Platform Id */
+            platform_id: string;
+            /** Source Count */
+            source_count: number;
+            /** Source Ids */
+            source_ids: string[];
+            /**
+             * Verification Status
+             * @enum {string}
+             */
+            verification_status: "verified_historical" | "local_verified" | "last_run_failed" | "blocked" | "pending_authorization" | "unknown";
+            /** Verification Summary */
+            verification_summary: string;
+        };
         /** Progress */
         Progress: {
             /** Confirmed */
@@ -3497,6 +4062,31 @@ export interface components {
             version_id: string;
             /** Version Tag */
             version_tag: string | null;
+        };
+        /** PurposeCatalogItem */
+        PurposeCatalogItem: {
+            /** Label */
+            label: string;
+            /** Purpose */
+            purpose: string;
+        };
+        /** PurposeCheck */
+        PurposeCheck: {
+            /** Allowed */
+            allowed: boolean;
+            /** Configured */
+            configured: boolean;
+            /** Label */
+            label: string;
+            /** Purpose */
+            purpose: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "allowed" | "forbidden" | "missing_auth" | "purpose_mismatch";
         };
         /**
          * QuoteAction
@@ -4569,12 +5159,623 @@ export interface components {
             /** Rule Version */
             rule_version: string | null;
         };
+        /**
+         * ServiceLivenessView
+         * @description 服务存活维度：仅证明当前本地 API 进程已响应；不主动探测旧入口，无证据不推断在线。
+         */
+        ServiceLivenessView: {
+            /**
+             * Api Status
+             * @constant
+             */
+            api_status: "ok";
+            /**
+             * Api Version
+             * @constant
+             */
+            api_version: "v1";
+            /** Checked At */
+            checked_at: string;
+            /** Legacy Note */
+            legacy_note: string;
+            /**
+             * Legacy Status
+             * @constant
+             */
+            legacy_status: "unknown";
+            /** Legacy Url */
+            legacy_url: string;
+        };
+        /** SettingsAnomaly */
+        SettingsAnomaly: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "warning" | "error";
+            /** Target Id */
+            target_id: string | null;
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "scheduler" | "source" | "scout";
+        };
+        /** SettingsCatalog */
+        SettingsCatalog: {
+            /** Connectors */
+            connectors: components["schemas"]["ConnectorCatalogItem"][];
+            /** Field Permissions */
+            field_permissions: components["schemas"]["FieldPermissionCatalogItem"][];
+            /** Purposes */
+            purposes: components["schemas"]["PurposeCatalogItem"][];
+            /** Usage Policies */
+            usage_policies: components["schemas"]["UsagePolicyCatalogItem"][];
+        };
+        /** SettingsHealthBlock */
+        SettingsHealthBlock: {
+            anomalies: components["schemas"]["HealthAnomaliesView"];
+            data_freshness: components["schemas"]["DataFreshnessView"];
+            external_platforms: components["schemas"]["ExternalPlatformHealthView"];
+            service: components["schemas"]["ServiceLivenessView"];
+            workbench: components["schemas"]["WorkbenchBoundaryView"];
+        };
+        /** SettingsM4ScheduleActions */
+        SettingsM4ScheduleActions: {
+            /** Can Edit Schedule */
+            can_edit_schedule: boolean;
+            /** Can Pause */
+            can_pause: boolean;
+            /** Can Resume */
+            can_resume: boolean;
+            /** Pause Endpoint */
+            pause_endpoint: string;
+            /** Resume Endpoint */
+            resume_endpoint: string;
+            /** Schedule Endpoint */
+            schedule_endpoint: string;
+        };
+        /** SettingsRecentCollectionRun */
+        SettingsRecentCollectionRun: {
+            /** Auth Reason */
+            auth_reason: string | null;
+            /** Auth Status */
+            auth_status: string | null;
+            /** Created At */
+            created_at: string;
+            /** Data Class */
+            data_class: string;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Item Count */
+            item_count: number;
+            /** Observed At */
+            observed_at: string;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+            /** Trigger Kind */
+            trigger_kind: string;
+        };
+        /** SettingsRecentScheduleRun */
+        SettingsRecentScheduleRun: {
+            /** Failed Sources */
+            failed_sources: string[];
+            /** Failed Steps */
+            failed_steps: number;
+            /** Finished At */
+            finished_at: string | null;
+            /** Note */
+            note: string;
+            /** Planned For */
+            planned_for: string;
+            /** Requests */
+            requests: number;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string;
+            /** Status */
+            status: string;
+            /** Trigger Kind */
+            trigger_kind: string;
+        };
+        /**
+         * SettingsScheduleConfig
+         * @description 与 M4 ScheduleView 同形的计划配置，便于设置页直接复用 M4 编辑/暂停/恢复接口。
+         */
+        SettingsScheduleConfig: {
+            /** Budget Requests */
+            budget_requests: number;
+            /** Daily At */
+            daily_at: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "interval" | "daily";
+            /** Interval Minutes */
+            interval_minutes: number | null;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Page Size */
+            page_size: number;
+            /** Scout Id */
+            scout_id: string;
+            /** State */
+            state: string;
+            /** Timezone */
+            timezone: string;
+            /** Updated At */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string;
+            /** Version Id */
+            version_id: string;
+        };
+        /** SettingsScheduleCounts */
+        SettingsScheduleCounts: {
+            /** Configured Schedules */
+            configured_schedules: number;
+            /** Currently Running */
+            currently_running: number;
+            /** Enabled Scouts */
+            enabled_scouts: number;
+            /** Schedule Enabled */
+            schedule_enabled: number;
+            /** Schedule Paused */
+            schedule_paused: number;
+            /** Total Scouts */
+            total_scouts: number;
+            /** With Recent Anomalies */
+            with_recent_anomalies: number;
+        };
+        /**
+         * SettingsScheduleItem
+         * @description 单个 Scout 的调度汇总：计划启用、实际运行与数据新鲜度明确分列。
+         */
+        SettingsScheduleItem: {
+            /**
+             * Actually Running
+             * @description 实际运行状态：存在运行中的调度或排队/运行中的采集任务时为 true
+             */
+            actually_running: boolean;
+            /** Anomalies */
+            anomalies: components["schemas"]["SettingsAnomaly"][];
+            /** Backlog Videos */
+            backlog_videos: number;
+            /**
+             * Freshness Status
+             * @enum {string}
+             */
+            freshness_status: "recorded_succeeded" | "last_run_unsuccessful" | "no_runs";
+            last_collection_run: components["schemas"]["SettingsRecentCollectionRun"] | null;
+            last_schedule_run: components["schemas"]["SettingsRecentScheduleRun"] | null;
+            /** Latest Run At */
+            latest_run_at: string | null;
+            /** Latest Succeeded At */
+            latest_succeeded_at: string | null;
+            m4_actions: components["schemas"]["SettingsM4ScheduleActions"];
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Path Type */
+            path_type: string;
+            schedule: components["schemas"]["SettingsScheduleConfig"] | null;
+            /** Schedule Configured */
+            schedule_configured: boolean;
+            /**
+             * Schedule Enabled
+             * @description 计划启用状态；未配置定时计划时为 null
+             */
+            schedule_enabled: boolean | null;
+            /** Schedule State */
+            schedule_state: string | null;
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Status */
+            scout_status: string;
+            /** Source Authorization Status */
+            source_authorization_status: string | null;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Name */
+            source_name: string | null;
+            version: components["schemas"]["SettingsScoutVersionRef"] | null;
+        };
+        /** SettingsSchedulerLoop */
+        SettingsSchedulerLoop: {
+            /** Automatic */
+            automatic: boolean;
+            /** Interval Seconds */
+            interval_seconds: number | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Tick At */
+            last_tick_at: string | null;
+            /** Note */
+            note: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "disabled";
+        };
+        /** SettingsSchedulesBlock */
+        SettingsSchedulesBlock: {
+            counts: components["schemas"]["SettingsScheduleCounts"];
+            /** Items */
+            items: components["schemas"]["SettingsScheduleItem"][];
+            scheduler: components["schemas"]["SettingsSchedulerLoop"];
+        };
+        /** SettingsScoutVersionRef */
+        SettingsScoutVersionRef: {
+            /** Version Id */
+            version_id: string;
+            /** Version Num */
+            version_num: number;
+            /** Version Tag */
+            version_tag: string;
+        };
+        /** SettingsSourcesSummary */
+        SettingsSourcesSummary: {
+            /** Authorized */
+            authorized: number;
+            /** Forbidden */
+            forbidden: number;
+            /** Live Count */
+            live_count: number;
+            /** Missing Auth */
+            missing_auth: number;
+            /** Purpose Mismatch */
+            purpose_mismatch: number;
+            /** Recorded Count */
+            recorded_count: number;
+            /** Replay Only Blocked Count */
+            replay_only_blocked_count: number;
+            /** Total */
+            total: number;
+        };
         /** Source */
         Source: {
             /** Name */
             name: string;
             /** Status */
             status: string;
+        };
+        /**
+         * SourceAuthorizationState
+         * @description 授权记录维度（复用 check_source_authorization）：仅代表运营登记的授权策略与用途，不代表凭据已配或平台已通。
+         */
+        SourceAuthorizationState: {
+            /** Allowed */
+            allowed: boolean;
+            /** Allowed Purpose Labels */
+            allowed_purpose_labels: string[];
+            /** Allowed Purposes */
+            allowed_purposes: string[];
+            /** Auth Note */
+            auth_note: string;
+            /**
+             * Auth Record Ref
+             * @description 可选授权记录编号或文档引用；未登记为 null
+             */
+            auth_record_ref: string | null;
+            /** Auth Subject */
+            auth_subject: string;
+            /** Checked Purpose */
+            checked_purpose: string;
+            /** Checked Purpose Label */
+            checked_purpose_label: string;
+            /** Next Step */
+            next_step: string | null;
+            /**
+             * Pre Collection Intercept
+             * @description true 表示采集前将被拦截（禁止、缺授权或用途不符），绝不触网或读文件
+             */
+            pre_collection_intercept: boolean;
+            /** Reason */
+            reason: string;
+            /**
+             * Replay Only Blocked
+             * @description 当前服务以回放模式运行时，该在线来源是否会在联网前被阻断
+             */
+            replay_only_blocked: boolean;
+            /** Replay Only Reason */
+            replay_only_reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "allowed" | "forbidden" | "missing_auth" | "purpose_mismatch";
+            /**
+             * Usage Policy
+             * @enum {string}
+             */
+            usage_policy: "allowed" | "forbidden" | "missing_auth";
+            /** Usage Policy Label */
+            usage_policy_label: string;
+        };
+        /**
+         * SourceConfigInput
+         * @description 数据源连接器安全配置输入；未知字段与凭据类字段一律 422 拒绝。
+         */
+        SourceConfigInput: {
+            /** Cache Seconds */
+            cache_seconds?: number | null;
+            /**
+             * Default Preview Window Minutes
+             * @description Find a Tender 预览默认窗口（1–1440 分钟）
+             */
+            default_preview_window_minutes?: number | null;
+            /** @description 博主发现导出的字段授权记录（仅 creator_discovery 连接器允许） */
+            field_permissions?: components["schemas"]["FieldPermissionsInput"] | null;
+            /**
+             * Keywords
+             * @description 论坛连接器默认关键词
+             */
+            keywords?: string[] | null;
+            /** Max Pages */
+            max_pages?: number | null;
+            /**
+             * Max Window Minutes
+             * @description Find a Tender 最大拉取窗口（分钟）
+             */
+            max_window_minutes?: number | null;
+            /** Min Interval Seconds */
+            min_interval_seconds?: number | null;
+            /**
+             * Mode
+             * @description 论坛连接器采集方式
+             */
+            mode?: string | null;
+            /**
+             * Page Size
+             * @description Find a Tender 每页条数（1–100）
+             */
+            page_size?: number | null;
+            /** Pagesize */
+            pagesize?: number | null;
+            /**
+             * Platform
+             * @description 博主发现导出所属平台（youtube / tiktok / instagram）；YouTube 公开只读固定 youtube
+             */
+            platform?: ("youtube" | "tiktok" | "instagram") | null;
+            /** Quota Retry Seconds */
+            quota_retry_seconds?: number | null;
+            /**
+             * Replay Dir
+             * @description 论坛录制目录安全相对引用（须在允许工作区内）
+             */
+            replay_dir?: string | null;
+            /**
+             * Site
+             * @description 论坛连接器站点参数 site
+             */
+            site?: string | null;
+            /**
+             * Stages
+             * @description Find a Tender 在线接口公告阶段
+             */
+            stages?: ("planning" | "tender" | "award") | null;
+            /**
+             * Url
+             * @description 论坛连接器官方 HTTPS 网址（不含凭据）
+             */
+            url?: string | null;
+            /** Window Days */
+            window_days?: number | null;
+        };
+        /**
+         * SourceConfigView
+         * @description 数据源连接器安全配置视图；仅含白名单安全字段，绝不含凭据键或本机绝对路径。
+         */
+        SourceConfigView: {
+            /** Cache Seconds */
+            cache_seconds?: number | null;
+            /** Default Preview Window Minutes */
+            default_preview_window_minutes?: number | null;
+            field_permissions?: components["schemas"]["FieldPermissionsView"] | null;
+            /** Keywords */
+            keywords?: string[] | null;
+            /** Max Pages */
+            max_pages?: number | null;
+            /** Max Window Minutes */
+            max_window_minutes?: number | null;
+            /** Min Interval Seconds */
+            min_interval_seconds?: number | null;
+            /** Mode */
+            mode?: string | null;
+            /** Page Size */
+            page_size?: number | null;
+            /** Pagesize */
+            pagesize?: number | null;
+            /** Platform */
+            platform?: string | null;
+            /** Quota Retry Seconds */
+            quota_retry_seconds?: number | null;
+            /** Replay Dir */
+            replay_dir?: string | null;
+            /** Site */
+            site?: string | null;
+            /** Stages */
+            stages?: ("planning" | "tender" | "award") | null;
+            /** Url */
+            url?: string | null;
+            /** Window Days */
+            window_days?: number | null;
+        };
+        /**
+         * SourceCreateBody
+         * @description 新建数据源请求：只接收既有已注册连接器的白名单字段与安全引用。
+         */
+        SourceCreateBody: {
+            /**
+             * Access Mode
+             * @description 该连接器支持的接入方式
+             */
+            access_mode: string;
+            /**
+             * Allowed Purposes
+             * @description 允许的采集用途列表（须在系统已知用途目录内）
+             */
+            allowed_purposes?: string[];
+            /**
+             * Auth Note
+             * @description 授权与合规说明
+             * @default
+             */
+            auth_note: string;
+            /**
+             * Auth Record Ref
+             * @description 可选授权记录编号/引用（安全标识，不含本机绝对路径或密钥）
+             */
+            auth_record_ref?: string | null;
+            /**
+             * Auth Subject
+             * @description 授权对象或开放许可依据；为空时采集前按缺授权拦截
+             * @default
+             */
+            auth_subject: string;
+            /** @description 连接器白名单安全配置 */
+            config?: components["schemas"]["SourceConfigInput"] | null;
+            /**
+             * Connector
+             * @description 既有已注册连接器 ID
+             */
+            connector: string;
+            /**
+             * Data Scope
+             * @description 允许采集的数据范围说明
+             * @default
+             */
+            data_scope: string;
+            /**
+             * Description
+             * @description 数据源描述
+             * @default
+             */
+            description: string;
+            /**
+             * Endpoint Or Path
+             * @description 安全来源引用：本地文件类来源须为允许工作区内的相对路径（不含 ..、盘符、协议）；官方接口锁定固定官方地址（可省略）
+             */
+            endpoint_or_path?: string | null;
+            /**
+             * Idempotency Key
+             * @description 幂等标识（1–128 字符）：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409 idempotency_payload_mismatch。新意图必须换新键
+             */
+            idempotency_key: string;
+            /**
+             * Name
+             * @description 数据源名称
+             */
+            name: string;
+            /**
+             * Operator
+             * @description 操作人（1–100 字符）
+             */
+            operator: string;
+            /**
+             * Rate Limit Per Hour
+             * @description 每小时请求频率上限（1–10000）
+             */
+            rate_limit_per_hour: number;
+            /**
+             * Usage Policy
+             * @description 授权策略：allowed / forbidden / missing_auth
+             * @enum {string}
+             */
+            usage_policy: "allowed" | "forbidden" | "missing_auth";
+        };
+        /**
+         * SourceCredentialState
+         * @description 凭据配置维度：只反映服务端受信配置是否存在且格式有效，绝不返回密钥与本机路径，也不代表平台在线可用。
+         */
+        SourceCredentialState: {
+            /**
+             * Accepts Api Input
+             * @constant
+             */
+            accepts_api_input: false;
+            /** Next Step */
+            next_step: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Requirement
+             * @enum {string}
+             */
+            requirement: "none" | "server_api_key_file";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_required" | "configured" | "not_configured";
+        };
+        /**
+         * SourceEditBody
+         * @description 编辑数据源请求：须带 expected_version 与 idempotency_key；省略字段保留原值，拒绝脱敏占位覆盖。
+         */
+        SourceEditBody: {
+            /** Allowed Purposes */
+            allowed_purposes?: string[] | null;
+            /** Auth Note */
+            auth_note?: string | null;
+            /** Auth Record Ref */
+            auth_record_ref?: string | null;
+            /** Auth Subject */
+            auth_subject?: string | null;
+            /**
+             * Clear Auth Record Ref
+             * @description 为 true 时清空 auth_record_ref
+             * @default false
+             */
+            clear_auth_record_ref: boolean;
+            /** @description 省略或 null 保留原配置；提交时按连接器白名单校验并合并更新非空键，拒绝脱敏占位符 */
+            config?: components["schemas"]["SourceConfigInput"] | null;
+            /** Data Scope */
+            data_scope?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Endpoint Or Path
+             * @description 省略或 null 保留原配置；提交新值时须通过安全引用与连接器绑定校验，拒绝脱敏占位符
+             */
+            endpoint_or_path?: string | null;
+            /**
+             * Expected Version
+             * @description 提交方读到的数据源版本（详情中的 version，初始为 1）；与库内当前版本不一致时返回 409 version_conflict，请刷新详情后重试
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识（1–128 字符）：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409 idempotency_payload_mismatch。新意图必须换新键
+             */
+            idempotency_key: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * Operator
+             * @description 操作人（1–100 字符）
+             */
+            operator: string;
+            /** Rate Limit Per Hour */
+            rate_limit_per_hour?: number | null;
+            /** Usage Policy */
+            usage_policy?: ("allowed" | "forbidden" | "missing_auth") | null;
         };
         /** SourceGroup */
         SourceGroup: {
@@ -4599,6 +5800,17 @@ export interface components {
             quote_immature: number;
             /** Source */
             source: string;
+        };
+        /** SourceImpactSummary */
+        SourceImpactSummary: {
+            /** Affected Scout Count */
+            affected_scout_count: number;
+            /** Enabled Scout Count */
+            enabled_scout_count: number;
+            /** Note */
+            note: string;
+            /** Scheduled Scout Count */
+            scheduled_scout_count: number;
         };
         /**
          * SourceQualityRow
@@ -4654,6 +5866,73 @@ export interface components {
             /** Valid Quote */
             valid_quote: number;
             valid_quote_rate: components["schemas"]["Metric"];
+        };
+        /** SourceRateLimitState */
+        SourceRateLimitState: {
+            /** Allowed Now */
+            allowed_now: boolean;
+            /** Limit Per Hour */
+            limit_per_hour: number;
+            /** Reason */
+            reason: string;
+            /** Remaining Last Hour */
+            remaining_last_hour: number;
+            /** Used Last Hour */
+            used_last_hour: number;
+        };
+        /**
+         * SourceVerificationState
+         * @description 平台实际验证维度：仅基于工作台已有运行证据，绝不主动联网探活；缺证据标为 unknown 或 pending_authorization。
+         */
+        SourceVerificationState: {
+            /** Evidence At */
+            evidence_at: string | null;
+            /** Evidence Data Class */
+            evidence_data_class: string | null;
+            /** Evidence Run Id */
+            evidence_run_id: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /**
+             * Live Platform Verified
+             * @description 仅当存在真实/运营在线成功运行历史证据时为 true；本地回放与无证据均为 false
+             */
+            live_platform_verified: boolean;
+            /** Note */
+            note: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified_historical" | "local_verified" | "last_run_failed" | "blocked" | "pending_authorization" | "unknown";
+            /** Status Label */
+            status_label: string;
+        };
+        /** SourcesAppliedFilters */
+        SourcesAppliedFilters: {
+            /** Access Mode */
+            access_mode: string | null;
+            /** Connector */
+            connector: string | null;
+            /** Purpose */
+            purpose: string | null;
+            /** Q */
+            q: string | null;
+            /** Recorded Only */
+            recorded_only: boolean | null;
+            /** Usage Policy */
+            usage_policy: ("allowed" | "forbidden" | "missing_auth") | null;
+        };
+        /** SourcesFilterOptions */
+        SourcesFilterOptions: {
+            /** Access Modes */
+            access_modes: string[];
+            /** Connectors */
+            connectors: string[];
+            /** Purposes */
+            purposes: string[];
+            /** Usage Policies */
+            usage_policies: ("allowed" | "forbidden" | "missing_auth")[];
         };
         /**
          * StartImplementationAction
@@ -5004,6 +6283,16 @@ export interface components {
             /** Quote Immature */
             quote_immature: number;
         };
+        /** UsagePolicyCatalogItem */
+        UsagePolicyCatalogItem: {
+            /** Label */
+            label: string;
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "allowed" | "forbidden" | "missing_auth";
+        };
         /** Validation */
         Validation: {
             /** Open */
@@ -5156,6 +6445,26 @@ export interface components {
              * @description 目标验证任务（详情 actions 里给出的 task_id）
              */
             task_id: number;
+        };
+        /** WorkbenchBoundaryView */
+        WorkbenchBoundaryView: {
+            /** Data Scope Note */
+            data_scope_note: string;
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "admin";
+            /** Real Frozen Batch Count */
+            real_frozen_batch_count: number;
+            /** Real Frozen Configured */
+            real_frozen_configured: boolean;
+            /** Replay Only */
+            replay_only: boolean;
+            /** Write Enabled */
+            write_enabled: boolean;
+            /** Writer Lock Held */
+            writer_lock_held: boolean;
         };
     };
     responses: never;
@@ -7075,6 +8384,384 @@ export interface operations {
             };
             /** @description 路径或资源不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_settings_api_v1_admin_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettingsEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_sources_api_v1_admin_sources_get: {
+        parameters: {
+            query?: {
+                /** @description 关键词：来源 ID、名称、连接器、描述、范围、授权主体或授权记录引用包含的文本，不区分大小写 */
+                q?: string | null;
+                /** @description 按连接器筛选 */
+                connector?: string | null;
+                /** @description 按接入方式筛选 */
+                access_mode?: string | null;
+                /** @description 按授权策略筛选 */
+                usage_policy?: ("allowed" | "forbidden" | "missing_auth") | null;
+                /** @description 按允许用途筛选 */
+                purpose?: string | null;
+                /** @description true 仅看本地录制/样本来源；false 仅看在线来源 */
+                recorded_only?: boolean | null;
+                /** @description 页码，从 1 开始；越界返回空列表 */
+                page?: number;
+                /** @description 每页条数 */
+                page_size?: number;
+                /** @description 主排序字段；相同时按 source_id 升序 */
+                sort?: "name" | "updated_at" | "created_at" | "source_id";
+                /** @description 排序方向 */
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSourcesEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_source_create_api_v1_admin_sources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSourceWriteResultEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 版本冲突（version_conflict）/ 幂等键已绑定不同的请求内容（idempotency_payload_mismatch） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_source_detail_api_v1_admin_sources__source_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 数据源 id */
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSourceDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_source_edit_api_v1_admin_sources__source_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 数据源 id */
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceEditBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSourceWriteResultEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 版本冲突（version_conflict）/ 幂等键已绑定不同的请求内容（idempotency_payload_mismatch） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

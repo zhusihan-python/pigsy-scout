@@ -263,11 +263,26 @@ export function ScoutDetailPage() {
     </>
   )
 
+  const fromSettings = params.get('from') === 'settings'
+  const settingsReturn = params.get('return')
+  const returnToSettingsSearch = (() => {
+    const clean = new URLSearchParams(settingsReturn ?? '')
+    clean.delete('mode')
+    return withMode(mode, clean.toString()) || undefined
+  })()
+
   return (
     <>
-      <Link to={{ pathname: '/scouts', search: withMode(mode) }} className="text-[13px] text-pine underline-offset-2 hover:underline">
-        ← 返回探测管理
-      </Link>
+      <div className="flex flex-wrap items-center gap-4">
+        {fromSettings && (
+          <Link to={{ pathname: '/settings', search: returnToSettingsSearch }} className="text-[13px] text-pine underline-offset-2 hover:underline">
+            ← 返回系统设置
+          </Link>
+        )}
+        <Link to={{ pathname: '/scouts', search: withMode(mode) }} className="text-[13px] text-pine underline-offset-2 hover:underline">
+          ← 返回探测管理
+        </Link>
+      </div>
       <h1 className="mt-2 flex flex-wrap items-center gap-2 text-[22px] font-semibold tracking-tight">
         {detailData.name}
         <PathBadge type={detailData.path_type} />

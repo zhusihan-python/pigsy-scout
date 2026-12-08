@@ -57,14 +57,12 @@ export const NAV: NavGroup[] = [
     label: '洞察配置',
     items: [
       { to: '/analytics', label: '数据分析', icon: ChartColumn },
-      { to: '/settings', label: '系统设置', icon: Settings, wip: true },
+      { to: '/settings', label: '系统设置', icon: Settings },
     ],
   },
 ]
 
-export const WIP_PAGES: Record<string, { title: string; note: string }> = {
-  '/settings': { title: '系统设置', note: '筛选规则、字段授权等配置仍在旧工作台维护，本页暂不提供修改。' },
-}
+export const WIP_PAGES: Record<string, { title: string; note: string }> = {}
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const mode = useDataMode()

@@ -7,6 +7,7 @@ import type { OpportunityCenterApi } from './opportunity-center'
 import type { SupplierCenterApi } from './suppliers'
 import type { ProjectCenterApi } from './projects'
 import type { AnalyticsCenterApi, FrozenFilters, FrozenReportView } from './analytics'
+import type { SettingsApi } from './settings'
 
 export type Health = components['schemas']['Health']
 export type Meta = components['schemas']['Meta']
@@ -169,6 +170,8 @@ export interface Api {
   readonly projects?: ProjectCenterApi
   /** 仅真实模式提供（api/analytics.ts，M8 工作台只读分析契约；live 绑定在 live.ts） */
   readonly analytics?: AnalyticsCenterApi
+  /** 仅真实模式提供（api/settings.ts，M9 系统设置与数据源配置契约；A 发布 OpenAPI 后在 live.ts 接线） */
+  readonly settings?: SettingsApi
 }
 
 export const isRealOverview = (data: OverviewData | RealOverviewData): data is RealOverviewData => 'data_origin' in data

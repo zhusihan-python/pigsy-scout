@@ -31,7 +31,7 @@ class ExportTest(unittest.TestCase):
                     "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"]
         admin_paths = sorted(p for p in contract["paths"] if p.startswith("/api/v1/admin/"))
         self.assertEqual(sorted(p for p in contract["paths"] if not p.startswith("/api/v1/admin/")), m3_paths)
-        self.assertEqual(len(admin_paths), 27)
+        self.assertEqual(len(admin_paths), 30)
         # M3 只读接口与 admin 读接口只有 GET；写操作在各自端点上（scouts/{id}/runs 同时挂 GET 列表与 POST 手动运行）
         for path in m3_paths:
             self.assertEqual(list(contract["paths"][path]), ["get"], path)
@@ -67,6 +67,10 @@ class ExportTest(unittest.TestCase):
             ("/api/v1/admin/projects", "get"),
             ("/api/v1/admin/projects/{project_id}", "get"),
             ("/api/v1/admin/projects/{project_id}/actions", "post"),
+            # M9 系统设置：只读设置摘要仅 GET；数据源列表、详情与新建、编辑分开
+            ("/api/v1/admin/settings", "get"),
+            ("/api/v1/admin/sources", "get"), ("/api/v1/admin/sources", "post"),
+            ("/api/v1/admin/sources/{source_id}", "get"), ("/api/v1/admin/sources/{source_id}", "post"),
         })
         for path, operations in contract["paths"].items():
             for method, operation in operations.items():
@@ -242,6 +246,65 @@ class ExportTest(unittest.TestCase):
             schemas["ConversionStage"]["properties"]["key"]["enum"],
             ["pooled", "buyer_confirmed", "valid_quote", "timely_advance"],
         )
+
+    def test_m9_settings_contract(self):
+        """M9-A 系统设置契约：只读设置摘要仅 GET，来源列表/详情与新建/编辑分开，全部模型禁止多余字段与宽松字典。"""
+
+        contract = json.loads(export_openapi.render())
+        schemas = contract["components"]["schemas"]
+        self.assertEqual(list(contract["paths"]["/api/v1/admin/settings"]), ["get"])
+        self.assertEqual(sorted(contract["paths"]["/api/v1/admin/sources"]), ["get", "post"])
+        self.assertEqual(sorted(contract["paths"]["/api/v1/admin/sources/{source_id}"]), ["get", "post"])
+
+        for path, method, envelope in (
+            ("/api/v1/admin/settings", "get", "AdminSettingsEnvelope"),
+            ("/api/v1/admin/sources", "get", "AdminSourcesEnvelope"),
+            ("/api/v1/admin/sources/{source_id}", "get", "AdminSourceDetailEnvelope"),
+            ("/api/v1/admin/sources", "post", "AdminSourceWriteResultEnvelope"),
+            ("/api/v1/admin/sources/{source_id}", "post", "AdminSourceWriteResultEnvelope"),
+        ):
+            op = contract["paths"][path][method]
+            self.assertTrue({"200", "403", "404", "422", "503"} <= set(op["responses"]), (path, method))
+            if method == "post":
+                self.assertIn("409", op["responses"], (path, method))
+            self.assertEqual(
+                op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
+                f"#/components/schemas/{envelope}",
+                (path, method),
+            )
+
+        # 来源列表筛选参数全部选填且有界
+        src_params = {p["name"]: p for p in contract["paths"]["/api/v1/admin/sources"]["get"]["parameters"]}
+        self.assertEqual(
+            sorted(src_params),
+            ["access_mode", "connector", "order", "page", "page_size", "purpose", "q", "recorded_only", "sort", "usage_policy"],
+        )
+        self.assertEqual([p["name"] for p in src_params.values() if p.get("required")], [])
+
+        # 全部 M9 响应与请求模型禁止多余字段
+        for name in (
+            "AdminSettingsData", "SettingsCatalog", "SettingsSourcesSummary", "PlatformAuthOverview",
+            "SettingsSchedulesBlock", "SettingsSchedulerLoop", "SettingsScheduleCounts", "SettingsScheduleItem",
+            "SettingsHealthBlock", "ServiceLivenessView", "WorkbenchBoundaryView", "DataFreshnessView",
+            "ExternalPlatformHealthView", "HealthAnomaliesView", "AdminSourcesData", "AdminSourceItem",
+            "AdminSourceDetail", "SourceAuthorizationState", "SourceCredentialState", "SourceVerificationState",
+            "SourceRateLimitState", "SourceConfigView", "SourceConfigInput", "FieldPermissionsView",
+            "FieldPermissionsInput", "SourceCreateBody", "SourceEditBody", "AdminSourceWrite", "AdminSourceWriteResult",
+        ):
+            self.assertIs(schemas[name].get("additionalProperties"), False, name)
+
+        self.assertEqual(schemas["SourceCredentialState"]["properties"]["accepts_api_input"]["const"], False)
+        self.assertEqual(schemas["ServiceLivenessView"]["properties"]["legacy_status"]["const"], "unknown")
+        self.assertEqual(schemas["ExternalPlatformHealthView"]["properties"]["live_probe_performed"]["const"], False)
+        self.assertLessEqual(
+            {"name", "connector", "access_mode", "usage_policy", "rate_limit_per_hour", "idempotency_key", "operator"},
+            set(schemas["SourceCreateBody"]["required"]),
+        )
+        self.assertLessEqual(
+            {"expected_version", "idempotency_key", "operator"},
+            set(schemas["SourceEditBody"]["required"]),
+        )
+        self.assertEqual(schemas["SourceEditBody"]["properties"]["expected_version"]["minimum"], 1)
 
     def test_served_openapi_equals_exported_file(self):
         from api.app import FRONTEND_DIST

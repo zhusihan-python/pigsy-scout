@@ -20,6 +20,7 @@ import {
   type Status,
   type AdminRunDetail,
   type AdminScoutDetail,
+  type Capability,
   type Envelope,
   type RunsData,
   type ScheduleDraft,
@@ -63,6 +64,21 @@ import {
   type FrozenFilters,
   type WorkbenchAnalyticsQuery,
 } from '@/api/analytics'
+import {
+  SETTINGS_DEMO_NOTE,
+  SETTINGS_READONLY_NOTE,
+  SETTINGS_UNCONFIGURED_NOTE,
+  SETTINGS_UNWIRED_NOTE,
+  buildSourceCreateBody,
+  buildSourceEditBody,
+  type AdminSourceDetail,
+  type AdminSourceWriteResult,
+  type ConnectorCatalogItem,
+  type SettingsApi,
+  type SettingsEnvelope,
+  type SettingsSourceQuery,
+  type SourceDraft,
+} from '@/api/settings'
 
 // 查询键一律以数据模式开头：演示与真实的同一页面不共用缓存
 
@@ -438,14 +454,14 @@ export function useSetScoutStatus(mode: DataMode, id: string) {
 export function useSaveSchedule(mode: DataMode, id: string) {
   return useAdminMutation<{ data: ScheduleView }, ScheduleDraft>(
     (draft) => apiFor(mode).manage!.saveSchedule(id, draft),
-    [['scouts-manage'], ['scout-manage', mode, id], ['scout-schedule-runs', mode, id]],
+    [['scouts-manage'], ['scout-manage', mode, id], ['scout-schedule-runs', mode, id], ['settings-summary', mode]],
   )
 }
 
 export function useSchedulePauseResume(mode: DataMode, id: string) {
   return useAdminMutation<{ data: ScheduleView }, { action: 'pause' | 'resume'; operator: string }>(
     ({ action, operator }) => (action === 'pause' ? apiFor(mode).manage!.pauseSchedule(id, operator) : apiFor(mode).manage!.resumeSchedule(id, operator)),
-    [['scouts-manage'], ['scout-manage', mode, id], ['scout-schedule-runs', mode, id]],
+    [['scouts-manage'], ['scout-manage', mode, id], ['scout-schedule-runs', mode, id], ['settings-summary', mode]],
   )
 }
 
@@ -854,4 +870,152 @@ export function useWorkbenchAnalytics(mode: DataMode, query: WorkbenchAnalyticsQ
     retry: 1,
     refetchOnWindowFocus: false,
   })
+}
+
+// ===== M9 系统设置（数据源、平台授权、探测调度、系统健康；与演示模式、未配置、只读与可写严格区分）=====
+
+export type SettingsAccessKind = 'writable' | 'readonly' | 'settling' | 'failed' | 'demo' | 'unconfigured' | 'unwired'
+
+export interface SettingsAccess {
+  kind: SettingsAccessKind
+  client: SettingsApi | undefined
+  /** 能否读取设置摘要、来源列表与来源详情（只读与可写均可尝试读取；演示/未配置/未接入不发请求） */
+  readable: boolean
+  /** 能否新建/编辑来源及操作调度（必须显式开放管理 write_enabled=true） */
+  writable: boolean
+  settling: boolean
+  failed: boolean
+  error: unknown
+  retry: () => void
+  origin: 'replay' | 'workbench' | null
+  capability: Capability | undefined
+  reason: string | null
+  note: string | null
+}
+
+/**
+ * 系统设置的访问边界：
+ * - 演示模式（mode=demo）：不发任何管理请求，仅给清晰边界说明；
+ * - 未配置（mock 构建的 real 模式）：不以演示替代；
+ * - 未接入（live 构建但 M9-A 尚未绑定 settings 客户端）：显示等待契约接线；
+ * - 只读（capability.write_enabled=false）：可读只读设置摘要与来源，全部写入入口禁用；
+ * - 可写（capability.write_enabled=true）：开放来源新建/编辑与 M4 调度操作。
+ */
+export function useSettingsAccess(mode: DataMode): SettingsAccess {
+  const capability = useAdminCapability(mode)
+  const client = apiFor(mode).settings
+  const admin = apiFor(mode).manage !== undefined
+  const settling = mode === 'real' && client !== undefined && admin && capability.isPending
+  const failed = mode === 'real' && client !== undefined && admin && capability.isError
+  const cap = capability.data
+  const writable = mode === 'real' && client !== undefined && admin && cap?.write_enabled === true
+  const reason = admin && cap && !cap.write_enabled ? [cap.reason_code, cap.reason].filter(Boolean).join('：') || null : null
+
+  let kind: SettingsAccessKind
+  let note: string | null = null
+  if (mode === 'demo') {
+    kind = 'demo'
+    note = SETTINGS_DEMO_NOTE
+  } else if (client === undefined) {
+    kind = TRANSPORT === 'mock' ? 'unconfigured' : 'unwired'
+    note = TRANSPORT === 'mock' ? SETTINGS_UNCONFIGURED_NOTE : SETTINGS_UNWIRED_NOTE
+  } else if (settling) {
+    kind = 'settling'
+  } else if (failed) {
+    kind = 'failed'
+  } else if (!writable) {
+    kind = 'readonly'
+    note = SETTINGS_READONLY_NOTE
+  } else {
+    kind = 'writable'
+  }
+
+  const readableWorkbench = (kind === 'writable' || (kind === 'readonly' && cap?.reason_code !== 'admin_not_configured')) && !settling && !failed
+
+  return {
+    kind,
+    client,
+    readable: readableWorkbench,
+    writable,
+    settling,
+    failed,
+    error: capability.error,
+    retry: () => void capability.refetch(),
+    origin: cap && cap.replay_only !== null ? (cap.replay_only ? 'replay' : 'workbench') : null,
+    capability: cap,
+    reason,
+    note,
+  }
+}
+
+export function useSettingsSummary(mode: DataMode, enabled: boolean) {
+  return useQuery({
+    queryKey: ['settings-summary', mode],
+    queryFn: ({ signal }) => apiFor(mode).settings!.summary(signal),
+    enabled: enabled && apiFor(mode).settings !== undefined,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+export function useSettingsSources(mode: DataMode, query: SettingsSourceQuery, enabled: boolean) {
+  return useQuery({
+    queryKey: ['settings-sources', mode, query],
+    queryFn: ({ signal }) => apiFor(mode).settings!.listSources(query, signal),
+    enabled: enabled && apiFor(mode).settings !== undefined,
+    placeholderData: (previous, previousQuery) => sameMode(mode, previous, previousQuery),
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+export function useSettingsSourceDetail(mode: DataMode, sourceId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['settings-source-detail', mode, sourceId],
+    queryFn: ({ signal }) => apiFor(mode).settings!.sourceDetail(sourceId!, signal),
+    enabled: !!sourceId && enabled && apiFor(mode).settings !== undefined,
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** 创建数据源：按意图分配请求体 idempotency_key，网络失败后同内容重送复用同一键，防重复创建 */
+export function useCreateSettingsSource(mode: DataMode) {
+  const client = useQueryClient()
+  const keyFor = useIntentKey()
+  return useAdminMutation<
+    SettingsEnvelope<AdminSourceWriteResult>,
+    { draft: SourceDraft; connectors?: readonly ConnectorCatalogItem[] }
+  >(
+    ({ draft, connectors }) => {
+      const key = keyFor({ kind: 'create-source', draft })
+      return apiFor(mode).settings!.createSource(buildSourceCreateBody(draft, key, connectors))
+    },
+    [['settings-summary', mode], ['settings-sources', mode]],
+    (result) => {
+      client.setQueryData<SettingsEnvelope<AdminSourceDetail>>(['settings-source-detail', mode, result.data.source.source_id], {
+        data: result.data.source,
+        meta: result.meta,
+      })
+    },
+  )
+}
+
+/** 编辑数据源：携带 expected_version 并发保护与按意图分配的请求体 idempotency_key；换版本或改内容后换新键 */
+export function useEditSettingsSource(mode: DataMode, sourceId: string) {
+  const client = useQueryClient()
+  const keyFor = useIntentKey()
+  return useAdminMutation<SettingsEnvelope<AdminSourceWriteResult>, { draft: SourceDraft; initial: AdminSourceDetail }>(
+    ({ draft, initial }) => {
+      const key = keyFor({ kind: 'edit-source', sourceId, expected_version: initial.version, draft })
+      return apiFor(mode).settings!.editSource(sourceId, buildSourceEditBody(draft, initial, key))
+    },
+    [['settings-summary', mode], ['settings-sources', mode]],
+    (result) => {
+      client.setQueryData<SettingsEnvelope<AdminSourceDetail>>(['settings-source-detail', mode, sourceId], {
+        data: result.data.source,
+        meta: result.meta,
+      })
+    },
+  )
 }

@@ -65,11 +65,11 @@ describe('项目管理 · 未接入数据来源', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('侧栏：项目管理不再是未开放，系统设置仍是', async () => {
+  it('侧栏：项目管理与系统设置均不再标为未开放', async () => {
     open('/app/projects')
     await screen.findByRole('note')
     expect(screen.getByRole('link', { name: /^项目管理/ })).not.toHaveTextContent('未开放')
-    expect(screen.getByRole('link', { name: /^系统设置/ })).toHaveTextContent('未开放')
+    expect(screen.getByRole('link', { name: /^系统设置/ })).not.toHaveTextContent('未开放')
   })
 })
 
