@@ -96,7 +96,7 @@ describe('侧栏与来源健康入口', () => {
     open('/app/resources')
     await supplierLinks()
     expect(screen.getByRole('link', { name: '资源中心' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /^项目管理/ })).toHaveTextContent('未开放')
+    expect(screen.getByRole('link', { name: /^项目管理/ })).not.toHaveTextContent('未开放')
     expect(screen.getByRole('link', { name: '来源健康见工作概览' }).getAttribute('href')).toBe('/app#ov-sources')
   })
 })

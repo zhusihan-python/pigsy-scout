@@ -23,6 +23,7 @@ import type {
   OpportunityCenterApi,
 } from './opportunity-center'
 import type { components } from './schema.d.ts'
+import { PROJECT_CHECKS, type AdminProjectsData, type ProjectCenterApi, type ProjectDetail, type ProjectWriteResult } from './projects'
 import { SUPPLIER_CHECKS, type AdminSupplierDetail, type AdminSuppliersData, type AdminSupplierWriteResult, type SupplierCenterApi } from './suppliers'
 
 type Wire<T extends keyof components['schemas']> = components['schemas'][T]
@@ -92,6 +93,9 @@ type AdminEnvelopeData =
   | AdminSuppliersData
   | AdminSupplierDetail
   | AdminSupplierWriteResult
+  | AdminProjectsData
+  | ProjectDetail
+  | ProjectWriteResult
 
 /** 写守卫要求的 CSRF token：能力发现时取得；M4 与 M5 的写请求共用，未返回 token 时写方法本地即拒绝 */
 let adminCsrf: string | null = null
@@ -230,6 +234,26 @@ export function supplierApi(): SupplierCenterApi {
   }
 }
 
+// ===== M7 项目客户端：同一信封与写守卫；幂等键在请求体里；读取与写入的 data 都按契约逐字段校验 =====
+export function projectApi(): ProjectCenterApi {
+  const base = (id: string) => `/admin/projects/${encodeURIComponent(id)}`
+  // 页面没有先打开探测管理时 token 尚未取得：提交前补一次能力发现，仍没有就按未开放写入拒绝
+  const withCsrf = async (): Promise<string> => {
+    const token = adminCsrf ? adminCsrf : (await fetchCapability()).csrf_token
+    if (!token) throw new ApiError('admin_not_configured', ADMIN_NOT_CONFIGURED)
+    return token
+  }
+  return {
+    list: (query, signal) => {
+      const params = search({ q: query.q?.trim(), stage: query.stage, page: query.page, page_size: query.page_size })
+      return adminRequest<AdminProjectsData>('GET', `/admin/projects${params ? `?${params}` : ''}`, { signal, dataCheck: PROJECT_CHECKS.list })
+    },
+    detail: (id) => adminRequest<ProjectDetail>('GET', base(id), { dataCheck: PROJECT_CHECKS.detail }),
+    act: async (id, body) =>
+      adminRequest<ProjectWriteResult>('POST', `${base(id)}/actions`, { body, csrf: await withCsrf(), dataCheck: PROJECT_CHECKS.write }),
+  }
+}
+
 function wireScheduleBody(draft: ScheduleDraft) {
   return {
     timezone: draft.timezone,
@@ -267,6 +291,6 @@ export function liveApi(real: boolean): Api {
           },
         }
       : {}),
-    ...(real ? { manage: adminApi(), opportunityCenter: opportunityCenterApi(), suppliers: supplierApi() } : {}),
+    ...(real ? { manage: adminApi(), opportunityCenter: opportunityCenterApi(), suppliers: supplierApi(), projects: projectApi() } : {}),
   }
 }

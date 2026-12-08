@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, demo, opportunities as opp, real, suppliers as sup
+from . import admin, demo, opportunities as opp, projects as prj, real, suppliers as sup
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
@@ -789,6 +789,25 @@ class AdminSupplierWriteResultEnvelope(BaseModel):
     meta: AdminMeta
 
 
+# ---------------------------------------------------------------- M7-A 项目管理（/api/v1/admin/projects）
+# 项目与动作的模型在 api/projects.py；这里只定义信封与路由。
+
+
+class AdminProjects(BaseModel):
+    data: prj.AdminProjectsData
+    meta: AdminMeta
+
+
+class AdminProjectDetailEnvelope(BaseModel):
+    data: prj.AdminProjectDetail
+    meta: AdminMeta
+
+
+class AdminProjectWriteResultEnvelope(BaseModel):
+    data: prj.AdminProjectWriteResult
+    meta: AdminMeta
+
+
 class ApiError(Exception):
     """带契约错误码的 HTTP 错误。"""
 
@@ -1361,6 +1380,50 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
         一条报价只能关联一家供应商，重复关联 409 quote_already_linked。不新建、不修改验证事件。"""
         payload = body.model_dump()
         return {"data": _require_admin().suppliers.link_quote(supplier_id, payload, digest=payload_digest(payload)),
+                "meta": admin_meta()}
+
+    # ---------------------------------------------------------------- M7-A 项目管理（经写保护中间件）
+
+    PROJECT_RESPONSES = {
+        **ADMIN_RESPONSES,
+        409: {"model": ErrorBody, "description": "版本冲突（version_conflict）/ 项目已启动实施（project_already_started）/ "
+                                                 "幂等键已绑定另一种请求内容（idempotency_payload_mismatch）"},
+    }
+
+    @app.get(f"{admin.ADMIN_PREFIX}/projects", response_model=AdminProjects, responses=ADMIN_RESPONSES)
+    async def admin_projects(
+        q: str | None = Query(default=None, max_length=200,
+                              description="关键词：来源商机标题、实施负责人、实施范围或维护责任人包含的文本，不区分大小写"),
+        stage: prj.ProjectStage | None = Query(default=None, description="项目阶段"),
+        data_class: Literal["operational", "simulated"] | None = Query(
+            default=None, description="数据性质：operational 运营数据；simulated 演示与模拟数据（回放）"),
+        page: int = Query(default=1, ge=1, description="页码，从 1 开始；越界返回空列表"),
+        page_size: int = Query(default=20, ge=1, le=100, description="每页条数"),
+        sort: prj.ProjectSort = Query(default="updated_at", description="主排序字段；相同时按 id 升序"),
+        order: Literal["asc", "desc"] = Query(default="desc", description="排序方向；降序时并列项仍按 id 升序"),
+    ) -> dict:
+        return {"data": _require_admin().projects.list(
+            stage=stage, q=q, data_class=data_class, page=page, page_size=page_size, sort=sort, order=order),
+            "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/projects/{{project_id}}", response_model=AdminProjectDetailEnvelope,
+             responses=ADMIN_RESPONSES)
+    async def admin_project_detail(
+        project_id: str = PathParam(min_length=1, max_length=64,
+                                    description="项目 id（列表项的 id，或商机详情的 handover.project_id）"),
+    ) -> dict:
+        """项目详情：来源商机、冻结的配置版本与阶段要求、可用动作、历史与估算对比。
+        id 对应的商机尚未启动实施返回 404 project_not_started，id 不认识返回 404 project_not_found。"""
+        return {"data": _require_admin().projects.detail(project_id), "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/projects/{{project_id}}/actions", response_model=AdminProjectWriteResultEnvelope,
+              responses=PROJECT_RESPONSES)
+    async def admin_project_action(body: prj.ProjectActionBody,
+                                   project_id: str = PathParam(min_length=1, max_length=64, description="项目 id")) -> dict:
+        """提交一个动作：启动实施、记录交付、启动返工、进入维护、记录回访或登记实际收支。
+        资格与证据由 HandoverStore 按提交时刻核对，被拒返回 422 并说明原因；成功返回动作记录与刷新后的项目详情。"""
+        payload = body.model_dump()
+        return {"data": _require_admin().projects.submit(project_id, payload, digest=payload_digest(payload)),
                 "meta": admin_meta()}
 
     @app.on_event("shutdown")

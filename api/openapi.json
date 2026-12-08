@@ -20,6 +20,598 @@
         "title": "AdminMeta",
         "type": "object"
       },
+      "AdminProject": {
+        "additionalProperties": false,
+        "description": "项目摘要（列表项）。",
+        "properties": {
+          "acceptance_result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accepted",
+                  "accepted_with_notes",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance Result"
+          },
+          "actual_delivery_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Delivery Date"
+          },
+          "data_class": {
+            "enum": [
+              "operational",
+              "simulated"
+            ],
+            "title": "Data Class",
+            "type": "string"
+          },
+          "id": {
+            "description": "稳定 ID，以 prj- 开头，由（数据类别, 商机）确定；商机详情的 handover.project_id 同值",
+            "title": "Id",
+            "type": "string"
+          },
+          "next_followup_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Followup At"
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "商机中心的商机 id，用于跳回商机详情；商机已不在当前中心时为 null",
+            "title": "Opportunity Id"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "path_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Type"
+          },
+          "planned_delivery_date": {
+            "title": "Planned Delivery Date",
+            "type": "string"
+          },
+          "rework_round": {
+            "title": "Rework Round",
+            "type": "integer"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "implementation",
+              "delivered",
+              "maintenance",
+              "closed"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "title": {
+            "description": "来源商机标题；商机已不在当前商机中心时为空字符串",
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "description": "当前版本：交接事件数；动作提交须带",
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_id": {
+            "description": "启动实施时冻结的 Scout 版本；后续改版本不影响进行中的项目",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "stage_label",
+          "title",
+          "path_type",
+          "data_class",
+          "opportunity_id",
+          "scout_id",
+          "version_id",
+          "owner",
+          "planned_delivery_date",
+          "actual_delivery_date",
+          "acceptance_result",
+          "rework_round",
+          "next_followup_at",
+          "version",
+          "started_at",
+          "updated_at"
+        ],
+        "title": "AdminProject",
+        "type": "object"
+      },
+      "AdminProjectDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "acceptance_evidence_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance Evidence Ref"
+          },
+          "acceptance_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance Note"
+          },
+          "acceptance_result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accepted",
+                  "accepted_with_notes",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance Result"
+          },
+          "actual_delivery_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Delivery Date"
+          },
+          "actuals": {
+            "description": "已登记的实际收支（保留历史，新的在前）",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Actuals",
+            "type": "array"
+          },
+          "actuals_form": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "登记实际收支的表单口径，按 scope（primary / restock）给出 currency、period、items 与 quantities 的键和名称；尚未交付时为 null",
+            "title": "Actuals Form"
+          },
+          "available_actions": {
+            "description": "当前可以提交的动作及原因；以提交时的校验为准",
+            "items": {
+              "$ref": "#/components/schemas/ProjectAction"
+            },
+            "title": "Available Actions",
+            "type": "array"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/ProjectBaseline"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "实际收支对照冻结估算的逐项差异（HandoverStore.compare_actual_vs_estimate 的结果）；尚无实际收支时为 null",
+            "title": "Comparison"
+          },
+          "config": {
+            "$ref": "#/components/schemas/ProjectConfig"
+          },
+          "confirmed_scope": {
+            "title": "Confirmed Scope",
+            "type": "string"
+          },
+          "data_class": {
+            "enum": [
+              "operational",
+              "simulated"
+            ],
+            "title": "Data Class",
+            "type": "string"
+          },
+          "deliverables": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliverables"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "delivered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered By"
+          },
+          "history": {
+            "description": "交接事件时间线（只追加）：event_id、event_type、occurred_at、recorded_by、payload",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "id": {
+            "description": "稳定 ID，以 prj- 开头，由（数据类别, 商机）确定；商机详情的 handover.project_id 同值",
+            "title": "Id",
+            "type": "string"
+          },
+          "maintenance_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance Owner"
+          },
+          "next_followup_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Followup At"
+          },
+          "opportunity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectOpportunityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "商机中心的商机 id，用于跳回商机详情；商机已不在当前中心时为 null",
+            "title": "Opportunity Id"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "path_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Type"
+          },
+          "planned_delivery_date": {
+            "title": "Planned Delivery Date",
+            "type": "string"
+          },
+          "requirements": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProjectRequirements"
+            },
+            "description": "三个阶段（implementation / delivery / maintenance）的交接字段要求，见 ProjectRequirements",
+            "title": "Requirements",
+            "type": "object"
+          },
+          "rework_round": {
+            "title": "Rework Round",
+            "type": "integer"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "service_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Note"
+          },
+          "stage": {
+            "enum": [
+              "implementation",
+              "delivered",
+              "maintenance",
+              "closed"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "title": {
+            "description": "来源商机标题；商机已不在当前商机中心时为空字符串",
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "description": "当前版本：交接事件数；动作提交须带",
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_id": {
+            "description": "启动实施时冻结的 Scout 版本；后续改版本不影响进行中的项目",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "stage_label",
+          "title",
+          "path_type",
+          "data_class",
+          "opportunity_id",
+          "scout_id",
+          "version_id",
+          "owner",
+          "planned_delivery_date",
+          "actual_delivery_date",
+          "acceptance_result",
+          "rework_round",
+          "next_followup_at",
+          "version",
+          "started_at",
+          "updated_at",
+          "confirmed_scope",
+          "deliverables",
+          "acceptance_note",
+          "acceptance_evidence_ref",
+          "maintenance_owner",
+          "service_note",
+          "started_by",
+          "delivered_at",
+          "delivered_by",
+          "opportunity",
+          "config",
+          "requirements",
+          "baseline",
+          "available_actions",
+          "history",
+          "actuals",
+          "actuals_form",
+          "comparison"
+        ],
+        "title": "AdminProjectDetail",
+        "type": "object"
+      },
+      "AdminProjectDetailEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminProjectDetail"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminProjectDetailEnvelope",
+        "type": "object"
+      },
+      "AdminProjectWriteResult": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ProjectActionRecord"
+          },
+          "project": {
+            "$ref": "#/components/schemas/AdminProjectDetail"
+          }
+        },
+        "required": [
+          "action",
+          "project"
+        ],
+        "title": "AdminProjectWriteResult",
+        "type": "object"
+      },
+      "AdminProjectWriteResultEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminProjectWriteResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminProjectWriteResultEnvelope",
+        "type": "object"
+      },
+      "AdminProjects": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminProjectsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminProjects",
+        "type": "object"
+      },
+      "AdminProjectsData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminProject"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "AdminProjectsData",
+        "type": "object"
+      },
       "AdminScoutDetail": {
         "additionalProperties": false,
         "properties": {
@@ -2227,6 +2819,80 @@
         "title": "Detail",
         "type": "object"
       },
+      "EnterMaintenanceAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "enter_maintenance",
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "field_values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "维护阶段版本自定义交接字段",
+            "title": "Field Values",
+            "type": "object"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "maintenance_owner": {
+            "description": "维护责任人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Maintenance Owner",
+            "type": "string"
+          },
+          "next_followup_at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "下次跟进时间",
+            "title": "Next Followup At"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "service_note": {
+            "default": "",
+            "description": "复购 / 服务备注",
+            "maxLength": 2000,
+            "title": "Service Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "action",
+          "maintenance_owner"
+        ],
+        "title": "EnterMaintenanceAction",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "error": {
@@ -2562,6 +3228,65 @@
           "failure"
         ],
         "title": "LastRun",
+        "type": "object"
+      },
+      "MaintenanceCheckinAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "maintenance_checkin",
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "next_followup_at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "下次跟进时间",
+            "title": "Next Followup At"
+          },
+          "note": {
+            "description": "回访记录",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "action",
+          "note"
+        ],
+        "title": "MaintenanceCheckinAction",
         "type": "object"
       },
       "ManageAction": {
@@ -3803,6 +4528,83 @@
         "title": "ManageGroup",
         "type": "object"
       },
+      "ManageHandover": {
+        "additionalProperties": false,
+        "description": "M7 项目定位块：这条商机对应的项目、现在能否启动实施及原因（只读提示，提交时重新核对）。",
+        "properties": {
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "建议作为实施基准的估算 id；没有已完成的精算估算时为 null",
+            "title": "Assessment Id"
+          },
+          "eligible": {
+            "description": "现在能否启动实施",
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "project_id": {
+            "description": "项目 id：项目详情与动作端点用它；尚未启动时同样可据此提交启动实施",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "不能启动的原因；eligible 为 true 时为空",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "requirements": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "实施阶段的交接字段要求（按商机首次入池的 Scout 版本）；已启动或没有版本时为 null",
+            "title": "Requirements"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "implementation",
+                  "delivered",
+                  "maintenance",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "项目当前阶段；尚未启动实施为 null",
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "project_id",
+          "stage",
+          "eligible",
+          "reasons",
+          "assessment_id",
+          "requirements"
+        ],
+        "title": "ManageHandover",
+        "type": "object"
+      },
       "ManageMissing": {
         "additionalProperties": false,
         "properties": {
@@ -4217,6 +5019,17 @@
           "evidence_count": {
             "title": "Evidence Count",
             "type": "integer"
+          },
+          "handover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManageHandover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "项目定位块；本服务未装配项目管理时为 null"
           },
           "id": {
             "title": "Id",
@@ -5380,6 +6193,331 @@
         "title": "Progress",
         "type": "object"
       },
+      "ProjectAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "start_implementation",
+              "record_delivery",
+              "start_rework",
+              "enter_maintenance",
+              "maintenance_checkin",
+              "record_actuals"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "不允许的原因；allowed 为 true 时为 null",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "action",
+          "label",
+          "allowed",
+          "reason"
+        ],
+        "title": "ProjectAction",
+        "type": "object"
+      },
+      "ProjectActionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "start_implementation",
+              "record_delivery",
+              "start_rework",
+              "enter_maintenance",
+              "maintenance_checkin",
+              "record_actuals"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "action_id": {
+            "title": "Action Id",
+            "type": "string"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action_id",
+          "action",
+          "operator",
+          "recorded_at",
+          "replayed"
+        ],
+        "title": "ProjectActionRecord",
+        "type": "object"
+      },
+      "ProjectBaseline": {
+        "additionalProperties": false,
+        "description": "实施基准：启动时冻结的 W3 估算摘要（不随之后重算变化）。",
+        "properties": {
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "integrity_ok": {
+            "description": "冻结估算的指纹是否仍然一致；不一致时拒绝登记实际收支",
+            "title": "Integrity Ok",
+            "type": "boolean"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "summary_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "冻结估算的汇总指标（净收益区间、峰值资金占用等）",
+            "title": "Summary Metrics"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "model_id",
+          "currency",
+          "period",
+          "created_at",
+          "integrity_ok",
+          "summary_metrics"
+        ],
+        "title": "ProjectBaseline",
+        "type": "object"
+      },
+      "ProjectConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "delivery_entry_condition": {
+            "title": "Delivery Entry Condition",
+            "type": "string"
+          },
+          "followup_config": {
+            "additionalProperties": true,
+            "description": "启动时冻结的版本交接配置（三个阶段的进入条件与字段）",
+            "title": "Followup Config",
+            "type": "object"
+          },
+          "implementation_entry_condition": {
+            "title": "Implementation Entry Condition",
+            "type": "string"
+          },
+          "maintenance_entry_condition": {
+            "title": "Maintenance Entry Condition",
+            "type": "string"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scout_id",
+          "version_id",
+          "implementation_entry_condition",
+          "delivery_entry_condition",
+          "maintenance_entry_condition",
+          "followup_config"
+        ],
+        "title": "ProjectConfig",
+        "type": "object"
+      },
+      "ProjectField": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "requirement": {
+            "enum": [
+              "必填",
+              "选填"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "requirement"
+        ],
+        "title": "ProjectField",
+        "type": "object"
+      },
+      "ProjectOpportunityRef": {
+        "additionalProperties": false,
+        "description": "来源商机在商机中心的引用；商机已不在当前商机中心（如历史记录）时整个字段为 null。",
+        "properties": {
+          "data_class": {
+            "title": "Data Class",
+            "type": "string"
+          },
+          "opportunity_id": {
+            "title": "Opportunity Id",
+            "type": "string"
+          },
+          "path_type": {
+            "title": "Path Type",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opportunity_id",
+          "title",
+          "path_type",
+          "data_class"
+        ],
+        "title": "ProjectOpportunityRef",
+        "type": "object"
+      },
+      "ProjectRequirements": {
+        "additionalProperties": false,
+        "description": "某个阶段的交接字段要求：已启动的项目按启动时冻结的版本配置，未启动的按当前版本。",
+        "properties": {
+          "entry_condition": {
+            "title": "Entry Condition",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "next_stage": {
+            "title": "Next Stage",
+            "type": "string"
+          },
+          "optional": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Optional",
+            "type": "array"
+          },
+          "required": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required",
+            "type": "array"
+          },
+          "stage": {
+            "enum": [
+              "implementation",
+              "delivery",
+              "maintenance"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "fields",
+          "required",
+          "optional",
+          "entry_condition",
+          "next_stage"
+        ],
+        "title": "ProjectRequirements",
+        "type": "object"
+      },
       "QuoteAction": {
         "additionalProperties": false,
         "description": "供应商报价。只是报价，不计为买家确认，也不代表买家推进。",
@@ -6114,6 +7252,256 @@
           "data_origin"
         ],
         "title": "RealOverviewData",
+        "type": "object"
+      },
+      "RecordActualsAction": {
+        "additionalProperties": false,
+        "description": "登记一条实际收支。键以详情 actuals_form 为准：缺项、多项或币种、周期与基准不一致返回 422。",
+        "properties": {
+          "action": {
+            "const": "record_actuals",
+            "title": "Action",
+            "type": "string"
+          },
+          "currency": {
+            "description": "币种；须与实施基准一致",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Currency",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "description": "实际收支凭据出处",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "逐项实际成本；未知填 null（登记被拒，不记零）",
+            "title": "Items",
+            "type": "object"
+          },
+          "labor_hourly_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "实际人工时薪；不填则按 人工成本 ÷ 工时 反推",
+            "title": "Labor Hourly Rate"
+          },
+          "labor_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "实际人工小时；未知填 null（登记被拒，不记零）",
+            "title": "Labor Hours"
+          },
+          "note": {
+            "default": "",
+            "description": "备注",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "peak_cash": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "实际峰值资金占用；未知填 null 或不填",
+            "title": "Peak Cash"
+          },
+          "period": {
+            "description": "收益周期；须与实施基准一致",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Period",
+            "type": "string"
+          },
+          "quantities": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "实际数量；未知填 null（登记被拒，不记零）",
+            "title": "Quantities",
+            "type": "object"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "实际收入；未知填 null（登记被拒，不记零）",
+            "title": "Revenue"
+          },
+          "scope": {
+            "default": "primary",
+            "description": "primary 整批；restock 仅博主补货情景",
+            "enum": [
+              "primary",
+              "restock"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "action",
+          "currency",
+          "period",
+          "revenue",
+          "quantities",
+          "items",
+          "labor_hours",
+          "evidence_ref"
+        ],
+        "title": "RecordActualsAction",
+        "type": "object"
+      },
+      "RecordDeliveryAction": {
+        "additionalProperties": false,
+        "properties": {
+          "acceptance_evidence_ref": {
+            "description": "验收凭据出处",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Acceptance Evidence Ref",
+            "type": "string"
+          },
+          "acceptance_note": {
+            "default": "",
+            "description": "验收备注",
+            "maxLength": 2000,
+            "title": "Acceptance Note",
+            "type": "string"
+          },
+          "acceptance_result": {
+            "description": "验收结果",
+            "enum": [
+              "accepted",
+              "accepted_with_notes",
+              "rejected"
+            ],
+            "title": "Acceptance Result",
+            "type": "string"
+          },
+          "action": {
+            "const": "record_delivery",
+            "title": "Action",
+            "type": "string"
+          },
+          "actual_delivery_date": {
+            "description": "实际交付日",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Actual Delivery Date",
+            "type": "string"
+          },
+          "deliverables": {
+            "description": "交付物说明",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Deliverables",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "field_values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "交付阶段版本自定义交接字段",
+            "title": "Field Values",
+            "type": "object"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "action",
+          "deliverables",
+          "actual_delivery_date",
+          "acceptance_result",
+          "acceptance_evidence_ref"
+        ],
+        "title": "RecordDeliveryAction",
         "type": "object"
       },
       "RejectAction": {
@@ -7694,6 +9082,145 @@
           "source"
         ],
         "title": "SourceGroup",
+        "type": "object"
+      },
+      "StartImplementationAction": {
+        "additionalProperties": false,
+        "description": "启动实施。资格由 HandoverStore 按提交时刻核对：商机当时已通过验证（有效报价 + 买家推进证据）、\n估算属于该商机与同一数据类别且不晚于启动时刻；任一不满足返回 422 并说明原因。",
+        "properties": {
+          "action": {
+            "const": "start_implementation",
+            "title": "Action",
+            "type": "string"
+          },
+          "assessment_id": {
+            "description": "实施基准：该商机已完成的精算估算 id（商机详情 assessment.baseline.assessment_id）",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "confirmed_scope": {
+            "description": "双方确认的实施范围",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Confirmed Scope",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "field_values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "该 Scout 版本为实施阶段配置的自定义交接字段（字段名 → 填写值）；必填项缺失或字段名未配置返回 422",
+            "title": "Field Values",
+            "type": "object"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "备注",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "owner": {
+            "description": "实施负责人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Owner",
+            "type": "string"
+          },
+          "planned_delivery_date": {
+            "description": "计划交付日",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Planned Delivery Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "action",
+          "assessment_id",
+          "owner",
+          "confirmed_scope",
+          "planned_delivery_date"
+        ],
+        "title": "StartImplementationAction",
+        "type": "object"
+      },
+      "StartReworkAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "start_rework",
+            "title": "Action",
+            "type": "string"
+          },
+          "corrective_plan": {
+            "default": "",
+            "description": "整改计划",
+            "maxLength": 2000,
+            "title": "Corrective Plan",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "reason": {
+            "description": "拒收原因",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "action",
+          "reason"
+        ],
+        "title": "StartReworkAction",
         "type": "object"
       },
       "SupplierContactBody": {
@@ -9326,6 +10853,419 @@
           }
         },
         "summary": "Admin Opportunity Demo"
+      }
+    },
+    "/api/v1/admin/projects": {
+      "get": {
+        "operationId": "admin_projects_api_v1_admin_projects_get",
+        "parameters": [
+          {
+            "description": "关键词：来源商机标题、实施负责人、实施范围或维护责任人包含的文本，不区分大小写",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "关键词：来源商机标题、实施负责人、实施范围或维护责任人包含的文本，不区分大小写",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "项目阶段",
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "implementation",
+                    "delivered",
+                    "maintenance",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "项目阶段",
+              "title": "Stage"
+            }
+          },
+          {
+            "description": "数据性质：operational 运营数据；simulated 演示与模拟数据（回放）",
+            "in": "query",
+            "name": "data_class",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "operational",
+                    "simulated"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "数据性质：operational 运营数据；simulated 演示与模拟数据（回放）",
+              "title": "Data Class"
+            }
+          },
+          {
+            "description": "页码，从 1 开始；越界返回空列表",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "页码，从 1 开始；越界返回空列表",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "每页条数",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "主排序字段；相同时按 id 升序",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "updated_at",
+              "description": "主排序字段；相同时按 id 升序",
+              "enum": [
+                "updated_at",
+                "started_at"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "排序方向；降序时并列项仍按 id 升序",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "description": "排序方向；降序时并列项仍按 id 升序",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminProjects"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Projects"
+      }
+    },
+    "/api/v1/admin/projects/{project_id}": {
+      "get": {
+        "description": "项目详情：来源商机、冻结的配置版本与阶段要求、可用动作、历史与估算对比。\nid 对应的商机尚未启动实施返回 404 project_not_started，id 不认识返回 404 project_not_found。",
+        "operationId": "admin_project_detail_api_v1_admin_projects__project_id__get",
+        "parameters": [
+          {
+            "description": "项目 id（列表项的 id，或商机详情的 handover.project_id）",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "项目 id（列表项的 id，或商机详情的 handover.project_id）",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminProjectDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Project Detail"
+      }
+    },
+    "/api/v1/admin/projects/{project_id}/actions": {
+      "post": {
+        "description": "提交一个动作：启动实施、记录交付、启动返工、进入维护、记录回访或登记实际收支。\n资格与证据由 HandoverStore 按提交时刻核对，被拒返回 422 并说明原因；成功返回动作记录与刷新后的项目详情。",
+        "operationId": "admin_project_action_api_v1_admin_projects__project_id__actions_post",
+        "parameters": [
+          {
+            "description": "项目 id",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "项目 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "enter_maintenance": "#/components/schemas/EnterMaintenanceAction",
+                    "maintenance_checkin": "#/components/schemas/MaintenanceCheckinAction",
+                    "record_actuals": "#/components/schemas/RecordActualsAction",
+                    "record_delivery": "#/components/schemas/RecordDeliveryAction",
+                    "start_implementation": "#/components/schemas/StartImplementationAction",
+                    "start_rework": "#/components/schemas/StartReworkAction"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StartImplementationAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RecordDeliveryAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartReworkAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EnterMaintenanceAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MaintenanceCheckinAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RecordActualsAction"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminProjectWriteResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本冲突（version_conflict）/ 项目已启动实施（project_already_started）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch）"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Project Action"
       }
     },
     "/api/v1/admin/runs/{run_id}": {

@@ -404,6 +404,11 @@ class Admin:
         self.opportunities = OpportunityCenter(self.wb)
         # 资源中心（M6）引用商机中心的商机与报价事件，同样只作用于这一张工作台
         self.suppliers = SupplierCenter(self.wb, self.opportunities)
+        # 项目管理（M7）复用商机中心的验证任务与估算存储；反向把项目定位块注入商机详情
+        from .projects import ProjectCenter
+
+        self.projects = ProjectCenter(self.wb, self.opportunities)
+        self.opportunities.handover_view = self.projects.opportunity_handover
         # 组合根显式注入：定时增量的评论读取与探测共用 wb.youtube_opener 这一个注入点（离线隔离时
         # 只需构造 WorkbenchStore(youtube_opener=…)）。评论服务本身保持「无注入即真实打开器」的
         # 既有契约——网页入口自建评论服务不得继承工作台打开器（2026-12-07 误发路径的钉住用例

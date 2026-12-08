@@ -416,9 +416,26 @@ class ManageMissing(BaseModel):
     reason: str
 
 
+class ManageHandover(BaseModel):
+    """M7 项目定位块：这条商机对应的项目、现在能否启动实施及原因（只读提示，提交时重新核对）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    project_id: str = Field(description="项目 id：项目详情与动作端点用它；尚未启动时同样可据此提交启动实施")
+    stage: Literal["implementation", "delivered", "maintenance", "closed"] | None = Field(
+        description="项目当前阶段；尚未启动实施为 null")
+    eligible: bool = Field(description="现在能否启动实施")
+    reasons: list[str] = Field(description="不能启动的原因；eligible 为 true 时为空")
+    assessment_id: str | None = Field(description="建议作为实施基准的估算 id；没有已完成的精算估算时为 null")
+    requirements: dict | None = Field(
+        description="实施阶段的交接字段要求（按商机首次入池的 Scout 版本）；已启动或没有版本时为 null")
+
+
 class ManageOpportunityDetail(ManageOpportunity):
     model_config = ConfigDict(extra="forbid")
 
+    handover: ManageHandover | None = Field(
+        default=None, description="项目定位块；本服务未装配项目管理时为 null")
     version: int = Field(description="当前版本：累计的验证任务数、验证事件数与动作登记数之和；动作提交须带")
     metrics_reason: str | None = Field(description="两项核心指标的逐条归因（当前参考口径）")
     scouts: list[ManageScoutRef]
@@ -664,6 +681,7 @@ class OpportunityCenter:
         self.fs = webfollow.FollowStore(wb.db_path, project_dir=root, workbench=wb,
                                         assessment_store=webassess.AssessmentStore(wb.db_path))
         self.assessments = self.fs.assessment_store
+        self.handover_view = None  # M7 项目管理注入：商机行 → 项目定位块（见 ManageHandover）
         with contextlib.closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(self.ACTIONS_SQL)
@@ -1006,6 +1024,8 @@ class OpportunityCenter:
             missing.append({"field": "tasks", "reason": "no_task"})
         return admin.sanitize_config_output({
             **item,
+            # M7：项目定位块由项目管理提供（组合根注入），商机中心不依赖它的实现
+            "handover": self.handover_view(row) if self.handover_view else None,
             "version": self._version(snap, opportunity_id, tasks),
             "metrics_reason": metrics_reason,
             "scouts": [{"scout_id": sid, "scout_name": row["scout_names"].get(sid, sid)}

@@ -31,7 +31,7 @@ class ExportTest(unittest.TestCase):
                     "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"]
         admin_paths = sorted(p for p in contract["paths"] if p.startswith("/api/v1/admin/"))
         self.assertEqual(sorted(p for p in contract["paths"] if not p.startswith("/api/v1/admin/")), m3_paths)
-        self.assertEqual(len(admin_paths), 23)
+        self.assertEqual(len(admin_paths), 26)
         # M3 只读接口与 admin 读接口只有 GET；写操作在各自端点上（scouts/{id}/runs 同时挂 GET 列表与 POST 手动运行）
         for path in m3_paths:
             self.assertEqual(list(contract["paths"][path]), ["get"], path)
@@ -62,6 +62,10 @@ class ExportTest(unittest.TestCase):
             ("/api/v1/admin/suppliers/{supplier_id}", "get"), ("/api/v1/admin/suppliers/{supplier_id}", "post"),
             ("/api/v1/admin/suppliers/{supplier_id}/contacts", "post"),
             ("/api/v1/admin/suppliers/{supplier_id}/quotes", "post"),
+            # M7 项目管理：列表与详情只读；六种动作共用唯一的写入口
+            ("/api/v1/admin/projects", "get"),
+            ("/api/v1/admin/projects/{project_id}", "get"),
+            ("/api/v1/admin/projects/{project_id}/actions", "post"),
         })
         for path, operations in contract["paths"].items():
             for method, operation in operations.items():
@@ -175,8 +179,8 @@ class ExportTest(unittest.TestCase):
         detail = schemas["ManageOpportunityDetail"]["properties"]
         self.assertLessEqual(set(item), set(detail))
         self.assertEqual(sorted(set(detail) - set(item)),
-                         ["actions", "assessment", "decisions", "discoveries", "evidence", "metrics_reason", "missing",
-                          "scouts", "tasks", "timeline", "version"])
+                         ["actions", "assessment", "decisions", "discoveries", "evidence", "handover", "metrics_reason",
+                          "missing", "scouts", "tasks", "timeline", "version"])
         for name, block in (("evidence", "ManageEvidenceBlock"), ("decisions", "ManageDecisionBlock"),
                             ("assessment", "ManageAssessmentBlock")):
             self.assertEqual(detail[name], {"$ref": f"#/components/schemas/{block}"}, name)

@@ -6,8 +6,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -1294,6 +1296,236 @@ class W5HandoverAndProfitReviewTests(unittest.TestCase):
         )
         self.assertAlmostEqual(cmp["summary"]["net_delta"], bd["items"]["labor_cost"] - 30.0, places=6)  # +48
         self.assertLessEqual(abs(exp["explained_ratio"]), 1.0 + 1e-9)
+
+    # ---------------------------------------------------------------- 同一秒内连续登记的顺序（M7-C4 R28 / R29 / R32）
+
+    def _pin_same_second(self, actual_ids: list[str], at: str):
+        """登记走默认时钟并钉在同一秒，actual_id 按给定顺序出现。
+
+        复现 HTTP 连续登记：时刻取 utc_now()（只到秒），actual_id 随机，其字典序与登记先后无关。
+        """
+
+        real_new_id = webfollow_w5.new_id
+        given = iter(actual_ids)
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch("pigsy_scout.webfollow_w5.utc_now", return_value=at))
+        stack.enter_context(mock.patch.object(
+            webfollow_w5, "new_id",
+            new=lambda prefix: next(given) if prefix == "act" else real_new_id(prefix),
+        ))
+        return stack
+
+    def _delivered_procurement(self, *, prefix: str) -> tuple[dict, str]:
+        """采购路径：已验证 → 已启动实施 → 已交付，可登记实际收益；返回 (基准评估, 商机规范键)。"""
+
+        scout, run = self._run_procurement()
+        item = next(it for it in run["items"] if it["final_outcome"] == "pass")
+        asm = self._save_modelled_procurement_assessment(run, item)
+        self._validate_item(
+            run, item, prefix=prefix, confirm_at="2026-12-01T10:30:00Z", quote_at="2026-12-01T11:00:00Z",
+            advance_at="2026-12-01T11:30:00Z", advance_recorded_at="2026-12-01T11:35:00Z",
+        )
+        opp = webfollow.canonical_opportunity(run, item)["opportunity_key"]
+        self.hs.start_implementation(
+            opp, data_class="simulated", scout_id=scout["scout_id"], version_id=run["version_id"],
+            owner="ops", confirmed_scope="200 件 DDP UK", planned_delivery_date="2026-12-28",
+            assessment_id=asm["assessment_id"], at="2026-12-02T09:00:00Z",
+        )
+        self.hs.record_delivery(
+            opp, data_class="simulated", deliverables="200 件", actual_delivery_date="2026-12-20",
+            acceptance_result="accepted", acceptance_evidence_ref=f"pod://{prefix}", recorded_by="ops",
+            at="2026-12-20T16:00:00Z",
+        )
+        return asm, opp
+
+    def _delivered_creator_with_restock(self) -> tuple[dict, str]:
+        """博主路径：基准估算同时冻结首批与补货；已验证 → 已启动实施 → 已交付。返回 (评估, 商机规范键)。"""
+
+        restock_src = self.wb.create_source(
+            name="同秒登记补货样本源", connector="operator", access_mode="operator_file",
+            description="带补货情景的模拟博主输入", data_scope="simulated", auth_subject="simulated",
+            allowed_purposes=["creator_scouting"], usage_policy="allowed", auth_note="测试专用",
+            rate_limit_per_hour=60, endpoint_or_path="fixtures/m2/simulated-creator-restock.json",
+        )
+        cfg = workbench.default_scout_config("creator", restock_src["source_id"])
+        cfg["source"]["operator_file"] = "fixtures/m2/simulated-creator-restock.json"
+        scout = self.wb.create_scout(name="W5 同秒登记 Scout", path_type="creator", config=cfg)
+        run = self.wb.start_run(
+            scout["scout_id"], observed_at="2026-12-01T08:00:00Z", evaluated_at="2026-12-01T09:00:00Z", sync=True
+        )
+        resolved = self.resolver.resolve(run["run_id"], "sim-creator-a")
+        asm = self.assess.save_assessment(
+            candidate=resolved.candidate, context=resolved.context, scenario_kind="baseline", scenario_name="首批 + 补货基准"
+        )
+        opp_key = asm["opportunity_key"]
+        task, _ = self.fs.open_validation_from_run(
+            run["run_id"], "sim-creator-a", owner="ops", question="同秒登记链路验证",
+            opened_at="2026-12-01T10:00:00Z", due_at="2026-12-20T10:00:00Z",
+        )
+        org = json.loads(task["payer_keys"])[0]
+        for ev in (
+            {"event_id": "ssc-c", "type": "buyer_confirmation", "at": "2026-12-01T10:30:00Z", "by": "creator", "role": "buyer",
+             "organization": org, "spec": "联名马克杯", "quantity": 500, "evidence_ref": "dm://spec"},
+            {"event_id": "ssc-q", "type": "quote", "at": "2026-12-01T11:00:00Z", "by": "factory", "role": "supplier",
+             "supplier": "Sim Factory", "spec": "联名马克杯", "quantity": 500, "unit_price": 9.0, "currency": "USD",
+             "delivery_terms": "DDP", "evidence_ref": "quote://ssc"},
+            {"event_id": "ssc-adv", "type": "advance", "at": "2026-12-01T11:30:00Z", "by": "creator", "role": "buyer",
+             "organization": org, "quote_event_id": "ssc-q", "action": "trial_order", "evidence_ref": "dm://adv"},
+        ):
+            self.fs.record_validation_event(task["task_id"], ev, recorded_at=ev["at"])
+        self.hs.start_implementation(
+            opp_key, data_class="simulated", scout_id=scout["scout_id"], version_id=run["version_id"],
+            owner="ops", confirmed_scope="首批 500 件 + 补货", planned_delivery_date="2026-12-28",
+            assessment_id=asm["assessment_id"], at="2026-12-02T09:00:00Z",
+        )
+        self.hs.record_delivery(
+            opp_key, data_class="simulated", deliverables="首批 500 件", actual_delivery_date="2026-12-20",
+            acceptance_result="accepted", acceptance_evidence_ref="pod://ssc", recorded_by="ops", at="2026-12-20T16:00:00Z",
+        )
+        return asm, opp_key
+
+    def test_w5_same_second_consecutive_actuals_follow_insertion_order(self):
+        """定点回归（M7-C4 R28 / R29）：同一秒内连续登记两条，历史新的在前，默认对照取后登记的一条。
+
+        recorded_at 只到秒、actual_id 是随机串；这里让先登记的 ID 字典序更大，按 ID 排序会得到相反的顺序。
+        """
+
+        asm, opp = self._delivered_procurement(prefix="ss")
+        bd = asm["result"]["cost_breakdown"]
+        qty = {"buyer_quantity": 200, "sellable": 200, "purchase_quantity": 200, "leftover_not_counted": 0}
+
+        def record(ref: str, revenue: float) -> dict:
+            return self.hs.record_actuals(
+                opp, data_class="simulated", currency="USD", period=asm["period"], revenue=revenue,
+                quantities=qty, items=bd["items"], labor_hours=bd["labor_hours"],
+                recorded_by="ops-fin", evidence_ref=ref,
+            )
+
+        with self._pin_same_second(["act_f000000000000", "act_000000000000"], "2026-12-29T10:00:00Z"):
+            first = record("ledger://ss-first", bd["revenue"])
+            second = record("ledger://ss-second", bd["revenue"] + 400.0)
+        # 前提成立：两条登记在同一秒，ID 顺序与登记先后相反
+        self.assertEqual([a["recorded_at"] for a in (first, second)], ["2026-12-29T10:00:00Z"] * 2)
+        self.assertGreater(first["actual_id"], second["actual_id"])
+
+        newest_first = ["ledger://ss-second", "ledger://ss-first"]
+        self.assertEqual([a["evidence_ref"] for a in self.hs.list_actuals(opp, data_class="simulated")], newest_first)
+
+        # 默认对照 = 后登记的一条；指定另一条时实际值取自那一条
+        cmp = self.hs.compare_actual_vs_estimate(opp, data_class="simulated")
+        self.assertEqual((cmp["actual_id"], cmp["actual_evidence_ref"]), (second["actual_id"], "ledger://ss-second"))
+        self.assertAlmostEqual(cmp["summary"]["actual_revenue"], bd["revenue"] + 400.0, places=6)
+        cmp_first = self.hs.compare_actual_vs_estimate(opp, data_class="simulated", actual_id=first["actual_id"])
+        self.assertEqual(cmp_first["actual_id"], first["actual_id"])
+        self.assertAlmostEqual(cmp_first["summary"]["actual_revenue"], bd["revenue"], places=6)
+
+        # 事件按插入顺序（旧的在前），与实际收支的登记先后一致
+        events = self.hs.get_handover(opp, data_class="simulated")["events"]
+        self.assertEqual(
+            [e["event_type"] for e in events],
+            ["implementation_started", "delivery_recorded", "actuals_recorded", "actuals_recorded"],
+        )
+        self.assertEqual([e["payload"]["actual_id"] for e in events[2:]], [first["actual_id"], second["actual_id"]])
+
+        # 重开库后顺序不变（不依赖内存状态），重复读取结果相同
+        reopened = HandoverStore(self.db_path, follow_store=self.fs, assessment_store=self.assess, workbench=self.wb)
+        for _ in range(2):
+            self.assertEqual([a["evidence_ref"] for a in reopened.list_actuals(opp, data_class="simulated")], newest_first)
+            self.assertEqual(reopened.compare_actual_vs_estimate(opp, data_class="simulated")["actual_id"], second["actual_id"])
+
+    def test_w5_same_second_restock_and_first_batch_kept_apart_in_order(self):
+        """定点回归（M7-C4 R32）：首批、补货在同一秒内连续登记，历史按登记先后；默认对照取最后登记的口径，各口径不串。"""
+
+        asm, opp_key = self._delivered_creator_with_restock()
+        fb = asm["result"]["cost_breakdown"]["first_batch"]
+        rs = asm["result"]["cost_breakdown"]["restock"]
+
+        def record_primary(ref: str, revenue: float) -> dict:
+            return self.hs.record_actuals(
+                opp_key, data_class="simulated", currency=asm["currency"], period=asm["period"], revenue=revenue,
+                quantities={"delivered": fb["quantities"]["delivered"], "production_quantity": fb["quantities"]["production_quantity"]},
+                items=fb["items"], labor_hours=fb["labor_hours"], recorded_by="ops-fin", evidence_ref=ref,
+            )
+
+        # 首批 → 补货 → 首批更正，三次都落在同一秒，ID 逐次变小
+        with self._pin_same_second(["act_f000000000000", "act_500000000000", "act_000000000000"], "2026-12-21T10:00:00Z"):
+            p1 = record_primary("ledger://ss-first", fb["revenue"])
+            restock = self.hs.record_actuals(
+                opp_key, data_class="simulated", scope="restock", currency=asm["currency"], period=f"{asm['period']} · 补货",
+                revenue=rs["revenue"], quantities={"quantity": rs["quantity"]}, items=rs["items"],
+                labor_hours=rs["labor_hours"], recorded_by="ops-fin", evidence_ref="ledger://ss-restock",
+            )
+            p2 = record_primary("ledger://ss-first-corrected", fb["revenue"] + 300.0)
+
+        actuals = self.hs.list_actuals(opp_key, data_class="simulated")
+        self.assertEqual(len({a["recorded_at"] for a in actuals}), 1)
+        self.assertEqual(
+            [(a["scope"], a["evidence_ref"]) for a in actuals],
+            [("primary", "ledger://ss-first-corrected"), ("restock", "ledger://ss-restock"), ("primary", "ledger://ss-first")],
+        )
+
+        # 默认对照 = 最后登记的那条（首批口径），实际值取自它
+        cmp = self.hs.compare_actual_vs_estimate(opp_key, data_class="simulated")
+        self.assertEqual((cmp["scope"], cmp["actual_id"]), ("primary", p2["actual_id"]))
+        self.assertAlmostEqual(cmp["summary"]["actual_revenue"], fb["revenue"] + 300.0, places=6)
+        self.assertAlmostEqual(cmp["summary"]["net_delta"], 300.0, places=6)
+
+        # 补货那条按补货口径单独对照：只比补货的四项成本
+        cmp_r = self.hs.compare_actual_vs_estimate(opp_key, data_class="simulated", actual_id=restock["actual_id"])
+        self.assertEqual((cmp_r["scope"], cmp_r["period"]), ("restock", f"{asm['period']} · 补货"))
+        self.assertEqual(
+            [i["key"] for i in cmp_r["line_items"]], ["revenue", "production_cost", "fulfillment_cost", "tax_cost", "labor_cost"]
+        )
+        self.assertAlmostEqual(cmp_r["summary"]["net_delta"], 0.0, places=6)
+
+        # 最早登记的那条仍在，指定它时按首批口径对照，不受后两条影响
+        cmp_p1 = self.hs.compare_actual_vs_estimate(opp_key, data_class="simulated", actual_id=p1["actual_id"])
+        self.assertEqual((cmp_p1["scope"], cmp_p1["actual_evidence_ref"]), ("primary", "ledger://ss-first"))
+        self.assertAlmostEqual(cmp_p1["summary"]["net_delta"], 0.0, places=6)
+
+        # 事件：启动 → 交付 → 三次登记，顺序与登记先后一致
+        events = self.hs.get_handover(opp_key, data_class="simulated")["events"]
+        self.assertEqual(
+            [e["event_type"] for e in events],
+            ["implementation_started", "delivery_recorded", "actuals_recorded", "actuals_recorded", "actuals_recorded"],
+        )
+        self.assertEqual(
+            [e["payload"]["actual_id"] for e in events[2:]], [p1["actual_id"], restock["actual_id"], p2["actual_id"]]
+        )
+
+    def test_w5_actuals_order_across_seconds_and_without_registration_event(self):
+        """插入顺序只在同一秒内定先后；跨秒仍按登记时刻。没有登记事件的记录不丢，同秒内排在有事件的之后。"""
+
+        asm, opp = self._delivered_procurement(prefix="so")
+        bd = asm["result"]["cost_breakdown"]
+        qty = {"buyer_quantity": 200, "sellable": 200, "purchase_quantity": 200, "leftover_not_counted": 0}
+
+        def record(ref: str, at: str) -> dict:
+            return self.hs.record_actuals(
+                opp, data_class="simulated", currency="USD", period=asm["period"], revenue=bd["revenue"],
+                quantities=qty, items=bd["items"], labor_hours=bd["labor_hours"],
+                recorded_by="ops-fin", evidence_ref=ref, at=at,
+            )
+
+        # 先登记的时刻反而更晚：跨秒由登记时刻决定，后登记的那条不因“插入更晚”排到前面
+        later_time = record("ledger://so-later-time", "2026-12-29T10:00:05Z")
+        record("ledger://so-earlier-time", "2026-12-29T10:00:00Z")
+
+        # 不是经 record_actuals 写入的记录（没有 actuals_recorded 事件），与上面较晚的那条同一秒
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                "INSERT INTO webfollow_actuals (actual_id, handover_id, opportunity_key, data_class, scope, currency, period,"
+                " revenue, quantities_json, items_json, labor_hours, total_cost, net, recorded_by, evidence_ref, note,"
+                " recorded_at, actual_sha256) VALUES (?, ?, ?, 'simulated', 'primary', 'USD', ?, 0, '{}', '{}', 0, 0, 0,"
+                " 'ops-fin', ?, '', ?, 'untracked')",
+                ("act_800000000000", later_time["handover_id"], opp, asm["period"], "ledger://so-untracked",
+                 later_time["recorded_at"]),
+            )
+
+        self.assertEqual(
+            [a["evidence_ref"] for a in self.hs.list_actuals(opp, data_class="simulated")],
+            ["ledger://so-later-time", "ledger://so-untracked", "ledger://so-earlier-time"],
+        )
 
 
 if __name__ == "__main__":

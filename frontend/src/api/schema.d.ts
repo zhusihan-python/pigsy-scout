@@ -93,6 +93,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Projects */
+        get: operations["admin_projects_api_v1_admin_projects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Project Detail
+         * @description 项目详情：来源商机、冻结的配置版本与阶段要求、可用动作、历史与估算对比。
+         *     id 对应的商机尚未启动实施返回 404 project_not_started，id 不认识返回 404 project_not_found。
+         */
+        get: operations["admin_project_detail_api_v1_admin_projects__project_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/projects/{project_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Project Action
+         * @description 提交一个动作：启动实施、记录交付、启动返工、进入维护、记录回访或登记实际收支。
+         *     资格与证据由 HandoverStore 按提交时刻核对，被拒返回 422 并说明原因；成功返回动作记录与刷新后的项目详情。
+         */
+        post: operations["admin_project_action_api_v1_admin_projects__project_id__actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -539,6 +598,221 @@ export interface components {
              * @constant
              */
             mode: "admin";
+        };
+        /**
+         * AdminProject
+         * @description 项目摘要（列表项）。
+         */
+        AdminProject: {
+            /** Acceptance Result */
+            acceptance_result: ("accepted" | "accepted_with_notes" | "rejected") | null;
+            /** Actual Delivery Date */
+            actual_delivery_date: string | null;
+            /**
+             * Data Class
+             * @enum {string}
+             */
+            data_class: "operational" | "simulated";
+            /**
+             * Id
+             * @description 稳定 ID，以 prj- 开头，由（数据类别, 商机）确定；商机详情的 handover.project_id 同值
+             */
+            id: string;
+            /** Next Followup At */
+            next_followup_at: string | null;
+            /**
+             * Opportunity Id
+             * @description 商机中心的商机 id，用于跳回商机详情；商机已不在当前中心时为 null
+             */
+            opportunity_id: string | null;
+            /** Owner */
+            owner: string;
+            /** Path Type */
+            path_type: string | null;
+            /** Planned Delivery Date */
+            planned_delivery_date: string;
+            /** Rework Round */
+            rework_round: number;
+            /** Scout Id */
+            scout_id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "implementation" | "delivered" | "maintenance" | "closed";
+            /** Stage Label */
+            stage_label: string;
+            /** Started At */
+            started_at: string;
+            /**
+             * Title
+             * @description 来源商机标题；商机已不在当前商机中心时为空字符串
+             */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Version
+             * @description 当前版本：交接事件数；动作提交须带
+             */
+            version: number;
+            /**
+             * Version Id
+             * @description 启动实施时冻结的 Scout 版本；后续改版本不影响进行中的项目
+             */
+            version_id: string;
+        };
+        /** AdminProjectDetail */
+        AdminProjectDetail: {
+            /** Acceptance Evidence Ref */
+            acceptance_evidence_ref: string | null;
+            /** Acceptance Note */
+            acceptance_note: string | null;
+            /** Acceptance Result */
+            acceptance_result: ("accepted" | "accepted_with_notes" | "rejected") | null;
+            /** Actual Delivery Date */
+            actual_delivery_date: string | null;
+            /**
+             * Actuals
+             * @description 已登记的实际收支（保留历史，新的在前）
+             */
+            actuals: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Actuals Form
+             * @description 登记实际收支的表单口径，按 scope（primary / restock）给出 currency、period、items 与 quantities 的键和名称；尚未交付时为 null
+             */
+            actuals_form: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Available Actions
+             * @description 当前可以提交的动作及原因；以提交时的校验为准
+             */
+            available_actions: components["schemas"]["ProjectAction"][];
+            baseline: components["schemas"]["ProjectBaseline"];
+            /**
+             * Comparison
+             * @description 实际收支对照冻结估算的逐项差异（HandoverStore.compare_actual_vs_estimate 的结果）；尚无实际收支时为 null
+             */
+            comparison: {
+                [key: string]: unknown;
+            } | null;
+            config: components["schemas"]["ProjectConfig"];
+            /** Confirmed Scope */
+            confirmed_scope: string;
+            /**
+             * Data Class
+             * @enum {string}
+             */
+            data_class: "operational" | "simulated";
+            /** Deliverables */
+            deliverables: string | null;
+            /** Delivered At */
+            delivered_at: string | null;
+            /** Delivered By */
+            delivered_by: string | null;
+            /**
+             * History
+             * @description 交接事件时间线（只追加）：event_id、event_type、occurred_at、recorded_by、payload
+             */
+            history: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Id
+             * @description 稳定 ID，以 prj- 开头，由（数据类别, 商机）确定；商机详情的 handover.project_id 同值
+             */
+            id: string;
+            /** Maintenance Owner */
+            maintenance_owner: string | null;
+            /** Next Followup At */
+            next_followup_at: string | null;
+            opportunity: components["schemas"]["ProjectOpportunityRef"] | null;
+            /**
+             * Opportunity Id
+             * @description 商机中心的商机 id，用于跳回商机详情；商机已不在当前中心时为 null
+             */
+            opportunity_id: string | null;
+            /** Owner */
+            owner: string;
+            /** Path Type */
+            path_type: string | null;
+            /** Planned Delivery Date */
+            planned_delivery_date: string;
+            /**
+             * Requirements
+             * @description 三个阶段（implementation / delivery / maintenance）的交接字段要求，见 ProjectRequirements
+             */
+            requirements: {
+                [key: string]: components["schemas"]["ProjectRequirements"];
+            };
+            /** Rework Round */
+            rework_round: number;
+            /** Scout Id */
+            scout_id: string;
+            /** Service Note */
+            service_note: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "implementation" | "delivered" | "maintenance" | "closed";
+            /** Stage Label */
+            stage_label: string;
+            /** Started At */
+            started_at: string;
+            /** Started By */
+            started_by: string | null;
+            /**
+             * Title
+             * @description 来源商机标题；商机已不在当前商机中心时为空字符串
+             */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Version
+             * @description 当前版本：交接事件数；动作提交须带
+             */
+            version: number;
+            /**
+             * Version Id
+             * @description 启动实施时冻结的 Scout 版本；后续改版本不影响进行中的项目
+             */
+            version_id: string;
+        };
+        /** AdminProjectDetailEnvelope */
+        AdminProjectDetailEnvelope: {
+            data: components["schemas"]["AdminProjectDetail"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** AdminProjectWriteResult */
+        AdminProjectWriteResult: {
+            action: components["schemas"]["ProjectActionRecord"];
+            project: components["schemas"]["AdminProjectDetail"];
+        };
+        /** AdminProjectWriteResultEnvelope */
+        AdminProjectWriteResultEnvelope: {
+            data: components["schemas"]["AdminProjectWriteResult"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** AdminProjects */
+        AdminProjects: {
+            data: components["schemas"]["AdminProjectsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** AdminProjectsData */
+        AdminProjectsData: {
+            /** Items */
+            items: components["schemas"]["AdminProject"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
         };
         /** AdminScoutDetail */
         AdminScoutDetail: {
@@ -1370,6 +1644,52 @@ export interface components {
             data: components["schemas"]["Opportunity"];
             meta: components["schemas"]["Meta"];
         };
+        /** EnterMaintenanceAction */
+        EnterMaintenanceAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "enter_maintenance";
+            /**
+             * Expected Version
+             * @description 提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Field Values
+             * @description 维护阶段版本自定义交接字段
+             */
+            field_values?: {
+                [key: string]: string;
+            };
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Maintenance Owner
+             * @description 维护责任人
+             */
+            maintenance_owner: string;
+            /**
+             * Next Followup At
+             * @description 下次跟进时间
+             */
+            next_followup_at?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Service Note
+             * @description 复购 / 服务备注
+             * @default
+             */
+            service_note: string;
+        };
         /** ErrorBody */
         ErrorBody: {
             error: components["schemas"]["ErrorDetail"];
@@ -1506,6 +1826,39 @@ export interface components {
             status: string;
             /** Trigger Kind */
             trigger_kind: string;
+        };
+        /** MaintenanceCheckinAction */
+        MaintenanceCheckinAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "maintenance_checkin";
+            /**
+             * Expected Version
+             * @description 提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Next Followup At
+             * @description 下次跟进时间
+             */
+            next_followup_at?: string | null;
+            /**
+             * Note
+             * @description 回访记录
+             */
+            note: string;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
         };
         /**
          * ManageAction
@@ -1871,6 +2224,44 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * ManageHandover
+         * @description M7 项目定位块：这条商机对应的项目、现在能否启动实施及原因（只读提示，提交时重新核对）。
+         */
+        ManageHandover: {
+            /**
+             * Assessment Id
+             * @description 建议作为实施基准的估算 id；没有已完成的精算估算时为 null
+             */
+            assessment_id: string | null;
+            /**
+             * Eligible
+             * @description 现在能否启动实施
+             */
+            eligible: boolean;
+            /**
+             * Project Id
+             * @description 项目 id：项目详情与动作端点用它；尚未启动时同样可据此提交启动实施
+             */
+            project_id: string;
+            /**
+             * Reasons
+             * @description 不能启动的原因；eligible 为 true 时为空
+             */
+            reasons: string[];
+            /**
+             * Requirements
+             * @description 实施阶段的交接字段要求（按商机首次入池的 Scout 版本）；已启动或没有版本时为 null
+             */
+            requirements: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Stage
+             * @description 项目当前阶段；尚未启动实施为 null
+             */
+            stage: ("implementation" | "delivered" | "maintenance" | "closed") | null;
+        };
         /** ManageMissing */
         ManageMissing: {
             /** Field */
@@ -2051,6 +2442,8 @@ export interface components {
             evidence: components["schemas"]["ManageEvidenceBlock"];
             /** Evidence Count */
             evidence_count: number;
+            /** @description 项目定位块；本服务未装配项目管理时为 null */
+            handover?: components["schemas"]["ManageHandover"] | null;
             /** Id */
             id: string;
             /**
@@ -2438,6 +2831,132 @@ export interface components {
             /** Window End */
             window_end: string;
         };
+        /** ProjectAction */
+        ProjectAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start_implementation" | "record_delivery" | "start_rework" | "enter_maintenance" | "maintenance_checkin" | "record_actuals";
+            /** Allowed */
+            allowed: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description 不允许的原因；allowed 为 true 时为 null
+             */
+            reason: string | null;
+        };
+        /** ProjectActionRecord */
+        ProjectActionRecord: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start_implementation" | "record_delivery" | "start_rework" | "enter_maintenance" | "maintenance_checkin" | "record_actuals";
+            /** Action Id */
+            action_id: string;
+            /** Operator */
+            operator: string;
+            /** Recorded At */
+            recorded_at: string;
+            /** Replayed */
+            replayed: boolean;
+        };
+        /**
+         * ProjectBaseline
+         * @description 实施基准：启动时冻结的 W3 估算摘要（不随之后重算变化）。
+         */
+        ProjectBaseline: {
+            /** Assessment Id */
+            assessment_id: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** Currency */
+            currency: string | null;
+            /**
+             * Integrity Ok
+             * @description 冻结估算的指纹是否仍然一致；不一致时拒绝登记实际收支
+             */
+            integrity_ok: boolean;
+            /** Model Id */
+            model_id: string | null;
+            /** Period */
+            period: string | null;
+            /**
+             * Summary Metrics
+             * @description 冻结估算的汇总指标（净收益区间、峰值资金占用等）
+             */
+            summary_metrics: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** ProjectConfig */
+        ProjectConfig: {
+            /** Delivery Entry Condition */
+            delivery_entry_condition: string;
+            /**
+             * Followup Config
+             * @description 启动时冻结的版本交接配置（三个阶段的进入条件与字段）
+             */
+            followup_config: {
+                [key: string]: unknown;
+            };
+            /** Implementation Entry Condition */
+            implementation_entry_condition: string;
+            /** Maintenance Entry Condition */
+            maintenance_entry_condition: string;
+            /** Scout Id */
+            scout_id: string;
+            /** Version Id */
+            version_id: string;
+        };
+        /** ProjectField */
+        ProjectField: {
+            /** Name */
+            name: string;
+            /**
+             * Requirement
+             * @enum {string}
+             */
+            requirement: "必填" | "选填";
+        };
+        /**
+         * ProjectOpportunityRef
+         * @description 来源商机在商机中心的引用；商机已不在当前商机中心（如历史记录）时整个字段为 null。
+         */
+        ProjectOpportunityRef: {
+            /** Data Class */
+            data_class: string;
+            /** Opportunity Id */
+            opportunity_id: string;
+            /** Path Type */
+            path_type: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ProjectRequirements
+         * @description 某个阶段的交接字段要求：已启动的项目按启动时冻结的版本配置，未启动的按当前版本。
+         */
+        ProjectRequirements: {
+            /** Entry Condition */
+            entry_condition: string;
+            /** Fields */
+            fields: components["schemas"]["ProjectField"][];
+            /** Next Stage */
+            next_stage: string;
+            /** Optional */
+            optional: string[];
+            /** Required */
+            required: string[];
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "implementation" | "delivery" | "maintenance";
+        };
         /**
          * QuoteAction
          * @description 供应商报价。只是报价，不计为买家确认，也不代表买家推进。
@@ -2692,6 +3211,151 @@ export interface components {
             tasks: components["schemas"]["Task"][];
             /** Total Scouts */
             total_scouts: number | null;
+        };
+        /**
+         * RecordActualsAction
+         * @description 登记一条实际收支。键以详情 actuals_form 为准：缺项、多项或币种、周期与基准不一致返回 422。
+         */
+        RecordActualsAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "record_actuals";
+            /**
+             * Currency
+             * @description 币种；须与实施基准一致
+             */
+            currency: string;
+            /**
+             * Evidence Ref
+             * @description 实际收支凭据出处
+             */
+            evidence_ref: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Items
+             * @description 逐项实际成本；未知填 null（登记被拒，不记零）
+             */
+            items: {
+                [key: string]: number | null;
+            };
+            /**
+             * Labor Hourly Rate
+             * @description 实际人工时薪；不填则按 人工成本 ÷ 工时 反推
+             */
+            labor_hourly_rate?: number | null;
+            /**
+             * Labor Hours
+             * @description 实际人工小时；未知填 null（登记被拒，不记零）
+             */
+            labor_hours: number | null;
+            /**
+             * Note
+             * @description 备注
+             * @default
+             */
+            note: string;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Peak Cash
+             * @description 实际峰值资金占用；未知填 null 或不填
+             */
+            peak_cash?: number | null;
+            /**
+             * Period
+             * @description 收益周期；须与实施基准一致
+             */
+            period: string;
+            /**
+             * Quantities
+             * @description 实际数量；未知填 null（登记被拒，不记零）
+             */
+            quantities: {
+                [key: string]: number | null;
+            };
+            /**
+             * Revenue
+             * @description 实际收入；未知填 null（登记被拒，不记零）
+             */
+            revenue: number | null;
+            /**
+             * Scope
+             * @description primary 整批；restock 仅博主补货情景
+             * @default primary
+             * @enum {string}
+             */
+            scope: "primary" | "restock";
+        };
+        /** RecordDeliveryAction */
+        RecordDeliveryAction: {
+            /**
+             * Acceptance Evidence Ref
+             * @description 验收凭据出处
+             */
+            acceptance_evidence_ref: string;
+            /**
+             * Acceptance Note
+             * @description 验收备注
+             * @default
+             */
+            acceptance_note: string;
+            /**
+             * Acceptance Result
+             * @description 验收结果
+             * @enum {string}
+             */
+            acceptance_result: "accepted" | "accepted_with_notes" | "rejected";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "record_delivery";
+            /**
+             * Actual Delivery Date
+             * @description 实际交付日
+             */
+            actual_delivery_date: string;
+            /**
+             * Deliverables
+             * @description 交付物说明
+             */
+            deliverables: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Field Values
+             * @description 交付阶段版本自定义交接字段
+             */
+            field_values?: {
+                [key: string]: string;
+            };
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
         };
         /**
          * RejectAction
@@ -3234,6 +3898,100 @@ export interface components {
             quote_immature: number;
             /** Source */
             source: string;
+        };
+        /**
+         * StartImplementationAction
+         * @description 启动实施。资格由 HandoverStore 按提交时刻核对：商机当时已通过验证（有效报价 + 买家推进证据）、
+         *     估算属于该商机与同一数据类别且不晚于启动时刻；任一不满足返回 422 并说明原因。
+         */
+        StartImplementationAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "start_implementation";
+            /**
+             * Assessment Id
+             * @description 实施基准：该商机已完成的精算估算 id（商机详情 assessment.baseline.assessment_id）
+             */
+            assessment_id: string;
+            /**
+             * Confirmed Scope
+             * @description 双方确认的实施范围
+             */
+            confirmed_scope: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Field Values
+             * @description 该 Scout 版本为实施阶段配置的自定义交接字段（字段名 → 填写值）；必填项缺失或字段名未配置返回 422
+             */
+            field_values?: {
+                [key: string]: string;
+            };
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Note
+             * @description 备注
+             * @default
+             */
+            note: string;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Owner
+             * @description 实施负责人
+             */
+            owner: string;
+            /**
+             * Planned Delivery Date
+             * @description 计划交付日
+             */
+            planned_delivery_date: string;
+        };
+        /** StartReworkAction */
+        StartReworkAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "start_rework";
+            /**
+             * Corrective Plan
+             * @description 整改计划
+             * @default
+             */
+            corrective_plan: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的项目版本（详情的 version，为交接事件数；尚未启动实施为 0）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原动作记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Reason
+             * @description 拒收原因
+             */
+            reason: string;
         };
         /** SupplierContactBody */
         SupplierContactBody: {
@@ -3936,6 +4694,235 @@ export interface operations {
             };
             /** @description 路径或资源不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_projects_api_v1_admin_projects_get: {
+        parameters: {
+            query?: {
+                /** @description 关键词：来源商机标题、实施负责人、实施范围或维护责任人包含的文本，不区分大小写 */
+                q?: string | null;
+                /** @description 项目阶段 */
+                stage?: ("implementation" | "delivered" | "maintenance" | "closed") | null;
+                /** @description 数据性质：operational 运营数据；simulated 演示与模拟数据（回放） */
+                data_class?: ("operational" | "simulated") | null;
+                /** @description 页码，从 1 开始；越界返回空列表 */
+                page?: number;
+                /** @description 每页条数 */
+                page_size?: number;
+                /** @description 主排序字段；相同时按 id 升序 */
+                sort?: "updated_at" | "started_at";
+                /** @description 排序方向；降序时并列项仍按 id 升序 */
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProjects"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_project_detail_api_v1_admin_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 项目 id（列表项的 id，或商机详情的 handover.project_id） */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProjectDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_project_action_api_v1_admin_projects__project_id__actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 项目 id */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartImplementationAction"] | components["schemas"]["RecordDeliveryAction"] | components["schemas"]["StartReworkAction"] | components["schemas"]["EnterMaintenanceAction"] | components["schemas"]["MaintenanceCheckinAction"] | components["schemas"]["RecordActualsAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProjectWriteResultEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 版本冲突（version_conflict）/ 项目已启动实施（project_already_started）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1148,7 +1148,31 @@ class HandoverStore:
             raise FollowError(f"找不到实际收益记录：{actual_id}")
         return self._decode_actual(row)
 
+    def _actuals_insertion_seq(self, conn: sqlite3.Connection, handover_ids: list[str]) -> dict[str, int]:
+        """{actual_id: 其登记事件的序号}，即真实插入顺序；只含经 record_actuals 写入的记录（事件与记录同一事务写入）。"""
+
+        if not handover_ids:
+            return {}
+        marks = ",".join("?" for _ in handover_ids)
+        rows = conn.execute(
+            "SELECT event_seq, payload_json FROM webfollow_handover_events"
+            f" WHERE handover_id IN ({marks}) AND event_type = 'actuals_recorded'",
+            handover_ids,
+        ).fetchall()
+        seq = {}
+        for r in rows:
+            actual_id = json.loads(r["payload_json"]).get("actual_id")
+            if actual_id:
+                seq[actual_id] = int(r["event_seq"])
+        return seq
+
     def list_actuals(self, opportunity_key: str, *, data_class: str) -> list[dict]:
+        """实际收益历史，新的在前。
+
+        recorded_at 只到秒，同一秒内连续登记的时刻并列；actual_id 是随机串，不能用来定先后。
+        同秒内按真实插入顺序排，即各记录 actuals_recorded 事件的序号。
+        """
+
         dc = normalize_data_class(data_class)
         with self._conn() as conn:
             rows = conn.execute(
@@ -1156,6 +1180,9 @@ class HandoverStore:
                 " ORDER BY recorded_at DESC, actual_id DESC",
                 (opportunity_key, dc),
             ).fetchall()
+            seq = self._actuals_insertion_seq(conn, sorted({r["handover_id"] for r in rows}))
+            # 没有登记事件的记录（非经 record_actuals 写入）无从得知插入顺序：同秒内排在有事件的之后，彼此保持原顺序
+            rows = sorted(rows, key=lambda r: (r["recorded_at"], seq.get(r["actual_id"], -1)), reverse=True)
         return [self._decode_actual(r) for r in rows]
 
     def compare_actual_vs_estimate(

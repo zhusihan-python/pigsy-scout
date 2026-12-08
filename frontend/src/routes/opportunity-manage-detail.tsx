@@ -22,6 +22,7 @@ import {
   type Status,
 } from '@/api'
 import { quoteStatusLabel } from '@/api/real-view'
+import { OpportunityProjectRow } from '@/components/opportunity-project-link'
 import { useDemoContent, useOpportunityAction } from '@/hooks'
 import { withMode } from '@/data-mode'
 import { ErrorCard } from '@/components/data-state'
@@ -170,6 +171,8 @@ export function ManageDetail({ mode, detail }: { mode: DataMode; detail: ManageO
         <Field label="发现次数">{num(detail.discovery_count)} 次运行条目</Field>
         <Field label="独立证据">{detail.evidence_count} 条</Field>
         <Field label="验证">{validation.state_label} · 任务 {validation.tasks} 项 · 未关闭 {validation.open} 项</Field>
+        {/* 项目定位（M7）：已立项时是到项目详情的入口；未立项时说明现在能否启动实施及原因，可以时在此发起 */}
+        <OpportunityProjectRow mode={mode} detail={detail} />
         <Field label="摘要">{detail.summary}</Field>
       </dl>
 

@@ -49,7 +49,7 @@ export const NAV: NavGroup[] = [
   {
     label: '资产交付',
     items: [
-      { to: '/projects', label: '项目管理', icon: FolderKanban, wip: true },
+      { to: '/projects', label: '项目管理', icon: FolderKanban },
       { to: '/resources', label: '资源中心', icon: Boxes },
     ],
   },
@@ -63,7 +63,6 @@ export const NAV: NavGroup[] = [
 ]
 
 export const WIP_PAGES: Record<string, { title: string; note: string }> = {
-  '/projects': { title: '项目管理', note: '询价、确认需求、制作 Demo 等任务的登记仍在旧工作台进行；今日优先处理见工作概览。' },
   '/settings': { title: '系统设置', note: '筛选规则、字段授权等配置仍在旧工作台维护，本页暂不提供修改。' },
 }
 

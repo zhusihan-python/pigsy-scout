@@ -153,8 +153,8 @@ describe('商机列表', () => {
 
 describe('其余模块与未知路由', () => {
   it('未开放模块说明现状并给出旧工作台入口', async () => {
-    open('/app/projects')
-    expect(await screen.findByRole('heading', { name: /项目管理/ })).toBeInTheDocument()
+    open('/app/settings')
+    expect(await screen.findByRole('heading', { name: /系统设置/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /前往旧工作台/ })).toHaveAttribute('href', 'http://127.0.0.1:8800')
   })
   it('未知地址给出未找到页', async () => {

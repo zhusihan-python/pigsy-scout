@@ -44,6 +44,16 @@ import {
   type SupplierQuery,
   type SupplierWrite,
 } from '@/api/suppliers'
+import {
+  PROJECT_NO_SAMPLE_NOTE,
+  PROJECT_READONLY_NOTE,
+  PROJECT_UNWIRED_NOTE,
+  type ProjectActionIntent,
+  type ProjectCenterApi,
+  type ProjectEnvelope,
+  type ProjectQuery,
+  type ProjectWriteResult,
+} from '@/api/projects'
 
 // 查询键一律以数据模式开头：演示与真实的同一页面不共用缓存
 
@@ -662,5 +672,96 @@ export function useAppendContact(mode: DataMode, id: string) {
 export function useLinkQuote(mode: DataMode, id: string) {
   return useSupplierWrite<SupplierIntent & { link: QuoteLink; version: number }>(mode, ({ link, version, operator, idempotency_key }) =>
     apiFor(mode).suppliers!.linkQuote(id, quoteLinkBody(link, { idempotency_key, operator, expected_version: version })),
+  )
+}
+
+// ===== M7 项目管理（契约投影、载荷与校验见 api/projects.ts；live 绑定在 live.ts）=====
+
+/** 项目列表；筛选与翻页期间保留上一批数据，但不跨数据模式 */
+export function useProjects(mode: DataMode, query: ProjectQuery, enabled = true) {
+  return useQuery({
+    queryKey: ['projects', mode, query],
+    queryFn: ({ signal }) => apiFor(mode).projects!.list(query, signal),
+    enabled: enabled && apiFor(mode).projects !== undefined,
+    placeholderData: (previous, previousQuery) => sameMode(mode, previous, previousQuery),
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** 项目详情：门槛、可用动作与版本都来自这里；404 由页面按「缺失」展示 */
+export function useProjectDetail(mode: DataMode, id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['project-detail', mode, id],
+    queryFn: () => apiFor(mode).projects!.detail(id!),
+    enabled: !!id && enabled && apiFor(mode).projects !== undefined,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+export interface ProjectAccess {
+  client: ProjectCenterApi | undefined
+  /** 实例明确开放管理（capability.write_enabled）：可提交动作 */
+  writable: boolean
+  /** 能否读取列表与详情 */
+  readable: boolean
+  /** 管理能力读取中 / 读取失败（只在带项目客户端的管理实例出现） */
+  settling: boolean
+  failed: boolean
+  error: unknown
+  retry: () => void
+  origin: 'replay' | 'workbench' | null
+  /** 服务端给出的未开放管理原因（原因码与说明）；没有则为 null */
+  reason: string | null
+  /** 不可读取时的说明：按情形给出，任何情形下都不显示项目 */
+  note: string | null
+}
+
+/**
+ * 项目管理的读取范围。真实模式须带项目客户端、且实例明确开放管理（capability.write_enabled）才读取：
+ * 未开放管理的实例服务端对项目读写一律 503，所以与 M6 一致——只给说明与服务端原因、不发请求，没有动作区；
+ * 能力读取失败时整页报错，不悄悄回退。未接入（没有项目客户端）与演示数据同样只给说明。
+ */
+export function useProjectAccess(mode: DataMode): ProjectAccess {
+  const capability = useAdminCapability(mode)
+  const client = apiFor(mode).projects
+  const admin = apiFor(mode).manage !== undefined
+  const writable = client !== undefined && admin && capability.data?.write_enabled === true
+  const settling = client !== undefined && admin && capability.isPending
+  const failed = client !== undefined && admin && capability.isError
+  const cap = capability.data
+  const reason = admin && cap && !cap.write_enabled ? [cap.reason_code, cap.reason].filter(Boolean).join('：') || null : null
+  let note: string | null
+  if (client === undefined) {
+    if (TRANSPORT === 'mock') note = '当前为示例数据构建，未提供项目数据来源；本页不以示例数据代替。'
+    else note = mode === 'demo' ? PROJECT_NO_SAMPLE_NOTE : PROJECT_UNWIRED_NOTE
+  } else note = PROJECT_READONLY_NOTE
+  return {
+    client,
+    writable,
+    readable: writable && !settling && !failed,
+    settling,
+    failed,
+    error: capability.error,
+    retry: () => void capability.refetch(),
+    origin: writable ? (cap?.replay_only ? 'replay' : 'workbench') : null,
+    reason,
+    note,
+  }
+}
+
+/**
+ * 提交项目动作。成功后把响应里的项目写回详情缓存，列表回到服务状态。
+ * 幂等键按意图分配：同一份载荷的重送复用上次的键；载荷变了（包括冲突后换用新版本）就是新的意图，换新键。
+ * alsoInvalidate：动作同时影响到的其他读取（启动实施后商机详情的 handover 块），一并回到服务状态。
+ */
+export function useProjectAction(mode: DataMode, id: string, alsoInvalidate: readonly unknown[][] = []) {
+  const client = useQueryClient()
+  const keyFor = useIntentKey()
+  return useAdminMutation<ProjectEnvelope<ProjectWriteResult>, ProjectActionIntent>(
+    (intent) => apiFor(mode).projects!.act(id, { ...intent, idempotency_key: keyFor(intent) }),
+    [['projects', mode], ...alsoInvalidate],
+    (result) => client.setQueryData(['project-detail', mode, id], { data: result.data.project, meta: result.meta }),
   )
 }
