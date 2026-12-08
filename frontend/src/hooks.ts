@@ -54,6 +54,15 @@ import {
   type ProjectQuery,
   type ProjectWriteResult,
 } from '@/api/projects'
+import {
+  ANALYTICS_DEMO_WORKBENCH_NOTE,
+  ANALYTICS_MOCK_REAL_WORKBENCH_NOTE,
+  ANALYTICS_READONLY_WORKBENCH_NOTE,
+  ANALYTICS_UNWIRED_WORKBENCH_NOTE,
+  type AnalyticsCenterApi,
+  type FrozenFilters,
+  type WorkbenchAnalyticsQuery,
+} from '@/api/analytics'
 
 // 查询键一律以数据模式开头：演示与真实的同一页面不共用缓存
 
@@ -209,11 +218,16 @@ export function useScouts(mode: DataMode, enabled?: boolean) {
   })
 }
 
-export function useMetrics(mode: DataMode) {
+export function useMetrics(mode: DataMode, query?: FrozenFilters) {
+  const active =
+    query && (query.batch_id || query.source || query.config_version)
+      ? { batch_id: query.batch_id, source: query.source, config_version: query.config_version }
+      : undefined
   return useQuery({
-    queryKey: ['metrics', mode],
-    queryFn: ({ signal }) => apiFor(mode).getMetrics!(signal),
+    queryKey: active ? ['metrics', mode, active] : ['metrics', mode],
+    queryFn: ({ signal }) => apiFor(mode).getMetrics!(signal, active),
     enabled: apiFor(mode).getMetrics !== undefined,
+    placeholderData: (previous, previousQuery) => sameMode(mode, previous, previousQuery),
     retry: 1,
     refetchOnWindowFocus: false,
   })
@@ -764,4 +778,80 @@ export function useProjectAction(mode: DataMode, id: string, alsoInvalidate: rea
     [['projects', mode], ...alsoInvalidate],
     (result) => client.setQueryData(['project-detail', mode, id], { data: result.data.project, meta: result.meta }),
   )
+}
+
+// ===== M8 工作台数据分析（独立于 M3 冻结报告 useMetrics，不跨库拼接）=====
+
+export type AnalyticsAccessKind = 'ready' | 'settling' | 'failed' | 'demo' | 'unconfigured' | 'unwired' | 'readonly'
+
+export interface AnalyticsAccess {
+  kind: AnalyticsAccessKind
+  client: AnalyticsCenterApi | undefined
+  readable: boolean
+  settling: boolean
+  failed: boolean
+  error: unknown
+  retry: () => void
+  origin: 'replay' | 'workbench' | null
+  reason: string | null
+  note: string | null
+}
+
+/**
+ * 工作台分析的独立访问边界：演示模式不读取、示例构建的真实模式报未配置、管理未开放实例保持只读说明（不发请求）。
+ * 能力读取失败时只影响工作台分析区块，不阻塞也不回退冻结报告。
+ */
+export function useAnalyticsAccess(mode: DataMode): AnalyticsAccess {
+  const capability = useAdminCapability(mode)
+  const client = apiFor(mode).analytics
+  const admin = apiFor(mode).manage !== undefined
+  const settling = client !== undefined && admin && capability.isPending
+  const failed = client !== undefined && admin && capability.isError
+  const enabled = client !== undefined && admin && capability.data?.write_enabled === true
+  const cap = capability.data
+  const reason = admin && cap && !cap.write_enabled ? [cap.reason_code, cap.reason].filter(Boolean).join('：') || null : null
+
+  let kind: AnalyticsAccessKind
+  let note: string | null = null
+  if (mode === 'demo') {
+    kind = 'demo'
+    note = ANALYTICS_DEMO_WORKBENCH_NOTE
+  } else if (client === undefined) {
+    kind = TRANSPORT === 'mock' ? 'unconfigured' : 'unwired'
+    note = TRANSPORT === 'mock' ? ANALYTICS_MOCK_REAL_WORKBENCH_NOTE : ANALYTICS_UNWIRED_WORKBENCH_NOTE
+  } else if (settling) {
+    kind = 'settling'
+  } else if (failed) {
+    kind = 'failed'
+  } else if (!enabled) {
+    kind = 'readonly'
+    note = ANALYTICS_READONLY_WORKBENCH_NOTE
+  } else {
+    kind = 'ready'
+  }
+
+  return {
+    kind,
+    client,
+    readable: enabled && !settling && !failed,
+    settling,
+    failed,
+    error: capability.error,
+    retry: () => void capability.refetch(),
+    origin: enabled ? (cap?.replay_only ? 'replay' : 'workbench') : null,
+    reason,
+    note,
+  }
+}
+
+/** 工作台只读分析查询（Scout 效能 + 项目收益）；查询键独立于 metrics，失败与重试互不影响 */
+export function useWorkbenchAnalytics(mode: DataMode, query: WorkbenchAnalyticsQuery, enabled: boolean) {
+  return useQuery({
+    queryKey: ['workbench-analytics', mode, query],
+    queryFn: ({ signal }) => apiFor(mode).analytics!.getWorkbench(query, signal),
+    enabled: enabled && apiFor(mode).analytics !== undefined,
+    placeholderData: (previous, previousQuery) => sameMode(mode, previous, previousQuery),
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
 }

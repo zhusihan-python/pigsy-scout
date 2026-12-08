@@ -130,6 +130,9 @@ class RealData:
     rows: list[tuple[Batch, dict]]
     merged: int
     as_of: str
+    all_rows: list[tuple[Batch, dict]]
+    demand_sources: dict[str, set[str]]
+    merged_by_key: dict[str, int]
 
     @property
     def data_origin(self) -> str:
@@ -227,7 +230,8 @@ def load(sources: RealSources | None, *, batch_id: str | None = None, source: st
     if not batches:
         # 有配置但一个批次都读不出来，与「未配置」区分开
         raise RealError("real_unavailable")
-    rows, merged = _dedupe(batches)
+    all_rows, merged, demand_sources, merged_by_key = _dedupe_details(batches)
+    rows = list(all_rows)
     if batch_id is not None:
         rows = [pair for pair in rows if pair[0].source.batch_id == batch_id]
     if source is not None:
@@ -235,10 +239,29 @@ def load(sources: RealSources | None, *, batch_id: str | None = None, source: st
     if config_version is not None:
         rows = [pair for pair in rows if pair[1]["config_version"] == config_version]
     as_of = max(batch.cutoff for batch in batches)
-    return RealData(batches=batches, states=states, rows=rows, merged=merged, as_of=as_of)
+    return RealData(batches=batches, states=states, rows=rows, merged=merged, as_of=as_of,
+                    all_rows=all_rows, demand_sources=demand_sources, merged_by_key=merged_by_key)
 
 
-def _dedupe(batches: list[Batch]) -> tuple[list[tuple[Batch, dict]], int]:
+def _lead_sources(batch: Batch, lead: dict) -> set[str]:
+    """该线索在当前批次截止前有实际证据支持的去重来源集合，不凭映射别名推断。"""
+
+    ocids = set(lead.get("ocids") or ([lead["ocid"]] if lead.get("ocid") else []))
+    bundle = getattr(batch, "bundle", None) or {}
+    cutoff = getattr(batch, "cutoff", None)
+    sources = {
+        row[0]
+        for row in bundle.get("evidence") or []
+        if row[1] in ocids and (not cutoff or not row[4] or row[4] <= cutoff)
+    }
+    if lead.get("source"):
+        sources.add(lead["source"])
+    return sources
+
+
+def _dedupe_details(
+    batches: list[Batch],
+) -> tuple[list[tuple[Batch, dict]], int, dict[str, set[str]], dict[str, int]]:
     """跨批同一需求只计一次：按 OCID + 轮次 + 标段 归并（同一公告的不同标段是不同需求），
     归属首次入池最早的批次（同刻按批次 id）。"""
 
@@ -247,9 +270,19 @@ def _dedupe(batches: list[Batch]) -> tuple[list[tuple[Batch, dict]], int]:
         for lead in batch.leads:
             key = demand_key(lead) or f"{batch.source.batch_id}:{lead['lead_key']}"
             groups.setdefault(key, []).append((batch, lead))
-    merged = sum(len(group) - 1 for group in groups.values())
+    merged_by_key = {key: len(group) - 1 for key, group in groups.items()}
+    merged = sum(merged_by_key.values())
+    demand_sources = {
+        key: set().union(*(_lead_sources(b, l) for b, l in group))
+        for key, group in groups.items()
+    }
     picked = [min(group, key=lambda pair: (pair[1]["first_pooled_at"], pair[0].source.batch_id))
               for _, group in sorted(groups.items())]
+    return picked, merged, demand_sources, merged_by_key
+
+
+def _dedupe(batches: list[Batch]) -> tuple[list[tuple[Batch, dict]], int]:
+    picked, merged, _, _ = _dedupe_details(batches)
     return picked, merged
 
 
@@ -569,6 +602,119 @@ def _groups(key: str, rows: list[dict]) -> list[dict]:
             for value in sorted({row[key] for row in rows})]
 
 
+CONVERSION_OPP_LIMIT = 50
+SOURCE_OPP_LIMIT = 20
+ATTRIBUTION_RULE = (
+    "同批跨来源按公告 OCID 与显式归并映射去重，归属最早观察到的来源（同刻按来源名与公告版本）；"
+    "跨批按公告 + 轮次 + 标段去重，归属首次入池最早的批次（同刻按批次 ID）；"
+    "汇总一律按去重后线索重算，不平均各批或各来源比率。"
+)
+CONVERSION_EVIDENCE_BASIS = (
+    "仅展示冻结快照有证据支持的四个阶段（去重入池、买家确认、限时有效报价、有效报价且按时推进）；"
+    "筛选与排序不计入本转化链，筛选通过不等于买家确认。"
+)
+
+
+def _conversion_block(counts: dict, *, multi_source_leads: int, cross_batch_merged: int,
+                      opportunity_ids: list[str]) -> dict:
+    """基于去重线索逐条计数构造证据支持的四阶段转化块；成熟分母、未成熟、超期、仅报价分列。"""
+
+    quote_matured = counts["quote_denominator"]
+    valid_quote = counts["success"] + counts["late_advance"] + counts["only_quote"]
+    confirmation = metric(counts["confirmed"], counts["matured"])
+    valid_quote_rate = metric(valid_quote, quote_matured)
+    quote_rate = metric(counts["success"], quote_matured)
+    stages = [
+        {
+            "key": "pooled", "label": "去重入池", "count": counts["leads"],
+            "denominator": None, "rate": None, "state": "ok" if counts["leads"] > 0 else "no_data",
+            "matured": counts["matured"], "immature": counts["immatured"],
+            "late_advance": None, "only_quote": None, "no_quote": None,
+            "note": "去重后的潜在需求总数；未满观察期线索不进入确认率分母",
+        },
+        {
+            "key": "buyer_confirmed", "label": "买家确认", "count": counts["confirmed"],
+            "denominator": counts["matured"], "rate": confirmation["rate"], "state": confirmation["state"],
+            "matured": counts["matured"], "immature": counts["immatured"],
+            "late_advance": None, "only_quote": None, "no_quote": None,
+            "note": "观察期内取得买家明确确认数 ÷ 观察期已满线索数；已联系确认率另列",
+        },
+        {
+            "key": "valid_quote", "label": "限时有效报价", "count": valid_quote,
+            "denominator": quote_matured, "rate": valid_quote_rate["rate"], "state": valid_quote_rate["state"],
+            "matured": quote_matured, "immature": counts["quote_immature"],
+            "late_advance": counts["late_advance"], "only_quote": counts["only_quote"],
+            "no_quote": counts["no_quote"],
+            "note": "报价时限已满的已确认需求中，时限内拿到有效报价的需求数（含按时推进、超期推进与仅报价）",
+        },
+        {
+            "key": "timely_advance", "label": "有效报价且按时推进", "count": counts["success"],
+            "denominator": quote_matured, "rate": quote_rate["rate"], "state": quote_rate["state"],
+            "matured": quote_matured, "immature": counts["quote_immature"],
+            "late_advance": counts["late_advance"], "only_quote": counts["only_quote"],
+            "no_quote": counts["no_quote"],
+            "note": "时限内同时满足有效报价与买家推进的需求数 ÷ 报价时限已满的已确认需求数；超期推进与仅报价单列",
+        },
+    ]
+    return {
+        "evidence_basis": CONVERSION_EVIDENCE_BASIS,
+        "leads": counts["leads"],
+        "matured": counts["matured"],
+        "immature": counts["immatured"],
+        "contacted": counts["contacted"],
+        "contacted_confirmed": counts["contacted_confirmed"],
+        "confirmed": counts["confirmed"],
+        "quote_confirmed": counts["quote_confirmed"],
+        "quote_matured": quote_matured,
+        "quote_immature": counts["quote_immature"],
+        "valid_quote": valid_quote,
+        "timely_advance": counts["success"],
+        "late_advance": counts["late_advance"],
+        "only_quote": counts["only_quote"],
+        "no_quote": counts["no_quote"],
+        "multi_source_leads": multi_source_leads,
+        "cross_batch_merged": cross_batch_merged,
+        "valid_quote_rate": valid_quote_rate,
+        "stages": stages,
+        "opportunity_ids": opportunity_ids[:CONVERSION_OPP_LIMIT],
+        "opportunity_ids_total": len(opportunity_ids),
+        "opportunity_ids_truncated": len(opportunity_ids) > CONVERSION_OPP_LIMIT,
+    }
+
+
+def _source_quality(pairs: list[tuple[Batch, dict]], *, canonical_id, is_multi_source) -> list[dict]:
+    """按来源归属汇总来源质量；每条来源基于去重后线索重算，不平均百分比，并给出可回跳标识。"""
+
+    grouped: dict[str, list[tuple[Batch, dict]]] = {}
+    for pair in pairs:
+        grouped.setdefault(pair[1]["source"], []).append(pair)
+    out = []
+    for src in sorted(grouped):
+        sub = grouped[src]
+        counts = _tally([lead for _, lead in sub])
+        quote_matured = counts["quote_denominator"]
+        valid_quote = counts["success"] + counts["late_advance"] + counts["only_quote"]
+        opp_ids = sorted({canonical_id(batch, lead) for batch, lead in sub})
+        out.append({
+            "source": src,
+            **_block(counts),
+            "quote_matured": quote_matured,
+            "valid_quote": valid_quote,
+            "timely_advance": counts["success"],
+            "late_advance": counts["late_advance"],
+            "only_quote": counts["only_quote"],
+            "no_quote": counts["no_quote"],
+            "multi_source_leads": sum(1 for batch, lead in sub if is_multi_source(batch, lead)),
+            "valid_quote_rate": metric(valid_quote, quote_matured),
+            "batch_ids": sorted({batch.source.batch_id for batch, _ in sub}),
+            "config_versions": sorted({lead["config_version"] for _, lead in sub}),
+            "opportunity_ids": opp_ids[:SOURCE_OPP_LIMIT],
+            "opportunity_ids_total": len(opp_ids),
+            "opportunity_ids_truncated": len(opp_ids) > SOURCE_OPP_LIMIT,
+        })
+    return out
+
+
 def metrics_report(data: RealData, *, batch_id: str | None = None, source: str | None = None,
                    config_version: str | None = None) -> dict:
     # 按配置顺序列批次；没有 batch_id 时只列在当前筛选下仍有线索的批次
@@ -587,14 +733,61 @@ def metrics_report(data: RealData, *, batch_id: str | None = None, source: str |
         })
     # 合计是所选需求去重后的逐条计数。单看一个批次时就是该批自己的线索（批内不归并），
     # 与该批的冻结报告一致；跨批重复的需求在全局列表里只归入池最早的批次。
-    rows = [lead for _, lead in data.rows]
+    scoped_pairs = list(data.rows)
     if batch_id is not None:
-        rows = [lead for batch in data.batches if batch.source.batch_id == batch_id for lead in batch.leads
-                if (source is None or lead["source"] == source)
-                and (config_version is None or lead["config_version"] == config_version)]
-    total = _block(_tally(rows))
-    total.update(batches=len(batches), cross_batch_merged=data.merged if batch_id is None else 0,
+        scoped_pairs = [
+            (batch, lead)
+            for batch in data.batches if batch.source.batch_id == batch_id
+            for lead in batch.leads
+            if (source is None or lead["source"] == source)
+            and (config_version is None or lead["config_version"] == config_version)
+        ]
+    rows = [lead for _, lead in scoped_pairs]
+    counts = _tally(rows)
+    total = _block(counts)
+    cross_batch_merged = (
+        0 if batch_id is not None else sum(
+            data.merged_by_key.get(demand_key(lead) or f"{batch.source.batch_id}:{lead['lead_key']}", 0)
+            for batch, lead in scoped_pairs
+        )
+    )
+    total.update(batches=len(batches), cross_batch_merged=cross_batch_merged,
                  attribution="按公告 + 轮次 + 标段去重，归属首次入池最早的批次")
-    return {"data_origin": data.data_origin, "as_of": data.as_of, "batches": batches, "total": total,
-            "by_source": _groups("source", rows), "by_config_version": _groups("config_version", rows),
-            "unavailable": [state for state in data.states if state["status"] != "ok"]}
+    canonical_by_key = {
+        (demand_key(lead) or f"{batch.source.batch_id}:{lead['lead_key']}"):
+            opportunity_id(batch.source.batch_id, lead["lead_key"])
+        for batch, lead in data.all_rows
+    }
+
+    def canonical_id(batch: Batch, lead: dict) -> str:
+        key = demand_key(lead) or f"{batch.source.batch_id}:{lead['lead_key']}"
+        return canonical_by_key.get(key, opportunity_id(batch.source.batch_id, lead["lead_key"]))
+
+    def is_multi_source(batch: Batch, lead: dict) -> bool:
+        if batch_id is None:
+            key = demand_key(lead) or f"{batch.source.batch_id}:{lead['lead_key']}"
+            return len(data.demand_sources.get(key, _lead_sources(batch, lead))) > 1
+        return len(_lead_sources(batch, lead)) > 1
+
+    opp_ids = sorted({canonical_id(batch, lead) for batch, lead in scoped_pairs})
+    multi_source = sum(1 for batch, lead in scoped_pairs if is_multi_source(batch, lead))
+    all_batch_leads = [lead for b in data.batches for lead in b.leads]
+    filter_options = {
+        "batches": [{"batch_id": b.source.batch_id, "label": b.source.label, "cutoff": b.cutoff}
+                    for b in data.batches],
+        "sources": sorted({lead["source"] for lead in all_batch_leads}),
+        "config_versions": sorted({lead["config_version"] for lead in all_batch_leads}),
+    }
+    as_of = batches[0]["cutoff"] if batch_id is not None and batches else data.as_of
+    return {
+        "data_origin": data.data_origin, "as_of": as_of, "batches": batches, "total": total,
+        "by_source": _groups("source", rows), "by_config_version": _groups("config_version", rows),
+        "unavailable": [state for state in data.states if state["status"] != "ok"],
+        "applied_filters": {"batch_id": batch_id, "source": source, "config_version": config_version},
+        "filter_options": filter_options,
+        "attribution_rule": ATTRIBUTION_RULE,
+        "conversion": _conversion_block(counts, multi_source_leads=multi_source,
+                                        cross_batch_merged=cross_batch_merged, opportunity_ids=opp_ids),
+        "source_quality": _source_quality(scoped_pairs, canonical_id=canonical_id,
+                                          is_multi_source=is_multi_source),
+    }

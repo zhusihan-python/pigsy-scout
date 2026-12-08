@@ -6,6 +6,7 @@ import type { AdminApi } from './manage'
 import type { OpportunityCenterApi } from './opportunity-center'
 import type { SupplierCenterApi } from './suppliers'
 import type { ProjectCenterApi } from './projects'
+import type { AnalyticsCenterApi, FrozenFilters, FrozenReportView } from './analytics'
 
 export type Health = components['schemas']['Health']
 export type Meta = components['schemas']['Meta']
@@ -126,6 +127,8 @@ export interface MetricsView {
   quotes: { batch: string; group: string; buckets: Record<string, number> }[]
   /** 读取失败的批次及原因 */
   unavailable: { batch: string; reason: string }[]
+  /** M8 结构化冻结报告投影（源自同一份 /api/v1/metrics 响应，用于转化与来源块与维度筛选） */
+  report?: FrozenReportView
 }
 
 /** 真实商机：在演示字段之外带批次、来源、配置版本与筛选、验证进度 */
@@ -155,7 +158,7 @@ export interface Api {
   getHealth?: (signal?: AbortSignal) => Promise<Health>
   getOpportunityDetail?: (id: string) => Promise<OpportunityDetail | RealOpportunityDetail | null>
   getScouts?: (signal?: AbortSignal) => Promise<{ data: ScoutPageView; meta: Meta }>
-  getMetrics?: (signal?: AbortSignal) => Promise<{ data: MetricsView; meta: Meta }>
+  getMetrics?: (signal?: AbortSignal, query?: FrozenFilters) => Promise<{ data: MetricsView; meta: Meta }>
   /** 仅真实模式提供；A 的 M4 契约发布前为临时形状（api/manage.ts） */
   readonly manage?: AdminApi
   /** 仅真实模式提供（api/opportunity-center.ts）；能否使用由运行时的 capability.write_enabled 决定，未开放时页面保持只读 */
@@ -164,6 +167,8 @@ export interface Api {
   readonly suppliers?: SupplierCenterApi
   /** 仅真实模式提供（api/projects.ts，M7 契约；live 绑定在 live.ts）；未开放管理的实例服务端一律 503，页面保持不读取 */
   readonly projects?: ProjectCenterApi
+  /** 仅真实模式提供（api/analytics.ts，M8 工作台只读分析契约；live 绑定在 live.ts） */
+  readonly analytics?: AnalyticsCenterApi
 }
 
 export const isRealOverview = (data: OverviewData | RealOverviewData): data is RealOverviewData => 'data_origin' in data
@@ -288,6 +293,38 @@ const COUNT_FIELDS: Record<string, Check> = {
 }
 const SOURCE_GROUP = shape({ source: str, ...COUNT_FIELDS })
 const VERSION_GROUP = shape({ config_version: str, ...COUNT_FIELDS })
+const CONVERSION_STAGE = shape({
+  key: oneOf(['pooled', 'buyer_confirmed', 'valid_quote', 'timely_advance']),
+  label: str,
+  count: int,
+  denominator: nullable(int),
+  rate: nullable(num),
+  state: oneOf(['ok', 'no_data']),
+  matured: int,
+  immature: int,
+  late_advance: nullable(int),
+  only_quote: nullable(int),
+  no_quote: nullable(int),
+  note: str,
+})
+const SOURCE_QUALITY_ROW = shape({
+  source: str,
+  leads: int,
+  ...COUNT_FIELDS,
+  quote_matured: int,
+  valid_quote: int,
+  timely_advance: int,
+  late_advance: int,
+  only_quote: int,
+  no_quote: int,
+  multi_source_leads: int,
+  valid_quote_rate: shape(RATE_FIELDS),
+  batch_ids: list(str),
+  config_versions: list(str),
+  opportunity_ids: list(str),
+  opportunity_ids_total: int,
+  opportunity_ids_truncated: bool,
+})
 const METRICS = shape({
   data: shape({
     as_of: str,
@@ -319,6 +356,38 @@ const METRICS = shape({
     by_source: list(SOURCE_GROUP),
     by_config_version: list(VERSION_GROUP),
     unavailable: list(shape({ batch_id: str, label: str, status: str })),
+    applied_filters: shape({ batch_id: nullable(str), source: nullable(str), config_version: nullable(str) }),
+    filter_options: shape({
+      batches: list(shape({ batch_id: str, label: str, cutoff: str })),
+      sources: list(str),
+      config_versions: list(str),
+    }),
+    attribution_rule: str,
+    conversion: shape({
+      evidence_basis: str,
+      leads: int,
+      matured: int,
+      immature: int,
+      contacted: int,
+      contacted_confirmed: int,
+      confirmed: int,
+      quote_confirmed: int,
+      quote_matured: int,
+      quote_immature: int,
+      valid_quote: int,
+      timely_advance: int,
+      late_advance: int,
+      only_quote: int,
+      no_quote: int,
+      multi_source_leads: int,
+      cross_batch_merged: int,
+      valid_quote_rate: shape(RATE_FIELDS),
+      stages: list(CONVERSION_STAGE),
+      opportunity_ids: list(str),
+      opportunity_ids_total: int,
+      opportunity_ids_truncated: bool,
+    }),
+    source_quality: list(SOURCE_QUALITY_ROW),
   }),
   meta: shape({ mode: str, as_of: str }),
 })

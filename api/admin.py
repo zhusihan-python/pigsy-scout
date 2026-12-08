@@ -417,6 +417,10 @@ class Admin:
             self.wb, key_file=getattr(self.wb, "youtube_api_key_file", None),
             opener=getattr(self.wb, "youtube_opener", None))
         self.schedule = schedule_mod.ScheduleService(self.wb, comments=comment_svc, clock=clock)
+        # 数据分析（M8）：只读视图，复用同一工作台下的商机、项目与调度记录，绝不写库、绝不触发探测
+        from .analytics import AnalyticsCenter
+
+        self.analytics = AnalyticsCenter(self.wb, self.opportunities, self.projects, self.schedule.store)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.last_tick_at: str | None = None

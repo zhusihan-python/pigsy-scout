@@ -31,12 +31,13 @@ class ExportTest(unittest.TestCase):
                     "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"]
         admin_paths = sorted(p for p in contract["paths"] if p.startswith("/api/v1/admin/"))
         self.assertEqual(sorted(p for p in contract["paths"] if not p.startswith("/api/v1/admin/")), m3_paths)
-        self.assertEqual(len(admin_paths), 26)
+        self.assertEqual(len(admin_paths), 27)
         # M3 只读接口与 admin 读接口只有 GET；写操作在各自端点上（scouts/{id}/runs 同时挂 GET 列表与 POST 手动运行）
         for path in m3_paths:
             self.assertEqual(list(contract["paths"][path]), ["get"], path)
         write_ops = {(path, method) for path in admin_paths for method in contract["paths"][path]}
         self.assertEqual(write_ops, {
+            ("/api/v1/admin/analytics", "get"),
             ("/api/v1/admin/capability", "get"),
             ("/api/v1/admin/runs/{run_id}", "get"),
             ("/api/v1/admin/runs/{run_id}/items", "get"),
@@ -195,6 +196,52 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(schemas["ManageActionRecord"]["properties"]["replayed"]["type"], "boolean")
         self.assertEqual(schemas["ManageDemoContent"]["required"],
                          ["task_id", "event_id", "title", "recorded_at", "openable", "problem", "content"])
+
+    def test_m8_analytics_contract(self):
+        """M8-A 数据分析契约：工作台只读 /api/v1/admin/analytics 仅 GET，冻结 /api/v1/metrics 保留 M3 并追加转化与来源质量。"""
+
+        contract = json.loads(export_openapi.render())
+        schemas = contract["components"]["schemas"]
+        analytics_path = "/api/v1/admin/analytics"
+        self.assertEqual(list(contract["paths"][analytics_path]), ["get"])
+        op = contract["paths"][analytics_path]["get"]
+        params = {p["name"]: p for p in op["parameters"]}
+        self.assertEqual(sorted(params), [
+            "currency", "data_class", "path_type", "scope", "scout_id", "version_id", "window_from", "window_to",
+        ])
+        self.assertEqual([p["name"] for p in op["parameters"] if p.get("required")], [])
+        self.assertEqual(params["data_class"]["schema"]["anyOf"][0]["enum"], ["operational", "simulated"])
+        self.assertEqual(params["path_type"]["schema"]["anyOf"][0]["enum"], ["procurement", "creator"])
+        self.assertEqual(params["scope"]["schema"]["anyOf"][0]["enum"], ["primary", "restock"])
+        self.assertTrue({"200", "403", "404", "422", "503"} <= set(op["responses"]))
+        self.assertEqual(
+            op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
+            "#/components/schemas/AdminAnalyticsEnvelope",
+        )
+        # 工作台分析响应顶层模型与所有子模型禁止多余字段，无宽松字典
+        for name in (
+            "AdminAnalyticsData", "AnalyticsAppliedFilters", "AnalyticsFilterOptions", "AnalyticsTimeRange",
+            "CollectionRunCounts", "ScheduleRunCounts", "ValidationProgressCounts",
+            "ScoutVersionEfficacy", "ScoutEfficacyItem", "ScoutEfficacySummary", "ScoutEfficacyBlock",
+            "ProjectVarianceItem", "ProjectVarianceGroup", "ProjectProfitSummary", "ProjectProfitBlock",
+        ):
+            self.assertIs(schemas[name].get("additionalProperties"), False, name)
+        self.assertEqual(schemas["AdminAnalyticsData"]["properties"]["source_kind"]["const"], "workbench")
+        self.assertEqual(
+            schemas["ProjectVarianceItem"]["properties"]["status"]["enum"],
+            ["comparable", "missing_actual", "incomparable"],
+        )
+        # M3 冻结指标保留原字段并追加 conversion / source_quality / filter_options / applied_filters / attribution_rule
+        metrics_props = schemas["MetricsData"]["properties"]
+        self.assertLessEqual(
+            {"data_origin", "as_of", "batches", "total", "by_source", "by_config_version", "unavailable",
+             "applied_filters", "filter_options", "attribution_rule", "conversion", "source_quality"},
+            set(metrics_props),
+        )
+        self.assertEqual(
+            schemas["ConversionStage"]["properties"]["key"]["enum"],
+            ["pooled", "buyer_confirmed", "valid_quote", "timely_advance"],
+        )
 
     def test_served_openapi_equals_exported_file(self):
         from api.app import FRONTEND_DIST

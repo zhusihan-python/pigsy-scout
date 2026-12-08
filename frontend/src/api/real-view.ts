@@ -1,5 +1,6 @@
 // 把 M3-A 发布的真实接口（api/openapi.json）映射为界面展示模型。只做字段搬运与标签，不重算业务口径。
 import { DATA_ORIGIN_LABEL, type MetricKey, type MetricsView, type MetricView, type ScoutPageView, type ScoutView } from './contract'
+import type { FrozenBlock, FrozenReportView } from './analytics'
 import type { components } from './schema.d.ts'
 
 type S<T extends keyof components['schemas']> = components['schemas'][T]
@@ -109,11 +110,122 @@ export function toMetrics(data: S<'MetricsData'>): MetricsView {
     quotes.push({ batch: totalBase.batch, group: `来源：${g.source}`, buckets: g.quote.buckets })
   }
   for (const g of data.by_config_version) versionRows.push(...blockRows({ ...totalBase, group: '该配置版本', config_version: g.config_version }, g))
+  const cutoff = data.batches.reduce((latest, b) => (b.cutoff > latest ? b.cutoff : latest), '')
+  const frozenBlock = (raw: Counts & { leads: number; matured: number; contacted: number; contacted_confirmed: number; confirmed: number; quote_confirmed: number; quote: Counts['quote'] & { buckets: Record<string, number>; immature?: number } }): FrozenBlock => ({
+    leads: raw.leads,
+    matured: raw.matured,
+    immature: raw.immature,
+    contacted: raw.contacted,
+    contacted_confirmed: raw.contacted_confirmed,
+    confirmed: raw.confirmed,
+    quote_confirmed: raw.quote_confirmed,
+    quote_immature: raw.quote_immature,
+    confirmation: { ...raw.confirmation, state: raw.confirmation.state ?? (raw.confirmation.denominator === 0 ? 'no_data' : 'ok') },
+    contacted_confirmation: { ...raw.contacted_confirmation, state: raw.contacted_confirmation.state ?? (raw.contacted_confirmation.denominator === 0 ? 'no_data' : 'ok') },
+    quote: {
+      numerator: raw.quote.numerator,
+      denominator: raw.quote.denominator,
+      rate: raw.quote.rate,
+      state: raw.quote.state ?? (raw.quote.denominator === 0 ? 'no_data' : 'ok'),
+      immature: raw.quote.immature ?? raw.quote_immature,
+      buckets: { ...raw.quote.buckets },
+    },
+  })
+  const bySourceMap = new Map(data.by_source.map((g) => [g.source, g]))
+  const zeroQuote = total.quote.denominator === 0
+  const syncedValidQuoteRate = zeroQuote
+    ? { numerator: 0, denominator: 0, rate: null, state: 'no_data' as const }
+    : data.conversion.valid_quote_rate
+  const syncedConversion: FrozenReportView['conversion'] = {
+    ...data.conversion,
+    valid_quote_rate: syncedValidQuoteRate,
+    stages: data.conversion.stages.map((stage) => {
+      if (stage.key === 'buyer_confirmed') {
+        return {
+          ...stage,
+          count: total.confirmation.numerator,
+          denominator: total.confirmation.denominator,
+          rate: total.confirmation.rate,
+          state: total.confirmation.state ?? (total.confirmation.denominator === 0 ? 'no_data' : 'ok'),
+        }
+      }
+      if (stage.key === 'valid_quote') {
+        return {
+          ...stage,
+          count: syncedValidQuoteRate.numerator,
+          denominator: syncedValidQuoteRate.denominator,
+          rate: syncedValidQuoteRate.rate,
+          state: syncedValidQuoteRate.state,
+        }
+      }
+      if (stage.key === 'timely_advance') {
+        return {
+          ...stage,
+          count: total.quote.numerator,
+          denominator: total.quote.denominator,
+          rate: total.quote.rate,
+          state: total.quote.denominator === 0 ? 'no_data' : 'ok',
+        }
+      }
+      return stage
+    }),
+  }
+  const syncedSourceQuality: FrozenReportView['source_quality'] = data.source_quality.map((row) => {
+    const matched = bySourceMap.get(row.source)
+    if (!matched) return row
+    return {
+      ...row,
+      confirmation: matched.confirmation,
+      contacted_confirmation: matched.contacted_confirmation,
+      quote: matched.quote,
+      valid_quote_rate:
+        matched.quote.denominator === 0 ? { numerator: 0, denominator: 0, rate: null, state: 'no_data' as const } : row.valid_quote_rate,
+    }
+  })
+
+  const report: FrozenReportView = {
+    origin: data.data_origin,
+    as_of: data.as_of,
+    cutoff,
+    applied_filters: data.applied_filters,
+    filter_options: data.filter_options,
+    attribution_rule: data.attribution_rule,
+    conversion: syncedConversion,
+    source_quality: syncedSourceQuality,
+    batches: data.batches.map((b) => ({
+      ...frozenBlock(b),
+      batch_id: b.batch_id,
+      label: b.label,
+      cutoff: b.cutoff,
+      observation_hours: b.observation_hours,
+      quote_hours: b.quote_hours,
+      pooled_from: b.pooled_from,
+      pooled_to: b.pooled_to,
+      data_class: b.data_class,
+      source_connector: b.source_connector,
+      by_source: b.by_source.map((g) => ({ source: g.source, ...frozenBlock(g) })),
+      by_config_version: b.by_config_version.map((g) => ({ config_version: g.config_version, ...frozenBlock(g) })),
+    })),
+    total: {
+      ...frozenBlock(total),
+      batches: total.batches,
+      cross_batch_merged: total.cross_batch_merged,
+      attribution: total.attribution,
+    },
+    by_source: data.by_source.map((g) => ({ source: g.source, ...frozenBlock(g) })),
+    by_config_version: data.by_config_version.map((g) => ({ config_version: g.config_version, ...frozenBlock(g) })),
+    unavailable: data.unavailable.map((u) => ({
+      batch_id: u.batch_id,
+      label: u.label,
+      reason_code: u.reason_code ?? null,
+      reason: u.reason ?? u.reason_code ?? '原因未知',
+    })),
+  }
   return {
     origin: data.data_origin,
     as_of: data.as_of,
     // 契约没有汇总截止字段：取各批冻结截止的最晚值，没有批次时用生成时间
-    cutoff: data.batches.reduce((latest, b) => (b.cutoff > latest ? b.cutoff : latest), ''),
+    cutoff,
     sections: [
       { title: '按批次', rows: batchRows },
       { title: '按来源', rows: sourceRows },
@@ -123,6 +235,7 @@ export function toMetrics(data: S<'MetricsData'>): MetricsView {
     notes,
     quotes,
     unavailable: data.unavailable.map((u) => ({ batch: u.label, reason: u.reason ?? u.reason_code ?? '原因未知' })),
+    report,
   }
 }
 

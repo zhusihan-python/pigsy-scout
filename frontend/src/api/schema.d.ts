@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/api/v1/admin/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Analytics
+         * @description 只读读取已配置管理工作台的 Scout 效能与项目净收益偏差。
+         *     与 /api/v1/metrics 冻结报告完全独立、不跨库拼接；绝不启动探测、绝不写库、绝不泄露路径或凭据。
+         */
+        get: operations["admin_analytics_api_v1_admin_analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/capability": {
         parameters: {
             query?: never;
@@ -589,6 +610,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminAnalyticsData */
+        AdminAnalyticsData: {
+            applied_filters: components["schemas"]["AnalyticsAppliedFilters"];
+            filter_options: components["schemas"]["AnalyticsFilterOptions"];
+            projects: components["schemas"]["ProjectProfitBlock"];
+            /** Realtime Notice */
+            realtime_notice: string;
+            /** Replay Only */
+            replay_only: boolean;
+            scouts: components["schemas"]["ScoutEfficacyBlock"];
+            /**
+             * Source Kind
+             * @constant
+             */
+            source_kind: "workbench";
+            time_range: components["schemas"]["AnalyticsTimeRange"];
+        };
+        /** AdminAnalyticsEnvelope */
+        AdminAnalyticsEnvelope: {
+            data: components["schemas"]["AdminAnalyticsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
         /** AdminMeta */
         AdminMeta: {
             /** As Of */
@@ -1297,6 +1340,111 @@ export interface components {
              */
             task_id: number;
         };
+        /** AnalyticsAppliedFilters */
+        AnalyticsAppliedFilters: {
+            /**
+             * Currency
+             * @description 仅作用于项目收益模块
+             */
+            currency: string | null;
+            /** Data Class */
+            data_class: ("operational" | "simulated") | null;
+            /** Path Type */
+            path_type: ("procurement" | "creator") | null;
+            /**
+             * Scope
+             * @description 仅作用于项目收益模块
+             */
+            scope: ("primary" | "restock") | null;
+            /** Scout Id */
+            scout_id: string | null;
+            /** Version Id */
+            version_id: string | null;
+            /** Window From */
+            window_from: string | null;
+            /** Window To */
+            window_to: string | null;
+        };
+        /**
+         * AnalyticsFilterOptions
+         * @description 筛选前的工作台可选值集合，便于筛选激活时保留下拉选项。
+         */
+        AnalyticsFilterOptions: {
+            /** Currencies */
+            currencies: string[];
+            /** Data Classes */
+            data_classes: ("operational" | "simulated")[];
+            /** Path Types */
+            path_types: ("procurement" | "creator")[];
+            /** Scopes */
+            scopes: ("primary" | "restock")[];
+            /** Scouts */
+            scouts: components["schemas"]["AnalyticsScoutOption"][];
+        };
+        /**
+         * AnalyticsMetric
+         * @description 比率在分母为 0 时为 null，state 为 no_data。
+         */
+        AnalyticsMetric: {
+            /** Denominator */
+            denominator: number;
+            /** Numerator */
+            numerator: number;
+            /** Rate */
+            rate: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "no_data";
+        };
+        /** AnalyticsScoutOption */
+        AnalyticsScoutOption: {
+            /** Name */
+            name: string;
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            /** Scout Id */
+            scout_id: string;
+            /** Versions */
+            versions: components["schemas"]["AnalyticsVersionOption"][];
+        };
+        /** AnalyticsTimeRange */
+        AnalyticsTimeRange: {
+            /** As Of */
+            as_of: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "all" | "window";
+            /** Observed Opportunity From */
+            observed_opportunity_from: string | null;
+            /** Observed Opportunity To */
+            observed_opportunity_to: string | null;
+            /** Observed Run From */
+            observed_run_from: string | null;
+            /** Observed Run To */
+            observed_run_to: string | null;
+            /** Rule */
+            rule: string;
+            /** Window From */
+            window_from: string | null;
+            /** Window To */
+            window_to: string | null;
+        };
+        /** AnalyticsVersionOption */
+        AnalyticsVersionOption: {
+            /** Version Id */
+            version_id: string;
+            /** Version Num */
+            version_num: number;
+            /** Version Tag */
+            version_tag: string;
+        };
         /** BatchMetrics */
         BatchMetrics: {
             /** Batch Id */
@@ -1464,6 +1612,40 @@ export interface components {
             data: components["schemas"]["Capability"];
             meta: components["schemas"]["AdminMeta"];
         };
+        /**
+         * CollectionRunCounts
+         * @description 采集运行（run-*）计数；与去重商机数严格分列。
+         */
+        CollectionRunCounts: {
+            /** Blocked */
+            blocked: number;
+            /** Failed */
+            failed: number;
+            /** In Progress */
+            in_progress: number;
+            /** Latest Run At */
+            latest_run_at: string | null;
+            /** Latest Run Id */
+            latest_run_id: string | null;
+            /** Latest Run Status */
+            latest_run_status: string | null;
+            /**
+             * Recent Run Ids
+             * @description 最近采集运行 id（最多 10 条，新的在前），可回跳运行详情
+             */
+            recent_run_ids: string[];
+            /**
+             * Retried
+             * @description 通过重试发起的运行次数（retry_of_run_id 非空）
+             */
+            retried: number;
+            /** Succeeded */
+            succeeded: number;
+            /** @description 已结束采集运行中的成功比率（succeeded ÷ (succeeded + failed + blocked)） */
+            success_rate: components["schemas"]["AnalyticsMetric"];
+            /** Total */
+            total: number;
+        };
         /** CollectionRunDetail */
         CollectionRunDetail: {
             /** Auth Reason */
@@ -1555,6 +1737,42 @@ export interface components {
             version_id: string;
             /** Version Tag */
             version_tag: string;
+        };
+        /**
+         * ConversionStage
+         * @description 冻结报告证据支持的单个转化阶段；成熟分母、未成熟、超期与仅报价分列。
+         */
+        ConversionStage: {
+            /** Count */
+            count: number;
+            /** Denominator */
+            denominator: number | null;
+            /** Immature */
+            immature: number;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "pooled" | "buyer_confirmed" | "valid_quote" | "timely_advance";
+            /** Label */
+            label: string;
+            /** Late Advance */
+            late_advance: number | null;
+            /** Matured */
+            matured: number;
+            /** No Quote */
+            no_quote: number | null;
+            /** Note */
+            note: string;
+            /** Only Quote */
+            only_quote: number | null;
+            /** Rate */
+            rate: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "no_data";
         };
         /** DecisionRecord */
         DecisionRecord: {
@@ -1782,6 +2000,67 @@ export interface components {
             interval_minutes: number | null;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * FrozenConversion
+         * @description 冻结报告的四阶段转化情况：只展示证据支持的阶段，基于去重线索重算，不平均百分比。
+         */
+        FrozenConversion: {
+            /** Confirmed */
+            confirmed: number;
+            /** Contacted */
+            contacted: number;
+            /** Contacted Confirmed */
+            contacted_confirmed: number;
+            /** Cross Batch Merged */
+            cross_batch_merged: number;
+            /** Evidence Basis */
+            evidence_basis: string;
+            /** Immature */
+            immature: number;
+            /** Late Advance */
+            late_advance: number;
+            /** Leads */
+            leads: number;
+            /** Matured */
+            matured: number;
+            /**
+             * Multi Source Leads
+             * @description 同批跨来源或跨批去重后由两个及以上来源共同印证的去重线索数
+             */
+            multi_source_leads: number;
+            /** No Quote */
+            no_quote: number;
+            /** Only Quote */
+            only_quote: number;
+            /**
+             * Opportunity Ids
+             * @description 可回跳 /api/v1/opportunities/{id}?mode=real 的规范商机 id（最多 50 条）
+             */
+            opportunity_ids: string[];
+            /** Opportunity Ids Total */
+            opportunity_ids_total: number;
+            /** Opportunity Ids Truncated */
+            opportunity_ids_truncated: boolean;
+            /** Quote Confirmed */
+            quote_confirmed: number;
+            /** Quote Immature */
+            quote_immature: number;
+            /** Quote Matured */
+            quote_matured: number;
+            /** Stages */
+            stages: components["schemas"]["ConversionStage"][];
+            /**
+             * Timely Advance
+             * @description 时限内同时满足有效报价与买家推进的需求数（同 quote.numerator）
+             */
+            timely_advance: number;
+            /**
+             * Valid Quote
+             * @description 报价时限已满的已确认需求中，时限内拿到有效报价的需求数（含按时推进、超期推进与仅报价）
+             */
+            valid_quote: number;
+            valid_quote_rate: components["schemas"]["Metric"];
         };
         /** Funnel */
         Funnel: {
@@ -2695,24 +2974,61 @@ export interface components {
             data: components["schemas"]["MetricsData"];
             meta: components["schemas"]["Meta"];
         };
+        /** MetricsBatchOption */
+        MetricsBatchOption: {
+            /** Batch Id */
+            batch_id: string;
+            /** Cutoff */
+            cutoff: string;
+            /** Label */
+            label: string;
+        };
         /** MetricsData */
         MetricsData: {
+            applied_filters: components["schemas"]["MetricsFilters"];
             /** As Of */
             as_of: string;
+            /** Attribution Rule */
+            attribution_rule: string;
             /** Batches */
             batches: components["schemas"]["BatchMetrics"][];
             /** By Config Version */
             by_config_version: components["schemas"]["VersionGroup"][];
             /** By Source */
             by_source: components["schemas"]["SourceGroup"][];
+            conversion: components["schemas"]["FrozenConversion"];
             /**
              * Data Origin
              * @constant
              */
             data_origin: "operational";
+            filter_options: components["schemas"]["MetricsFilterOptions"];
+            /** Source Quality */
+            source_quality: components["schemas"]["SourceQualityRow"][];
             total: components["schemas"]["TotalMetrics"];
             /** Unavailable */
             unavailable: components["schemas"]["BatchState"][];
+        };
+        /**
+         * MetricsFilterOptions
+         * @description 筛选前已加载运营批次的全部可选值。
+         */
+        MetricsFilterOptions: {
+            /** Batches */
+            batches: components["schemas"]["MetricsBatchOption"][];
+            /** Config Versions */
+            config_versions: string[];
+            /** Sources */
+            sources: string[];
+        };
+        /** MetricsFilters */
+        MetricsFilters: {
+            /** Batch Id */
+            batch_id: string | null;
+            /** Config Version */
+            config_version: string | null;
+            /** Source */
+            source: string | null;
         };
         /** OpenTaskAction */
         OpenTaskAction: {
@@ -2936,6 +3252,42 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ProjectProfitBlock */
+        ProjectProfitBlock: {
+            /** Comparable */
+            comparable: components["schemas"]["ProjectVarianceItem"][];
+            /** Groups */
+            groups: components["schemas"]["ProjectVarianceGroup"][];
+            /** Incomparable */
+            incomparable: components["schemas"]["ProjectVarianceItem"][];
+            /** Missing Actual */
+            missing_actual: components["schemas"]["ProjectVarianceItem"][];
+            summary: components["schemas"]["ProjectProfitSummary"];
+        };
+        /**
+         * ProjectProfitSummary
+         * @description 项目收益汇总计数；不跨币种、不跨周期、不跨口径相加金额。
+         */
+        ProjectProfitSummary: {
+            /** Comparable Samples */
+            comparable_samples: number;
+            /** Currencies */
+            currencies: string[];
+            /** Group Count */
+            group_count: number;
+            /** Incomparable Count */
+            incomparable_count: number;
+            /** Missing Actual Count */
+            missing_actual_count: number;
+            /** Mixed Currencies */
+            mixed_currencies: boolean;
+            /** Total Entries */
+            total_entries: number;
+            /** Total Projects */
+            total_projects: number;
+            /** Variance Rule */
+            variance_rule: string;
+        };
         /**
          * ProjectRequirements
          * @description 某个阶段的交接字段要求：已启动的项目按启动时冻结的版本配置，未启动的按当前版本。
@@ -2956,6 +3308,195 @@ export interface components {
              * @enum {string}
              */
             stage: "implementation" | "delivery" | "maintenance";
+        };
+        /**
+         * ProjectVarianceGroup
+         * @description 严格按（数据性质, 币种, 周期, 口径）分列的净收益偏差汇总；无样本时金额为 null、state 为 no_data。
+         */
+        ProjectVarianceGroup: {
+            /** Above Estimate Count */
+            above_estimate_count: number;
+            /** Actual Net Total */
+            actual_net_total: number | null;
+            /** Actual Revenue Total */
+            actual_revenue_total: number | null;
+            /** Actual Total Cost Total */
+            actual_total_cost_total: number | null;
+            /** Average Net Variance */
+            average_net_variance: number | null;
+            /** Below Estimate Count */
+            below_estimate_count: number;
+            /** Comparable Samples */
+            comparable_samples: number;
+            /** Currency */
+            currency: string;
+            /**
+             * Data Class
+             * @enum {string}
+             */
+            data_class: "operational" | "simulated";
+            /** Direction */
+            direction: ("above_estimate" | "below_estimate" | "on_estimate") | null;
+            /** Estimated Net Total */
+            estimated_net_total: number | null;
+            /** Estimated Revenue Total */
+            estimated_revenue_total: number | null;
+            /** Estimated Total Cost Total */
+            estimated_total_cost_total: number | null;
+            /** Incomparable Count */
+            incomparable_count: number;
+            /** Missing Actual Count */
+            missing_actual_count: number;
+            /** Net Variance Total */
+            net_variance_total: number | null;
+            /** On Estimate Count */
+            on_estimate_count: number;
+            /** Period */
+            period: string;
+            /** Project Ids */
+            project_ids: string[];
+            /** Revenue Variance Total */
+            revenue_variance_total: number | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "primary" | "restock";
+            /** Scope Label */
+            scope_label: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "no_data";
+            /** Total Cost Variance Total */
+            total_cost_variance_total: number | null;
+        };
+        /**
+         * ProjectVarianceItem
+         * @description 单条（项目 × 口径）的净收益偏差或缺失/不可比记录；未知金额严格为 null，不填零。
+         */
+        ProjectVarianceItem: {
+            /**
+             * Actual Event Seq
+             * @description 最新实际记录对应的 actuals_recorded 事件序号（同秒定序依据）
+             */
+            actual_event_seq: number | null;
+            /** Actual Id */
+            actual_id: string | null;
+            /** Actual Labor Hours */
+            actual_labor_hours: number | null;
+            /** Actual Net */
+            actual_net: number | null;
+            /** Actual Peak Cash */
+            actual_peak_cash: number | null;
+            /** Actual Recorded At */
+            actual_recorded_at: string | null;
+            /** Actual Revenue */
+            actual_revenue: number | null;
+            /** Actual Roi */
+            actual_roi: number | null;
+            /** Actual Total Cost */
+            actual_total_cost: number | null;
+            /**
+             * Actuals Count
+             * @description 该项目本口径累计登记的实际记录条数；只以最新一条算偏差
+             */
+            actuals_count: number;
+            /** Assessment Id */
+            assessment_id: string | null;
+            /** Baseline Integrity Ok */
+            baseline_integrity_ok: boolean;
+            /** Currency */
+            currency: string | null;
+            /**
+             * Data Class
+             * @enum {string}
+             */
+            data_class: "operational" | "simulated";
+            /** Delivered At */
+            delivered_at: string | null;
+            /** Direction */
+            direction: ("above_estimate" | "below_estimate" | "on_estimate") | null;
+            /** Estimated Labor Hours */
+            estimated_labor_hours: number | null;
+            /** Estimated Net */
+            estimated_net: number | null;
+            /** Estimated Peak Cash */
+            estimated_peak_cash: number | null;
+            /** Estimated Revenue */
+            estimated_revenue: number | null;
+            /** Estimated Roi */
+            estimated_roi: number | null;
+            /** Estimated Total Cost */
+            estimated_total_cost: number | null;
+            /** Labor Hours Variance */
+            labor_hours_variance: number | null;
+            /** Model Id */
+            model_id: string | null;
+            /**
+             * Net Variance
+             * @description 实际净收益 − 冻结预估净收益；缺失或不可比时为 null
+             */
+            net_variance: number | null;
+            /**
+             * Opportunity Id
+             * @description 商机中心 id（wbop-*）；历史商机不在中心时为 null
+             */
+            opportunity_id: string | null;
+            /** Owner */
+            owner: string;
+            /** Path Type */
+            path_type: ("procurement" | "creator") | null;
+            /** Peak Cash Variance */
+            peak_cash_variance: number | null;
+            /** Period */
+            period: string | null;
+            /**
+             * Project Id
+             * @description 项目管理 id（prj-*），用于回跳项目详情
+             */
+            project_id: string;
+            /** Reason */
+            reason: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Reconciliation Ok */
+            reconciliation_ok: boolean | null;
+            /** Revenue Variance */
+            revenue_variance: number | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "primary" | "restock";
+            /** Scope Label */
+            scope_label: string;
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Name */
+            scout_name: string;
+            /** Stage */
+            stage: string;
+            /** Stage Label */
+            stage_label: string;
+            /** Started At */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "comparable" | "missing_actual" | "incomparable";
+            /** Title */
+            title: string;
+            /** Total Cost Variance */
+            total_cost_variance: number | null;
+            /** Updated At */
+            updated_at: string;
+            /** Version Id */
+            version_id: string;
+            /** Version Tag */
+            version_tag: string | null;
         };
         /**
          * QuoteAction
@@ -3566,6 +4107,37 @@ export interface components {
             /** Operator */
             operator: string;
         };
+        /**
+         * ScheduleRunCounts
+         * @description 定时增量运行（sch-*）计数；与采集运行分开统计。
+         */
+        ScheduleRunCounts: {
+            /** Blocked */
+            blocked: number;
+            /**
+             * Failed
+             * @description 失败与进程中断（failed + interrupted）
+             */
+            failed: number;
+            /** In Progress */
+            in_progress: number;
+            /** Partial */
+            partial: number;
+            /**
+             * Recent Run Ids
+             * @description 最近定时增量运行 id（最多 10 条，新的在前）
+             */
+            recent_run_ids: string[];
+            /**
+             * Retried
+             * @description 重试发起的定时增量运行次数（retry_of 非空）
+             */
+            retried: number;
+            /** Succeeded */
+            succeeded: number;
+            /** Total */
+            total: number;
+        };
         /** ScheduleRunDetail */
         ScheduleRunDetail: {
             failure: components["schemas"]["ScheduleRunFailure"];
@@ -3810,6 +4382,90 @@ export interface components {
              */
             source_id?: string | null;
         };
+        /** ScoutEfficacyBlock */
+        ScoutEfficacyBlock: {
+            /** Items */
+            items: components["schemas"]["ScoutEfficacyItem"][];
+            summary: components["schemas"]["ScoutEfficacySummary"];
+        };
+        /** ScoutEfficacyItem */
+        ScoutEfficacyItem: {
+            /** Active Version Id */
+            active_version_id: string | null;
+            /**
+             * Attributed Opportunities
+             * @description 首次入池归属该 Scout 的去重商机数；各 Scout 合计等于全局去重商机数
+             */
+            attributed_opportunities: number;
+            /** Data Classes */
+            data_classes: ("operational" | "simulated")[];
+            /** Latest Version Id */
+            latest_version_id: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Opportunity Ids
+             * @description 归属该 Scout 的商机 id（最多 20 条）
+             */
+            opportunity_ids: string[];
+            /** Opportunity Ids Total */
+            opportunity_ids_total: number;
+            /** Opportunity Ids Truncated */
+            opportunity_ids_truncated: boolean;
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            runs: components["schemas"]["CollectionRunCounts"];
+            schedule_runs: components["schemas"]["ScheduleRunCounts"];
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Status */
+            scout_status: string;
+            /**
+             * Shared Opportunity Ids
+             * @description 跨 Scout 共有的商机 id（最多 20 条）
+             */
+            shared_opportunity_ids: string[];
+            /**
+             * Shared With Other Scouts
+             * @description 该 Scout 触达的商机中同时被其他 Scout 发现的去重商机数
+             */
+            shared_with_other_scouts: number;
+            /**
+             * Touched Opportunities
+             * @description 该 Scout 至少发现过一次的去重商机数（重跑不重复计）
+             */
+            touched_opportunities: number;
+            validation: components["schemas"]["ValidationProgressCounts"];
+            /** Versions */
+            versions: components["schemas"]["ScoutVersionEfficacy"][];
+        };
+        /** ScoutEfficacySummary */
+        ScoutEfficacySummary: {
+            /** Attribution Rule */
+            attribution_rule: string;
+            /**
+             * Cross Scout Shared Opportunities
+             * @description 被两个及以上 Scout 共同发现的去重商机数
+             */
+            cross_scout_shared_opportunities: number;
+            /**
+             * Deduplicated Opportunities
+             * @description 筛选范围内的全局去重商机数，与运行次数分开展示
+             */
+            deduplicated_opportunities: number;
+            /** Realtime Notice */
+            realtime_notice: string;
+            runs: components["schemas"]["CollectionRunCounts"];
+            schedule_runs: components["schemas"]["ScheduleRunCounts"];
+            /** Scouts With Runs */
+            scouts_with_runs: number;
+            /** Total Scouts */
+            total_scouts: number;
+            validation: components["schemas"]["ValidationProgressCounts"];
+        };
         /** ScoutStatusBody */
         ScoutStatusBody: {
             /**
@@ -3826,6 +4482,51 @@ export interface components {
             version_num: number;
             /** Version Tag */
             version_tag: string | null;
+        };
+        /** ScoutVersionEfficacy */
+        ScoutVersionEfficacy: {
+            /**
+             * Attributed Opportunities
+             * @description 首次入池归属该版本的去重商机数
+             */
+            attributed_opportunities: number;
+            /** Created At */
+            created_at: string | null;
+            /**
+             * Opportunity Ids
+             * @description 归属该版本的商机 id（最多 20 条，用于回跳商机中心）
+             */
+            opportunity_ids: string[];
+            /** Opportunity Ids Total */
+            opportunity_ids_total: number;
+            /** Opportunity Ids Truncated */
+            opportunity_ids_truncated: boolean;
+            runs: components["schemas"]["CollectionRunCounts"];
+            schedule_runs: components["schemas"]["ScheduleRunCounts"];
+            /** Scout Id */
+            scout_id: string;
+            /**
+             * Shared Opportunity Ids
+             * @description 跨 Scout 共有的商机 id（最多 20 条）
+             */
+            shared_opportunity_ids: string[];
+            /**
+             * Shared With Other Scouts
+             * @description 该版本触达的商机中同时被其他 Scout 发现的去重商机数
+             */
+            shared_with_other_scouts: number;
+            /**
+             * Touched Opportunities
+             * @description 该版本至少发现过一次的去重商机数（重跑不重复计）
+             */
+            touched_opportunities: number;
+            validation: components["schemas"]["ValidationProgressCounts"];
+            /** Version Id */
+            version_id: string;
+            /** Version Num */
+            version_num: number | null;
+            /** Version Tag */
+            version_tag: string;
         };
         /** ScoutVersionRef */
         ScoutVersionRef: {
@@ -3898,6 +4599,61 @@ export interface components {
             quote_immature: number;
             /** Source */
             source: string;
+        };
+        /**
+         * SourceQualityRow
+         * @description 按来源归属重算的来源质量明细，附可回跳的批次与规范商机标识。
+         */
+        SourceQualityRow: {
+            /** Batch Ids */
+            batch_ids: string[];
+            /** Config Versions */
+            config_versions: string[];
+            confirmation: components["schemas"]["Metric"];
+            /** Confirmed */
+            confirmed: number;
+            /** Contacted */
+            contacted: number;
+            contacted_confirmation: components["schemas"]["Metric"];
+            /** Contacted Confirmed */
+            contacted_confirmed: number;
+            /** Immature */
+            immature: number;
+            /** Late Advance */
+            late_advance: number;
+            /** Leads */
+            leads: number;
+            /** Matured */
+            matured: number;
+            /** Multi Source Leads */
+            multi_source_leads: number;
+            /** No Quote */
+            no_quote: number;
+            /** Only Quote */
+            only_quote: number;
+            /**
+             * Opportunity Ids
+             * @description 归属该来源的规范商机 id（最多 20 条）
+             */
+            opportunity_ids: string[];
+            /** Opportunity Ids Total */
+            opportunity_ids_total: number;
+            /** Opportunity Ids Truncated */
+            opportunity_ids_truncated: boolean;
+            quote: components["schemas"]["QuoteMetric"];
+            /** Quote Confirmed */
+            quote_confirmed: number;
+            /** Quote Immature */
+            quote_immature: number;
+            /** Quote Matured */
+            quote_matured: number;
+            /** Source */
+            source: string;
+            /** Timely Advance */
+            timely_advance: number;
+            /** Valid Quote */
+            valid_quote: number;
+            valid_quote_rate: components["schemas"]["Metric"];
         };
         /**
          * StartImplementationAction
@@ -4257,6 +5013,41 @@ export interface components {
             /** Tasks */
             tasks: number;
         };
+        /**
+         * ValidationProgressCounts
+         * @description 实时验证进度计数（基于归属该项的去重商机，九态互斥完备）；不替代冻结成熟率。
+         */
+        ValidationProgressCounts: {
+            /** Advanced */
+            advanced: number;
+            /**
+             * Buyer Confirmed Live
+             * @description 实时已有买家确认事件的去重商机数（非冻结成熟率）
+             */
+            buyer_confirmed_live: number;
+            /** Closed */
+            closed: number;
+            /** Confirmed Awaiting Quote */
+            confirmed_awaiting_quote: number;
+            /** Confirmed No Valid Quote */
+            confirmed_no_valid_quote: number;
+            /** Expired */
+            expired: number;
+            /** In Progress */
+            in_progress: number;
+            /** No Task */
+            no_task: number;
+            /** Quoted Only */
+            quoted_only: number;
+            /** Rejected */
+            rejected: number;
+            /** Total Opportunities */
+            total_opportunities: number;
+            /** Unconfirmed */
+            unconfirmed: number;
+            /** Withdrawn */
+            withdrawn: number;
+        };
         /** VersionGroup */
         VersionGroup: {
             /** Config Version */
@@ -4375,6 +5166,88 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    admin_analytics_api_v1_admin_analytics_get: {
+        parameters: {
+            query?: {
+                /** @description 数据性质筛选：operational 运营数据；simulated 模拟/回放数据；不传则项目按性质分列不混算 */
+                data_class?: ("operational" | "simulated") | null;
+                /** @description 只看某个 Scout；不存在返回 422 scout_unknown */
+                scout_id?: string | null;
+                /** @description 只看某个 Scout 版本；不存在返回 422 version_unknown */
+                version_id?: string | null;
+                /** @description 路径筛选：procurement 跨境采购；creator 博主定制 */
+                path_type?: ("procurement" | "creator") | null;
+                /** @description 项目收益按币种筛选（仅作用于 projects 块，大小写不敏感） */
+                currency?: string | null;
+                /** @description 项目收益按口径筛选（仅作用于 projects 块）：primary 首批/整批；restock 补货情景 */
+                scope?: ("primary" | "restock") | null;
+                /** @description 时间范围下界（带时区的 ISO-8601，含边界）；格式非法或晚于 window_to 返回 422 */
+                window_from?: string | null;
+                /** @description 时间范围上界（带时区的 ISO-8601，含边界）；格式非法或早于 window_from 返回 422 */
+                window_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnalyticsEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     admin_capability_api_v1_admin_capability_get: {
         parameters: {
             query?: never;

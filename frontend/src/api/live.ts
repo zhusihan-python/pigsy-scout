@@ -23,6 +23,7 @@ import type {
   OpportunityCenterApi,
 } from './opportunity-center'
 import type { components } from './schema.d.ts'
+import { ANALYTICS_CHECKS, type AdminAnalyticsData, type AnalyticsCenterApi } from './analytics'
 import { PROJECT_CHECKS, type AdminProjectsData, type ProjectCenterApi, type ProjectDetail, type ProjectWriteResult } from './projects'
 import { SUPPLIER_CHECKS, type AdminSupplierDetail, type AdminSuppliersData, type AdminSupplierWriteResult, type SupplierCenterApi } from './suppliers'
 
@@ -96,6 +97,7 @@ type AdminEnvelopeData =
   | AdminProjectsData
   | ProjectDetail
   | ProjectWriteResult
+  | AdminAnalyticsData
 
 /** 写守卫要求的 CSRF token：能力发现时取得；M4 与 M5 的写请求共用，未返回 token 时写方法本地即拒绝 */
 let adminCsrf: string | null = null
@@ -254,6 +256,28 @@ export function projectApi(): ProjectCenterApi {
   }
 }
 
+// ===== M8 工作台只读数据分析客户端（GET /api/v1/admin/analytics；同一信封、无写操作、按契约逐字段校验）=====
+export function analyticsApi(): AnalyticsCenterApi {
+  return {
+    getWorkbench: (query, signal) => {
+      const params = search({
+        data_class: query.data_class,
+        scout_id: query.scout_id,
+        version_id: query.version_id,
+        path_type: query.path_type,
+        currency: query.currency?.trim(),
+        scope: query.scope,
+        window_from: query.window_from?.trim(),
+        window_to: query.window_to?.trim(),
+      })
+      return adminRequest<AdminAnalyticsData>('GET', `/admin/analytics${params ? `?${params}` : ''}`, {
+        signal,
+        dataCheck: ANALYTICS_CHECKS.workbench,
+      })
+    },
+  }
+}
+
 function wireScheduleBody(draft: ScheduleDraft) {
   return {
     timezone: draft.timezone,
@@ -285,12 +309,26 @@ export function liveApi(real: boolean): Api {
             const res = await get<Wire<'Scouts'>>(dataMode, '/scouts', { mode: dataMode }, 'scouts', signal)
             return { data: toScouts(res.data), meta: res.meta }
           },
-          getMetrics: async (signal) => {
-            const res = await get<Wire<'Metrics'>>(dataMode, '/metrics', { mode: dataMode }, 'metrics', signal)
+          getMetrics: async (signal, query) => {
+            const res = await get<Wire<'Metrics'>>(
+              dataMode,
+              '/metrics',
+              { mode: dataMode, batch_id: query?.batch_id, source: query?.source, config_version: query?.config_version },
+              'metrics',
+              signal,
+            )
             return { data: toMetrics(res.data), meta: res.meta }
           },
         }
       : {}),
-    ...(real ? { manage: adminApi(), opportunityCenter: opportunityCenterApi(), suppliers: supplierApi(), projects: projectApi() } : {}),
+    ...(real
+      ? {
+          manage: adminApi(),
+          opportunityCenter: opportunityCenterApi(),
+          suppliers: supplierApi(),
+          projects: projectApi(),
+          analytics: analyticsApi(),
+        }
+      : {}),
   }
 }

@@ -3,6 +3,7 @@ import { ApiError, type Opportunity } from './contract'
 import { liveApi } from './live'
 import { unconfiguredApi } from './unconfigured'
 import { wireMetrics, wireRealDetail, wireRealOverview, wireRealPage, wireScouts } from '@/test/real-fixtures'
+import { wireWorkbenchAnalytics } from '@/test/analytics-fixtures'
 
 const demo = liveApi(false)
 const real = liveApi(true)
@@ -185,5 +186,91 @@ describe('live · M4 admin 客户端写请求形状', () => {
     const headers = init.headers as Record<string, string>
     expect(headers['content-type']).toBe('application/json')
     expect(init.body).toBe('{}')
+  })
+})
+
+describe('live · M8 冻结分析筛选与工作台数据分析客户端', () => {
+  it('getMetrics 透传冻结筛选参数（batch_id / source / config_version）并校验转化与来源质量契约', async () => {
+    stub(json({ data: wireMetrics(), meta: { mode: 'real', as_of: '2026-12-07T02:00:00Z' } }))
+    const { data } = await real.getMetrics!(undefined, {
+      batch_id: 'synth-1',
+      source: '合成来源甲',
+      config_version: 'cv-1',
+    })
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'http://localhost')
+    expect(url.pathname).toBe('/api/v1/metrics')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      mode: 'real',
+      batch_id: 'synth-1',
+      source: '合成来源甲',
+      config_version: 'cv-1',
+    })
+    expect(data.report?.conversion.stages).toHaveLength(4)
+    expect(data.report?.source_quality[0]?.valid_quote).toBe(4)
+  })
+
+  it('getMetrics 缺少 M8 必填字段时按 contract_mismatch 拒绝', async () => {
+    const broken = { ...wireMetrics() } as Record<string, unknown>
+    delete broken.conversion
+    stub(json({ data: broken, meta: { mode: 'real', as_of: '2026-12-07T02:00:00Z' } }))
+    await expect(real.getMetrics!()).rejects.toMatchObject({ code: 'contract_mismatch' })
+  })
+
+  it('analytics.getWorkbench 透传全部查询参数并通过多周期补货契约校验，演示客户端不暴露 analytics', async () => {
+    expect(demo.analytics).toBeUndefined()
+    stub(json({ data: wireWorkbenchAnalytics(), meta: { mode: 'admin', as_of: '2026-12-08T08:00:00Z' } }))
+    const res = await real.analytics!.getWorkbench({
+      data_class: 'simulated',
+      scout_id: 'scout-b',
+      version_id: 'ver-b-v1',
+      path_type: 'creator',
+      currency: ' USD ',
+      scope: 'restock',
+      window_from: '2026-12-01T00:00:00Z',
+      window_to: '2026-12-08T08:00:00Z',
+    })
+    const [rawUrl, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(init.method).toBe('GET')
+    const url = new URL(rawUrl, 'http://localhost')
+    expect(url.pathname).toBe('/api/v1/admin/analytics')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      data_class: 'simulated',
+      scout_id: 'scout-b',
+      version_id: 'ver-b-v1',
+      path_type: 'creator',
+      currency: 'USD',
+      scope: 'restock',
+      window_from: '2026-12-01T00:00:00Z',
+      window_to: '2026-12-08T08:00:00Z',
+    })
+    expect(res.meta.mode).toBe('admin')
+    expect(res.data.projects.comparable.filter((p) => p.project_id === 'prj-00000000000000000002')).toHaveLength(2)
+  })
+
+  it('analytics.getWorkbench 契约异常与 422/503 错误保留完整错误信封，不回退样例', async () => {
+    // meta.mode 不是 admin
+    stub(json({ data: wireWorkbenchAnalytics(), meta: { mode: 'demo', as_of: '2026-12-08T08:00:00Z' } }))
+    await expect(real.analytics!.getWorkbench({})).rejects.toMatchObject({ code: 'contract_mismatch' })
+
+    // data 缺关键字段
+    const bad = { ...wireWorkbenchAnalytics(), source_kind: 'wrong' }
+    stub(json({ data: bad, meta: { mode: 'admin', as_of: '2026-12-08T08:00:00Z' } }))
+    await expect(real.analytics!.getWorkbench({})).rejects.toMatchObject({ code: 'contract_mismatch' })
+
+    // 422 scout_unknown
+    stub(json({ error: { code: 'scout_unknown', message: '指定的 Scout 不存在', request_id: 'req-422' } }, 422))
+    await expect(real.analytics!.getWorkbench({ scout_id: 'ghost' })).rejects.toMatchObject({
+      code: 'scout_unknown',
+      status: 422,
+      requestId: 'req-422',
+    })
+
+    // 503 admin_not_configured
+    stub(json({ error: { code: 'admin_not_configured', message: '未配置管理工作台', request_id: 'req-503' } }, 503))
+    await expect(real.analytics!.getWorkbench({})).rejects.toMatchObject({
+      code: 'admin_not_configured',
+      status: 503,
+      requestId: 'req-503',
+    })
   })
 })

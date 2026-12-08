@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, demo, opportunities as opp, projects as prj, real, suppliers as sup
+from . import admin, analytics as an, demo, opportunities as opp, projects as prj, real, suppliers as sup
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
@@ -368,6 +368,98 @@ class TotalMetrics(MetricBlock):
     attribution: str
 
 
+class MetricsFilters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    batch_id: str | None
+    source: str | None
+    config_version: str | None
+
+
+class MetricsBatchOption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    batch_id: str
+    label: str
+    cutoff: str
+
+
+class MetricsFilterOptions(BaseModel):
+    """筛选前已加载运营批次的全部可选值。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    batches: list[MetricsBatchOption]
+    sources: list[str]
+    config_versions: list[str]
+
+
+class ConversionStage(BaseModel):
+    """冻结报告证据支持的单个转化阶段；成熟分母、未成熟、超期与仅报价分列。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: Literal["pooled", "buyer_confirmed", "valid_quote", "timely_advance"]
+    label: str
+    count: int
+    denominator: int | None
+    rate: float | None
+    state: Literal["ok", "no_data"]
+    matured: int
+    immature: int
+    late_advance: int | None
+    only_quote: int | None
+    no_quote: int | None
+    note: str
+
+
+class FrozenConversion(BaseModel):
+    """冻结报告的四阶段转化情况：只展示证据支持的阶段，基于去重线索重算，不平均百分比。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_basis: str
+    leads: int
+    matured: int
+    immature: int
+    contacted: int
+    contacted_confirmed: int
+    confirmed: int
+    quote_confirmed: int
+    quote_matured: int
+    quote_immature: int
+    valid_quote: int = Field(description="报价时限已满的已确认需求中，时限内拿到有效报价的需求数（含按时推进、超期推进与仅报价）")
+    timely_advance: int = Field(description="时限内同时满足有效报价与买家推进的需求数（同 quote.numerator）")
+    late_advance: int
+    only_quote: int
+    no_quote: int
+    multi_source_leads: int = Field(description="同批跨来源或跨批去重后由两个及以上来源共同印证的去重线索数")
+    cross_batch_merged: int
+    valid_quote_rate: Metric
+    stages: list[ConversionStage]
+    opportunity_ids: list[str] = Field(description="可回跳 /api/v1/opportunities/{id}?mode=real 的规范商机 id（最多 50 条）")
+    opportunity_ids_total: int
+    opportunity_ids_truncated: bool
+
+
+class SourceQualityRow(SourceGroup):
+    """按来源归属重算的来源质量明细，附可回跳的批次与规范商机标识。"""
+
+    quote_matured: int
+    valid_quote: int
+    timely_advance: int
+    late_advance: int
+    only_quote: int
+    no_quote: int
+    multi_source_leads: int
+    valid_quote_rate: Metric
+    batch_ids: list[str]
+    config_versions: list[str]
+    opportunity_ids: list[str] = Field(description="归属该来源的规范商机 id（最多 20 条）")
+    opportunity_ids_total: int
+    opportunity_ids_truncated: bool
+
+
 class MetricsData(BaseModel):
     data_origin: Literal["operational"]
     as_of: str
@@ -376,6 +468,11 @@ class MetricsData(BaseModel):
     by_source: list[SourceGroup]
     by_config_version: list[VersionGroup]
     unavailable: list[BatchState]
+    applied_filters: MetricsFilters
+    filter_options: MetricsFilterOptions
+    attribution_rule: str
+    conversion: FrozenConversion
+    source_quality: list[SourceQualityRow]
 
 
 class Metrics(BaseModel):
@@ -805,6 +902,15 @@ class AdminProjectDetailEnvelope(BaseModel):
 
 class AdminProjectWriteResultEnvelope(BaseModel):
     data: prj.AdminProjectWriteResult
+    meta: AdminMeta
+
+
+# ---------------------------------------------------------------- M8-A 工作台数据分析（/api/v1/admin/analytics）
+# 分析模型在 api/analytics.py；这里只定义信封与只读路由（仅 GET）。
+
+
+class AdminAnalyticsEnvelope(BaseModel):
+    data: an.AdminAnalyticsData
     meta: AdminMeta
 
 
@@ -1425,6 +1531,50 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
         payload = body.model_dump()
         return {"data": _require_admin().projects.submit(project_id, payload, digest=payload_digest(payload)),
                 "meta": admin_meta()}
+
+    # ---------------------------------------------------------------- M8-A 工作台数据分析（只读，仅 GET）
+
+    @app.get(f"{admin.ADMIN_PREFIX}/analytics", response_model=AdminAnalyticsEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_analytics(
+        data_class: an.AnalyticsDataClass | None = Query(
+            default=None,
+            description="数据性质筛选：operational 运营数据；simulated 模拟/回放数据；不传则项目按性质分列不混算",
+        ),
+        scout_id: str | None = Query(
+            default=None, max_length=64,
+            description="只看某个 Scout；不存在返回 422 scout_unknown",
+        ),
+        version_id: str | None = Query(
+            default=None, max_length=64,
+            description="只看某个 Scout 版本；不存在返回 422 version_unknown",
+        ),
+        path_type: an.AnalyticsPathType | None = Query(
+            default=None,
+            description="路径筛选：procurement 跨境采购；creator 博主定制",
+        ),
+        currency: str | None = Query(
+            default=None, max_length=16,
+            description="项目收益按币种筛选（仅作用于 projects 块，大小写不敏感）",
+        ),
+        scope: an.AnalyticsScope | None = Query(
+            default=None,
+            description="项目收益按口径筛选（仅作用于 projects 块）：primary 首批/整批；restock 补货情景",
+        ),
+        window_from: str | None = Query(
+            default=None, max_length=40,
+            description="时间范围下界（带时区的 ISO-8601，含边界）；格式非法或晚于 window_to 返回 422",
+        ),
+        window_to: str | None = Query(
+            default=None, max_length=40,
+            description="时间范围上界（带时区的 ISO-8601，含边界）；格式非法或早于 window_from 返回 422",
+        ),
+    ) -> dict:
+        """只读读取已配置管理工作台的 Scout 效能与项目净收益偏差。
+        与 /api/v1/metrics 冻结报告完全独立、不跨库拼接；绝不启动探测、绝不写库、绝不泄露路径或凭据。"""
+        return {"data": _require_admin().analytics.query(
+            data_class=data_class, scout_id=scout_id, version_id=version_id, path_type=path_type,
+            currency=currency, scope=scope, window_from=window_from, window_to=window_to),
+            "meta": admin_meta()}
 
     @app.on_event("shutdown")
     async def shutdown_admin() -> None:

@@ -1,12 +1,6 @@
 import { EmptyCard } from '@/components/data-state'
-import { METRIC_LABEL, type MetricView } from '@/api'
+import { METRIC_LABEL, recomputeRate, type MetricView } from '@/api'
 import { formatBeijing } from '@/lib/utils'
-
-/** 比率一律由界面用分子 ÷ 分母 重算；分母为 0 没有比率，显示暂无数据 */
-function ratio(numerator: number, denominator: number): string | null {
-  if (denominator === 0) return null
-  return `${((numerator / denominator) * 100).toFixed(1)}%`
-}
 
 const cell = 'py-2.5 pr-3 align-top'
 
@@ -31,7 +25,7 @@ export function MetricsTable({ metrics }: { metrics: MetricView[] }) {
         </thead>
         <tbody>
           {metrics.map((m) => {
-            const value = ratio(m.numerator, m.denominator)
+            const computed = recomputeRate(m)
             return (
               <tr key={`${m.batch}|${m.group}|${m.config_version}|${m.cutoff}|${m.metric}`} className="border-b border-[#e8ebe7] last:border-0">
                 <td className={cell}>{m.batch}</td>
@@ -42,9 +36,9 @@ export function MetricsTable({ metrics }: { metrics: MetricView[] }) {
                 <td className={`${cell} text-right tabular-nums`}>{m.numerator}</td>
                 <td className={`${cell} text-right tabular-nums`}>{m.denominator}</td>
                 <td className={`${cell} text-right tabular-nums`}>
-                  {value === null ? <span className="text-ink-3">暂无数据</span> : `${m.numerator}/${m.denominator} = ${value}`}
+                  {computed.noData ? <span className="text-ink-3">暂无数据</span> : computed.summary}
                   {/* 复算结果与服务给出的比率不一致时标出，不替服务圆场 */}
-                  {(value === null) !== (m.state === 'no_data') || (value !== null && m.rate !== null && Math.abs(m.rate - m.numerator / m.denominator) > 1e-9) ? (
+                  {computed.mismatch ? (
                     <span className="ml-1 rounded bg-brick-soft px-1 text-brick">与服务比率不一致</span>
                   ) : null}
                 </td>

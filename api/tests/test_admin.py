@@ -1147,8 +1147,8 @@ class SanitizationAndContractTest(AdminTestCase):
         spec = json.loads((REPO / "api" / "openapi.json").read_text(encoding="utf-8"))
         admin_paths = [p for p in spec["paths"] if p.startswith("/api/v1/admin/")]
         # M4 的 15 个 + M5 商机中心 4 个（列表、详情、动作、Demo 文本）+ M6 资源中心 4 个（集合、详情、联系、报价）
-        # + M7 项目管理 3 个（列表、详情、动作）
-        self.assertEqual(len(admin_paths), 26)
+        # + M7 项目管理 3 个（列表、详情、动作）+ M8 工作台数据分析 1 个（只读）
+        self.assertEqual(len(admin_paths), 27)
         m3_paths = [p for p in spec["paths"] if not p.startswith("/api/v1/admin/")]
         self.assertEqual(sorted(m3_paths), [
             "/api/v1/health", "/api/v1/metrics", "/api/v1/opportunities",

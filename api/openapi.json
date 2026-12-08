@@ -1,6 +1,67 @@
 {
   "components": {
     "schemas": {
+      "AdminAnalyticsData": {
+        "additionalProperties": false,
+        "properties": {
+          "applied_filters": {
+            "$ref": "#/components/schemas/AnalyticsAppliedFilters"
+          },
+          "filter_options": {
+            "$ref": "#/components/schemas/AnalyticsFilterOptions"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/ProjectProfitBlock"
+          },
+          "realtime_notice": {
+            "title": "Realtime Notice",
+            "type": "string"
+          },
+          "replay_only": {
+            "title": "Replay Only",
+            "type": "boolean"
+          },
+          "scouts": {
+            "$ref": "#/components/schemas/ScoutEfficacyBlock"
+          },
+          "source_kind": {
+            "const": "workbench",
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "time_range": {
+            "$ref": "#/components/schemas/AnalyticsTimeRange"
+          }
+        },
+        "required": [
+          "source_kind",
+          "replay_only",
+          "realtime_notice",
+          "applied_filters",
+          "filter_options",
+          "time_range",
+          "scouts",
+          "projects"
+        ],
+        "title": "AdminAnalyticsData",
+        "type": "object"
+      },
+      "AdminAnalyticsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAnalyticsData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminAnalyticsEnvelope",
+        "type": "object"
+      },
       "AdminMeta": {
         "properties": {
           "as_of": {
@@ -1859,6 +1920,388 @@
         "title": "AdvanceAction",
         "type": "object"
       },
+      "AnalyticsAppliedFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "仅作用于项目收益模块",
+            "title": "Currency"
+          },
+          "data_class": {
+            "anyOf": [
+              {
+                "enum": [
+                  "operational",
+                  "simulated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Class"
+          },
+          "path_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "procurement",
+                  "creator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Type"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "primary",
+                  "restock"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "仅作用于项目收益模块",
+            "title": "Scope"
+          },
+          "scout_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scout Id"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "window_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window From"
+          },
+          "window_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window To"
+          }
+        },
+        "required": [
+          "data_class",
+          "scout_id",
+          "version_id",
+          "path_type",
+          "currency",
+          "scope",
+          "window_from",
+          "window_to"
+        ],
+        "title": "AnalyticsAppliedFilters",
+        "type": "object"
+      },
+      "AnalyticsFilterOptions": {
+        "additionalProperties": false,
+        "description": "筛选前的工作台可选值集合，便于筛选激活时保留下拉选项。",
+        "properties": {
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "data_classes": {
+            "items": {
+              "enum": [
+                "operational",
+                "simulated"
+              ],
+              "type": "string"
+            },
+            "title": "Data Classes",
+            "type": "array"
+          },
+          "path_types": {
+            "items": {
+              "enum": [
+                "procurement",
+                "creator"
+              ],
+              "type": "string"
+            },
+            "title": "Path Types",
+            "type": "array"
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "primary",
+                "restock"
+              ],
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "scouts": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsScoutOption"
+            },
+            "title": "Scouts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data_classes",
+          "path_types",
+          "scouts",
+          "currencies",
+          "scopes"
+        ],
+        "title": "AnalyticsFilterOptions",
+        "type": "object"
+      },
+      "AnalyticsMetric": {
+        "additionalProperties": false,
+        "description": "比率在分母为 0 时为 null，state 为 no_data。",
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator",
+          "rate",
+          "state"
+        ],
+        "title": "AnalyticsMetric",
+        "type": "object"
+      },
+      "AnalyticsScoutOption": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path_type": {
+            "enum": [
+              "procurement",
+              "creator"
+            ],
+            "title": "Path Type",
+            "type": "string"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsVersionOption"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scout_id",
+          "name",
+          "path_type",
+          "versions"
+        ],
+        "title": "AnalyticsScoutOption",
+        "type": "object"
+      },
+      "AnalyticsTimeRange": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "all",
+              "window"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "observed_opportunity_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Opportunity From"
+          },
+          "observed_opportunity_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Opportunity To"
+          },
+          "observed_run_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Run From"
+          },
+          "observed_run_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Run To"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "window_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window From"
+          },
+          "window_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window To"
+          }
+        },
+        "required": [
+          "mode",
+          "window_from",
+          "window_to",
+          "as_of",
+          "observed_run_from",
+          "observed_run_to",
+          "observed_opportunity_from",
+          "observed_opportunity_to",
+          "rule"
+        ],
+        "title": "AnalyticsTimeRange",
+        "type": "object"
+      },
+      "AnalyticsVersionOption": {
+        "additionalProperties": false,
+        "properties": {
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_num": {
+            "title": "Version Num",
+            "type": "integer"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "version_num",
+          "version_tag"
+        ],
+        "title": "AnalyticsVersionOption",
+        "type": "object"
+      },
       "BatchMetrics": {
         "properties": {
           "batch_id": {
@@ -2298,6 +2741,97 @@
         "title": "CapabilityData",
         "type": "object"
       },
+      "CollectionRunCounts": {
+        "additionalProperties": false,
+        "description": "采集运行（run-*）计数；与去重商机数严格分列。",
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "latest_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Run At"
+          },
+          "latest_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Run Id"
+          },
+          "latest_run_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Run Status"
+          },
+          "recent_run_ids": {
+            "description": "最近采集运行 id（最多 10 条，新的在前），可回跳运行详情",
+            "items": {
+              "type": "string"
+            },
+            "title": "Recent Run Ids",
+            "type": "array"
+          },
+          "retried": {
+            "description": "通过重试发起的运行次数（retry_of_run_id 非空）",
+            "title": "Retried",
+            "type": "integer"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "integer"
+          },
+          "success_rate": {
+            "$ref": "#/components/schemas/AnalyticsMetric",
+            "description": "已结束采集运行中的成功比率（succeeded ÷ (succeeded + failed + blocked)）"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "succeeded",
+          "failed",
+          "blocked",
+          "in_progress",
+          "retried",
+          "success_rate",
+          "latest_run_id",
+          "latest_run_status",
+          "latest_run_at",
+          "recent_run_ids"
+        ],
+        "title": "CollectionRunCounts",
+        "type": "object"
+      },
       "CollectionRunDetail": {
         "additionalProperties": false,
         "properties": {
@@ -2621,6 +3155,121 @@
           "error"
         ],
         "title": "CollectionRunSummary",
+        "type": "object"
+      },
+      "ConversionStage": {
+        "additionalProperties": false,
+        "description": "冻结报告证据支持的单个转化阶段；成熟分母、未成熟、超期与仅报价分列。",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "immature": {
+            "title": "Immature",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "pooled",
+              "buyer_confirmed",
+              "valid_quote",
+              "timely_advance"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "late_advance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Advance"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "integer"
+          },
+          "no_quote": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Quote"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "only_quote": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only Quote"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "denominator",
+          "rate",
+          "state",
+          "matured",
+          "immature",
+          "late_advance",
+          "only_quote",
+          "no_quote",
+          "note"
+        ],
+        "title": "ConversionStage",
         "type": "object"
       },
       "DecisionRecord": {
@@ -3121,6 +3770,135 @@
           "daily_at"
         ],
         "title": "Frequency",
+        "type": "object"
+      },
+      "FrozenConversion": {
+        "additionalProperties": false,
+        "description": "冻结报告的四阶段转化情况：只展示证据支持的阶段，基于去重线索重算，不平均百分比。",
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "contacted": {
+            "title": "Contacted",
+            "type": "integer"
+          },
+          "contacted_confirmed": {
+            "title": "Contacted Confirmed",
+            "type": "integer"
+          },
+          "cross_batch_merged": {
+            "title": "Cross Batch Merged",
+            "type": "integer"
+          },
+          "evidence_basis": {
+            "title": "Evidence Basis",
+            "type": "string"
+          },
+          "immature": {
+            "title": "Immature",
+            "type": "integer"
+          },
+          "late_advance": {
+            "title": "Late Advance",
+            "type": "integer"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "integer"
+          },
+          "multi_source_leads": {
+            "description": "同批跨来源或跨批去重后由两个及以上来源共同印证的去重线索数",
+            "title": "Multi Source Leads",
+            "type": "integer"
+          },
+          "no_quote": {
+            "title": "No Quote",
+            "type": "integer"
+          },
+          "only_quote": {
+            "title": "Only Quote",
+            "type": "integer"
+          },
+          "opportunity_ids": {
+            "description": "可回跳 /api/v1/opportunities/{id}?mode=real 的规范商机 id（最多 50 条）",
+            "items": {
+              "type": "string"
+            },
+            "title": "Opportunity Ids",
+            "type": "array"
+          },
+          "opportunity_ids_total": {
+            "title": "Opportunity Ids Total",
+            "type": "integer"
+          },
+          "opportunity_ids_truncated": {
+            "title": "Opportunity Ids Truncated",
+            "type": "boolean"
+          },
+          "quote_confirmed": {
+            "title": "Quote Confirmed",
+            "type": "integer"
+          },
+          "quote_immature": {
+            "title": "Quote Immature",
+            "type": "integer"
+          },
+          "quote_matured": {
+            "title": "Quote Matured",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/ConversionStage"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "timely_advance": {
+            "description": "时限内同时满足有效报价与买家推进的需求数（同 quote.numerator）",
+            "title": "Timely Advance",
+            "type": "integer"
+          },
+          "valid_quote": {
+            "description": "报价时限已满的已确认需求中，时限内拿到有效报价的需求数（含按时推进、超期推进与仅报价）",
+            "title": "Valid Quote",
+            "type": "integer"
+          },
+          "valid_quote_rate": {
+            "$ref": "#/components/schemas/Metric"
+          }
+        },
+        "required": [
+          "evidence_basis",
+          "leads",
+          "matured",
+          "immature",
+          "contacted",
+          "contacted_confirmed",
+          "confirmed",
+          "quote_confirmed",
+          "quote_matured",
+          "quote_immature",
+          "valid_quote",
+          "timely_advance",
+          "late_advance",
+          "only_quote",
+          "no_quote",
+          "multi_source_leads",
+          "cross_batch_merged",
+          "valid_quote_rate",
+          "stages",
+          "opportunity_ids",
+          "opportunity_ids_total",
+          "opportunity_ids_truncated"
+        ],
+        "title": "FrozenConversion",
         "type": "object"
       },
       "Funnel": {
@@ -5841,10 +6619,41 @@
         "title": "Metrics",
         "type": "object"
       },
+      "MetricsBatchOption": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "cutoff": {
+            "title": "Cutoff",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "label",
+          "cutoff"
+        ],
+        "title": "MetricsBatchOption",
+        "type": "object"
+      },
       "MetricsData": {
         "properties": {
+          "applied_filters": {
+            "$ref": "#/components/schemas/MetricsFilters"
+          },
           "as_of": {
             "title": "As Of",
+            "type": "string"
+          },
+          "attribution_rule": {
+            "title": "Attribution Rule",
             "type": "string"
           },
           "batches": {
@@ -5868,10 +6677,23 @@
             "title": "By Source",
             "type": "array"
           },
+          "conversion": {
+            "$ref": "#/components/schemas/FrozenConversion"
+          },
           "data_origin": {
             "const": "operational",
             "title": "Data Origin",
             "type": "string"
+          },
+          "filter_options": {
+            "$ref": "#/components/schemas/MetricsFilterOptions"
+          },
+          "source_quality": {
+            "items": {
+              "$ref": "#/components/schemas/SourceQualityRow"
+            },
+            "title": "Source Quality",
+            "type": "array"
           },
           "total": {
             "$ref": "#/components/schemas/TotalMetrics"
@@ -5891,9 +6713,93 @@
           "total",
           "by_source",
           "by_config_version",
-          "unavailable"
+          "unavailable",
+          "applied_filters",
+          "filter_options",
+          "attribution_rule",
+          "conversion",
+          "source_quality"
         ],
         "title": "MetricsData",
+        "type": "object"
+      },
+      "MetricsFilterOptions": {
+        "additionalProperties": false,
+        "description": "筛选前已加载运营批次的全部可选值。",
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/MetricsBatchOption"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "config_versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Config Versions",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batches",
+          "sources",
+          "config_versions"
+        ],
+        "title": "MetricsFilterOptions",
+        "type": "object"
+      },
+      "MetricsFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "batch_id",
+          "source",
+          "config_version"
+        ],
+        "title": "MetricsFilters",
         "type": "object"
       },
       "OpenTaskAction": {
@@ -6464,6 +7370,109 @@
         "title": "ProjectOpportunityRef",
         "type": "object"
       },
+      "ProjectProfitBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "comparable": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectVarianceItem"
+            },
+            "title": "Comparable",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectVarianceGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "incomparable": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectVarianceItem"
+            },
+            "title": "Incomparable",
+            "type": "array"
+          },
+          "missing_actual": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectVarianceItem"
+            },
+            "title": "Missing Actual",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ProjectProfitSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "groups",
+          "comparable",
+          "missing_actual",
+          "incomparable"
+        ],
+        "title": "ProjectProfitBlock",
+        "type": "object"
+      },
+      "ProjectProfitSummary": {
+        "additionalProperties": false,
+        "description": "项目收益汇总计数；不跨币种、不跨周期、不跨口径相加金额。",
+        "properties": {
+          "comparable_samples": {
+            "title": "Comparable Samples",
+            "type": "integer"
+          },
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "group_count": {
+            "title": "Group Count",
+            "type": "integer"
+          },
+          "incomparable_count": {
+            "title": "Incomparable Count",
+            "type": "integer"
+          },
+          "missing_actual_count": {
+            "title": "Missing Actual Count",
+            "type": "integer"
+          },
+          "mixed_currencies": {
+            "title": "Mixed Currencies",
+            "type": "boolean"
+          },
+          "total_entries": {
+            "title": "Total Entries",
+            "type": "integer"
+          },
+          "total_projects": {
+            "title": "Total Projects",
+            "type": "integer"
+          },
+          "variance_rule": {
+            "title": "Variance Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total_projects",
+          "total_entries",
+          "comparable_samples",
+          "missing_actual_count",
+          "incomparable_count",
+          "group_count",
+          "currencies",
+          "mixed_currencies",
+          "variance_rule"
+        ],
+        "title": "ProjectProfitSummary",
+        "type": "object"
+      },
       "ProjectRequirements": {
         "additionalProperties": false,
         "description": "某个阶段的交接字段要求：已启动的项目按启动时冻结的版本配置，未启动的按当前版本。",
@@ -6516,6 +7525,734 @@
           "next_stage"
         ],
         "title": "ProjectRequirements",
+        "type": "object"
+      },
+      "ProjectVarianceGroup": {
+        "additionalProperties": false,
+        "description": "严格按（数据性质, 币种, 周期, 口径）分列的净收益偏差汇总；无样本时金额为 null、state 为 no_data。",
+        "properties": {
+          "above_estimate_count": {
+            "title": "Above Estimate Count",
+            "type": "integer"
+          },
+          "actual_net_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Net Total"
+          },
+          "actual_revenue_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Revenue Total"
+          },
+          "actual_total_cost_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Total Cost Total"
+          },
+          "average_net_variance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Net Variance"
+          },
+          "below_estimate_count": {
+            "title": "Below Estimate Count",
+            "type": "integer"
+          },
+          "comparable_samples": {
+            "title": "Comparable Samples",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "data_class": {
+            "enum": [
+              "operational",
+              "simulated"
+            ],
+            "title": "Data Class",
+            "type": "string"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "above_estimate",
+                  "below_estimate",
+                  "on_estimate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "estimated_net_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Net Total"
+          },
+          "estimated_revenue_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Revenue Total"
+          },
+          "estimated_total_cost_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Total Cost Total"
+          },
+          "incomparable_count": {
+            "title": "Incomparable Count",
+            "type": "integer"
+          },
+          "missing_actual_count": {
+            "title": "Missing Actual Count",
+            "type": "integer"
+          },
+          "net_variance_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Variance Total"
+          },
+          "on_estimate_count": {
+            "title": "On Estimate Count",
+            "type": "integer"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "project_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Project Ids",
+            "type": "array"
+          },
+          "revenue_variance_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Variance Total"
+          },
+          "scope": {
+            "enum": [
+              "primary",
+              "restock"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "scope_label": {
+            "title": "Scope Label",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total_cost_variance_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost Variance Total"
+          }
+        },
+        "required": [
+          "data_class",
+          "currency",
+          "period",
+          "scope",
+          "scope_label",
+          "state",
+          "comparable_samples",
+          "missing_actual_count",
+          "incomparable_count",
+          "estimated_net_total",
+          "actual_net_total",
+          "net_variance_total",
+          "average_net_variance",
+          "direction",
+          "estimated_revenue_total",
+          "actual_revenue_total",
+          "revenue_variance_total",
+          "estimated_total_cost_total",
+          "actual_total_cost_total",
+          "total_cost_variance_total",
+          "above_estimate_count",
+          "below_estimate_count",
+          "on_estimate_count",
+          "project_ids"
+        ],
+        "title": "ProjectVarianceGroup",
+        "type": "object"
+      },
+      "ProjectVarianceItem": {
+        "additionalProperties": false,
+        "description": "单条（项目 × 口径）的净收益偏差或缺失/不可比记录；未知金额严格为 null，不填零。",
+        "properties": {
+          "actual_event_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "最新实际记录对应的 actuals_recorded 事件序号（同秒定序依据）",
+            "title": "Actual Event Seq"
+          },
+          "actual_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Id"
+          },
+          "actual_labor_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Labor Hours"
+          },
+          "actual_net": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Net"
+          },
+          "actual_peak_cash": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Peak Cash"
+          },
+          "actual_recorded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Recorded At"
+          },
+          "actual_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Revenue"
+          },
+          "actual_roi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Roi"
+          },
+          "actual_total_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Total Cost"
+          },
+          "actuals_count": {
+            "description": "该项目本口径累计登记的实际记录条数；只以最新一条算偏差",
+            "title": "Actuals Count",
+            "type": "integer"
+          },
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id"
+          },
+          "baseline_integrity_ok": {
+            "title": "Baseline Integrity Ok",
+            "type": "boolean"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "data_class": {
+            "enum": [
+              "operational",
+              "simulated"
+            ],
+            "title": "Data Class",
+            "type": "string"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "above_estimate",
+                  "below_estimate",
+                  "on_estimate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "estimated_labor_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Labor Hours"
+          },
+          "estimated_net": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Net"
+          },
+          "estimated_peak_cash": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Peak Cash"
+          },
+          "estimated_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Revenue"
+          },
+          "estimated_roi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Roi"
+          },
+          "estimated_total_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Total Cost"
+          },
+          "labor_hours_variance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labor Hours Variance"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "net_variance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "实际净收益 − 冻结预估净收益；缺失或不可比时为 null",
+            "title": "Net Variance"
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "商机中心 id（wbop-*）；历史商机不在中心时为 null",
+            "title": "Opportunity Id"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "path_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "procurement",
+                  "creator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Type"
+          },
+          "peak_cash_variance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Cash Variance"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "project_id": {
+            "description": "项目管理 id（prj-*），用于回跳项目详情",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "reconciliation_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reconciliation Ok"
+          },
+          "revenue_variance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Variance"
+          },
+          "scope": {
+            "enum": [
+              "primary",
+              "restock"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "scope_label": {
+            "title": "Scope Label",
+            "type": "string"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_name": {
+            "title": "Scout Name",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "comparable",
+              "missing_actual",
+              "incomparable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_cost_variance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost Variance"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Tag"
+          }
+        },
+        "required": [
+          "project_id",
+          "opportunity_id",
+          "title",
+          "path_type",
+          "data_class",
+          "stage",
+          "stage_label",
+          "scout_id",
+          "scout_name",
+          "version_id",
+          "version_tag",
+          "owner",
+          "assessment_id",
+          "model_id",
+          "started_at",
+          "delivered_at",
+          "updated_at",
+          "scope",
+          "scope_label",
+          "status",
+          "reason_code",
+          "reason",
+          "currency",
+          "period",
+          "baseline_integrity_ok",
+          "reconciliation_ok",
+          "actual_id",
+          "actual_recorded_at",
+          "actual_event_seq",
+          "actuals_count",
+          "estimated_net",
+          "actual_net",
+          "net_variance",
+          "direction",
+          "estimated_revenue",
+          "actual_revenue",
+          "revenue_variance",
+          "estimated_total_cost",
+          "actual_total_cost",
+          "total_cost_variance",
+          "estimated_labor_hours",
+          "actual_labor_hours",
+          "labor_hours_variance",
+          "estimated_peak_cash",
+          "actual_peak_cash",
+          "peak_cash_variance",
+          "estimated_roi",
+          "actual_roi"
+        ],
+        "title": "ProjectVarianceItem",
         "type": "object"
       },
       "QuoteAction": {
@@ -8075,6 +9812,62 @@
         "title": "SchedulePauseBody",
         "type": "object"
       },
+      "ScheduleRunCounts": {
+        "additionalProperties": false,
+        "description": "定时增量运行（sch-*）计数；与采集运行分开统计。",
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "failed": {
+            "description": "失败与进程中断（failed + interrupted）",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "integer"
+          },
+          "recent_run_ids": {
+            "description": "最近定时增量运行 id（最多 10 条，新的在前）",
+            "items": {
+              "type": "string"
+            },
+            "title": "Recent Run Ids",
+            "type": "array"
+          },
+          "retried": {
+            "description": "重试发起的定时增量运行次数（retry_of 非空）",
+            "title": "Retried",
+            "type": "integer"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "succeeded",
+          "failed",
+          "partial",
+          "blocked",
+          "in_progress",
+          "retried",
+          "recent_run_ids"
+        ],
+        "title": "ScheduleRunCounts",
+        "type": "object"
+      },
       "ScheduleRunDetail": {
         "additionalProperties": false,
         "properties": {
@@ -8816,6 +10609,215 @@
         "title": "ScoutEditBody",
         "type": "object"
       },
+      "ScoutEfficacyBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScoutEfficacyItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ScoutEfficacySummary"
+          }
+        },
+        "required": [
+          "summary",
+          "items"
+        ],
+        "title": "ScoutEfficacyBlock",
+        "type": "object"
+      },
+      "ScoutEfficacyItem": {
+        "additionalProperties": false,
+        "properties": {
+          "active_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Version Id"
+          },
+          "attributed_opportunities": {
+            "description": "首次入池归属该 Scout 的去重商机数；各 Scout 合计等于全局去重商机数",
+            "title": "Attributed Opportunities",
+            "type": "integer"
+          },
+          "data_classes": {
+            "items": {
+              "enum": [
+                "operational",
+                "simulated"
+              ],
+              "type": "string"
+            },
+            "title": "Data Classes",
+            "type": "array"
+          },
+          "latest_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opportunity_ids": {
+            "description": "归属该 Scout 的商机 id（最多 20 条）",
+            "items": {
+              "type": "string"
+            },
+            "title": "Opportunity Ids",
+            "type": "array"
+          },
+          "opportunity_ids_total": {
+            "title": "Opportunity Ids Total",
+            "type": "integer"
+          },
+          "opportunity_ids_truncated": {
+            "title": "Opportunity Ids Truncated",
+            "type": "boolean"
+          },
+          "path_type": {
+            "enum": [
+              "procurement",
+              "creator"
+            ],
+            "title": "Path Type",
+            "type": "string"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/CollectionRunCounts"
+          },
+          "schedule_runs": {
+            "$ref": "#/components/schemas/ScheduleRunCounts"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "scout_status": {
+            "title": "Scout Status",
+            "type": "string"
+          },
+          "shared_opportunity_ids": {
+            "description": "跨 Scout 共有的商机 id（最多 20 条）",
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared Opportunity Ids",
+            "type": "array"
+          },
+          "shared_with_other_scouts": {
+            "description": "该 Scout 触达的商机中同时被其他 Scout 发现的去重商机数",
+            "title": "Shared With Other Scouts",
+            "type": "integer"
+          },
+          "touched_opportunities": {
+            "description": "该 Scout 至少发现过一次的去重商机数（重跑不重复计）",
+            "title": "Touched Opportunities",
+            "type": "integer"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationProgressCounts"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ScoutVersionEfficacy"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scout_id",
+          "name",
+          "path_type",
+          "scout_status",
+          "data_classes",
+          "active_version_id",
+          "latest_version_id",
+          "runs",
+          "schedule_runs",
+          "attributed_opportunities",
+          "touched_opportunities",
+          "shared_with_other_scouts",
+          "validation",
+          "opportunity_ids",
+          "opportunity_ids_total",
+          "opportunity_ids_truncated",
+          "shared_opportunity_ids",
+          "versions"
+        ],
+        "title": "ScoutEfficacyItem",
+        "type": "object"
+      },
+      "ScoutEfficacySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution_rule": {
+            "title": "Attribution Rule",
+            "type": "string"
+          },
+          "cross_scout_shared_opportunities": {
+            "description": "被两个及以上 Scout 共同发现的去重商机数",
+            "title": "Cross Scout Shared Opportunities",
+            "type": "integer"
+          },
+          "deduplicated_opportunities": {
+            "description": "筛选范围内的全局去重商机数，与运行次数分开展示",
+            "title": "Deduplicated Opportunities",
+            "type": "integer"
+          },
+          "realtime_notice": {
+            "title": "Realtime Notice",
+            "type": "string"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/CollectionRunCounts"
+          },
+          "schedule_runs": {
+            "$ref": "#/components/schemas/ScheduleRunCounts"
+          },
+          "scouts_with_runs": {
+            "title": "Scouts With Runs",
+            "type": "integer"
+          },
+          "total_scouts": {
+            "title": "Total Scouts",
+            "type": "integer"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationProgressCounts"
+          }
+        },
+        "required": [
+          "total_scouts",
+          "scouts_with_runs",
+          "runs",
+          "schedule_runs",
+          "deduplicated_opportunities",
+          "cross_scout_shared_opportunities",
+          "validation",
+          "attribution_rule",
+          "realtime_notice"
+        ],
+        "title": "ScoutEfficacySummary",
+        "type": "object"
+      },
       "ScoutStatusBody": {
         "additionalProperties": false,
         "properties": {
@@ -8862,6 +10864,112 @@
           "version_tag"
         ],
         "title": "ScoutVersion",
+        "type": "object"
+      },
+      "ScoutVersionEfficacy": {
+        "additionalProperties": false,
+        "properties": {
+          "attributed_opportunities": {
+            "description": "首次入池归属该版本的去重商机数",
+            "title": "Attributed Opportunities",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "opportunity_ids": {
+            "description": "归属该版本的商机 id（最多 20 条，用于回跳商机中心）",
+            "items": {
+              "type": "string"
+            },
+            "title": "Opportunity Ids",
+            "type": "array"
+          },
+          "opportunity_ids_total": {
+            "title": "Opportunity Ids Total",
+            "type": "integer"
+          },
+          "opportunity_ids_truncated": {
+            "title": "Opportunity Ids Truncated",
+            "type": "boolean"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/CollectionRunCounts"
+          },
+          "schedule_runs": {
+            "$ref": "#/components/schemas/ScheduleRunCounts"
+          },
+          "scout_id": {
+            "title": "Scout Id",
+            "type": "string"
+          },
+          "shared_opportunity_ids": {
+            "description": "跨 Scout 共有的商机 id（最多 20 条）",
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared Opportunity Ids",
+            "type": "array"
+          },
+          "shared_with_other_scouts": {
+            "description": "该版本触达的商机中同时被其他 Scout 发现的去重商机数",
+            "title": "Shared With Other Scouts",
+            "type": "integer"
+          },
+          "touched_opportunities": {
+            "description": "该版本至少发现过一次的去重商机数（重跑不重复计）",
+            "title": "Touched Opportunities",
+            "type": "integer"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationProgressCounts"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "version_num": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Num"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scout_id",
+          "version_id",
+          "version_num",
+          "version_tag",
+          "created_at",
+          "runs",
+          "schedule_runs",
+          "attributed_opportunities",
+          "touched_opportunities",
+          "shared_with_other_scouts",
+          "validation",
+          "opportunity_ids",
+          "opportunity_ids_total",
+          "opportunity_ids_truncated",
+          "shared_opportunity_ids"
+        ],
+        "title": "ScoutVersionEfficacy",
         "type": "object"
       },
       "ScoutVersionRef": {
@@ -9082,6 +11190,146 @@
           "source"
         ],
         "title": "SourceGroup",
+        "type": "object"
+      },
+      "SourceQualityRow": {
+        "description": "按来源归属重算的来源质量明细，附可回跳的批次与规范商机标识。",
+        "properties": {
+          "batch_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Batch Ids",
+            "type": "array"
+          },
+          "config_versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Config Versions",
+            "type": "array"
+          },
+          "confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "contacted": {
+            "title": "Contacted",
+            "type": "integer"
+          },
+          "contacted_confirmation": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "contacted_confirmed": {
+            "title": "Contacted Confirmed",
+            "type": "integer"
+          },
+          "immature": {
+            "title": "Immature",
+            "type": "integer"
+          },
+          "late_advance": {
+            "title": "Late Advance",
+            "type": "integer"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "matured": {
+            "title": "Matured",
+            "type": "integer"
+          },
+          "multi_source_leads": {
+            "title": "Multi Source Leads",
+            "type": "integer"
+          },
+          "no_quote": {
+            "title": "No Quote",
+            "type": "integer"
+          },
+          "only_quote": {
+            "title": "Only Quote",
+            "type": "integer"
+          },
+          "opportunity_ids": {
+            "description": "归属该来源的规范商机 id（最多 20 条）",
+            "items": {
+              "type": "string"
+            },
+            "title": "Opportunity Ids",
+            "type": "array"
+          },
+          "opportunity_ids_total": {
+            "title": "Opportunity Ids Total",
+            "type": "integer"
+          },
+          "opportunity_ids_truncated": {
+            "title": "Opportunity Ids Truncated",
+            "type": "boolean"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteMetric"
+          },
+          "quote_confirmed": {
+            "title": "Quote Confirmed",
+            "type": "integer"
+          },
+          "quote_immature": {
+            "title": "Quote Immature",
+            "type": "integer"
+          },
+          "quote_matured": {
+            "title": "Quote Matured",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "timely_advance": {
+            "title": "Timely Advance",
+            "type": "integer"
+          },
+          "valid_quote": {
+            "title": "Valid Quote",
+            "type": "integer"
+          },
+          "valid_quote_rate": {
+            "$ref": "#/components/schemas/Metric"
+          }
+        },
+        "required": [
+          "leads",
+          "matured",
+          "immature",
+          "contacted",
+          "contacted_confirmed",
+          "confirmed",
+          "quote_confirmed",
+          "quote_immature",
+          "confirmation",
+          "contacted_confirmation",
+          "quote",
+          "source",
+          "quote_matured",
+          "valid_quote",
+          "timely_advance",
+          "late_advance",
+          "only_quote",
+          "no_quote",
+          "multi_source_leads",
+          "valid_quote_rate",
+          "batch_ids",
+          "config_versions",
+          "opportunity_ids",
+          "opportunity_ids_total",
+          "opportunity_ids_truncated"
+        ],
+        "title": "SourceQualityRow",
         "type": "object"
       },
       "StartImplementationAction": {
@@ -9868,6 +12116,82 @@
         "title": "Validation",
         "type": "object"
       },
+      "ValidationProgressCounts": {
+        "additionalProperties": false,
+        "description": "实时验证进度计数（基于归属该项的去重商机，九态互斥完备）；不替代冻结成熟率。",
+        "properties": {
+          "advanced": {
+            "title": "Advanced",
+            "type": "integer"
+          },
+          "buyer_confirmed_live": {
+            "description": "实时已有买家确认事件的去重商机数（非冻结成熟率）",
+            "title": "Buyer Confirmed Live",
+            "type": "integer"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "confirmed_awaiting_quote": {
+            "title": "Confirmed Awaiting Quote",
+            "type": "integer"
+          },
+          "confirmed_no_valid_quote": {
+            "title": "Confirmed No Valid Quote",
+            "type": "integer"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "integer"
+          },
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "no_task": {
+            "title": "No Task",
+            "type": "integer"
+          },
+          "quoted_only": {
+            "title": "Quoted Only",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "total_opportunities": {
+            "title": "Total Opportunities",
+            "type": "integer"
+          },
+          "unconfirmed": {
+            "title": "Unconfirmed",
+            "type": "integer"
+          },
+          "withdrawn": {
+            "title": "Withdrawn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_opportunities",
+          "no_task",
+          "in_progress",
+          "unconfirmed",
+          "confirmed_awaiting_quote",
+          "confirmed_no_valid_quote",
+          "quoted_only",
+          "closed",
+          "advanced",
+          "rejected",
+          "expired",
+          "withdrawn",
+          "buyer_confirmed_live"
+        ],
+        "title": "ValidationProgressCounts",
+        "type": "object"
+      },
       "VersionGroup": {
         "properties": {
           "config_version": {
@@ -10132,6 +12456,238 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/analytics": {
+      "get": {
+        "description": "只读读取已配置管理工作台的 Scout 效能与项目净收益偏差。\n与 /api/v1/metrics 冻结报告完全独立、不跨库拼接；绝不启动探测、绝不写库、绝不泄露路径或凭据。",
+        "operationId": "admin_analytics_api_v1_admin_analytics_get",
+        "parameters": [
+          {
+            "description": "数据性质筛选：operational 运营数据；simulated 模拟/回放数据；不传则项目按性质分列不混算",
+            "in": "query",
+            "name": "data_class",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "operational",
+                    "simulated"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "数据性质筛选：operational 运营数据；simulated 模拟/回放数据；不传则项目按性质分列不混算",
+              "title": "Data Class"
+            }
+          },
+          {
+            "description": "只看某个 Scout；不存在返回 422 scout_unknown",
+            "in": "query",
+            "name": "scout_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看某个 Scout；不存在返回 422 scout_unknown",
+              "title": "Scout Id"
+            }
+          },
+          {
+            "description": "只看某个 Scout 版本；不存在返回 422 version_unknown",
+            "in": "query",
+            "name": "version_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看某个 Scout 版本；不存在返回 422 version_unknown",
+              "title": "Version Id"
+            }
+          },
+          {
+            "description": "路径筛选：procurement 跨境采购；creator 博主定制",
+            "in": "query",
+            "name": "path_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "procurement",
+                    "creator"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "路径筛选：procurement 跨境采购；creator 博主定制",
+              "title": "Path Type"
+            }
+          },
+          {
+            "description": "项目收益按币种筛选（仅作用于 projects 块，大小写不敏感）",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "项目收益按币种筛选（仅作用于 projects 块，大小写不敏感）",
+              "title": "Currency"
+            }
+          },
+          {
+            "description": "项目收益按口径筛选（仅作用于 projects 块）：primary 首批/整批；restock 补货情景",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "primary",
+                    "restock"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "项目收益按口径筛选（仅作用于 projects 块）：primary 首批/整批；restock 补货情景",
+              "title": "Scope"
+            }
+          },
+          {
+            "description": "时间范围下界（带时区的 ISO-8601，含边界）；格式非法或晚于 window_to 返回 422",
+            "in": "query",
+            "name": "window_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "时间范围下界（带时区的 ISO-8601，含边界）；格式非法或晚于 window_to 返回 422",
+              "title": "Window From"
+            }
+          },
+          {
+            "description": "时间范围上界（带时区的 ISO-8601，含边界）；格式非法或早于 window_from 返回 422",
+            "in": "query",
+            "name": "window_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "时间范围上界（带时区的 ISO-8601，含边界）；格式非法或早于 window_from 返回 422",
+              "title": "Window To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalyticsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Analytics"
+      }
+    },
     "/api/v1/admin/capability": {
       "get": {
         "operationId": "admin_capability_api_v1_admin_capability_get",
