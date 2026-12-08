@@ -4,6 +4,7 @@
 import { ApiError, type Api, type Meta, type Opportunity, type OpportunityQuery, type OverviewData } from './contract'
 import { beijingDay } from '@/lib/utils'
 import { MOCK_ROWS, MOCK_SCOUTS, MOCK_SOURCES, mockDetail, type MockRow } from './mock-data'
+import { mockSuppliersApi } from './mock-suppliers'
 
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
 
@@ -116,6 +117,8 @@ export const mockApi: Api = {
     const row = MOCK_ROWS.find((r) => r.id === id)
     return row ? mockDetail(row) : null
   },
+  // 资源中心的示例样例（只读）；挂在本体上，调用方与用例拿到的仍是同一个 mockApi
+  suppliers: mockSuppliersApi,
 }
 
 export const MOCK_LABEL = '示例数据 · 模拟'

@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, demo, opportunities as opp, real
+from . import admin, demo, opportunities as opp, real, suppliers as sup
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
@@ -770,6 +770,25 @@ class ManageDemoEnvelope(BaseModel):
     meta: AdminMeta
 
 
+# ---------------------------------------------------------------- M6-A 资源中心（/api/v1/admin/suppliers）
+# 资源与写入的模型在 api/suppliers.py；这里只定义信封与路由。
+
+
+class AdminSuppliers(BaseModel):
+    data: sup.AdminSuppliersData
+    meta: AdminMeta
+
+
+class AdminSupplierDetailEnvelope(BaseModel):
+    data: sup.AdminSupplierDetail
+    meta: AdminMeta
+
+
+class AdminSupplierWriteResultEnvelope(BaseModel):
+    data: sup.AdminSupplierWriteResult
+    meta: AdminMeta
+
+
 class ApiError(Exception):
     """带契约错误码的 HTTP 错误。"""
 
@@ -939,7 +958,10 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
     async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
         parts = []
         for item in exc.errors():
-            location = ".".join(str(piece) for piece in item["loc"] if piece != "query")
+            pieces = [piece for piece in item["loc"] if piece != "query"]
+            if item["type"] == "extra_forbidden" and pieces:
+                pieces[-1] = "未定义字段"  # 契约之外的字段名来自请求方：只说明多出字段，不回显字段名
+            location = ".".join(str(piece) for piece in pieces)
             parts.append(f"{location}: {item['msg']}")
         return JSONResponse(status_code=422, content=error_body(422, "invalid_parameter", "；".join(parts)))
 
@@ -1274,6 +1296,71 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
         payload = body.model_dump()
         return {"data": _require_admin().opportunities.submit(opportunity_id, payload,
                                                               digest=payload_digest(payload)),
+                "meta": admin_meta()}
+
+    # ---------------------------------------------------------------- M6-A 资源中心（经写保护中间件）
+
+    SUPPLIER_RESPONSES = {
+        **ADMIN_RESPONSES,
+        409: {"model": ErrorBody, "description": "版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、"
+                                                 "name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种"
+                                                 "请求内容（idempotency_payload_mismatch）"},
+    }
+
+    @app.get(f"{admin.ADMIN_PREFIX}/suppliers", response_model=AdminSuppliers, responses=ADMIN_RESPONSES)
+    async def admin_suppliers(
+        q: str | None = Query(default=None, max_length=200,
+                              description="关键词：名称、别名、品类、地区、联系人或备注包含的文本，不区分大小写；"
+                                          "不含联系方式"),
+        page: int = Query(default=1, ge=1, description="页码，从 1 开始；越界返回空列表"),
+        page_size: int = Query(default=20, ge=1, le=100, description="每页条数"),
+        sort: sup.SupplierSort = Query(default="name", description="主排序字段（name 按规范化名称）；相同时按 supplier_id 升序"),
+        order: Literal["asc", "desc"] = Query(default="asc", description="排序方向；降序时并列项仍按 supplier_id 升序"),
+    ) -> dict:
+        return {"data": _require_admin().suppliers.list(q=q, page=page, page_size=page_size, sort=sort, order=order),
+                "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/suppliers/{{supplier_id}}", response_model=AdminSupplierDetailEnvelope,
+             responses=ADMIN_RESPONSES)
+    async def admin_supplier_detail(
+        supplier_id: str = PathParam(min_length=1, max_length=64, description="供应商 id"),
+    ) -> dict:
+        return {"data": _require_admin().suppliers.detail(supplier_id), "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/suppliers", response_model=AdminSupplierWriteResultEnvelope,
+              responses=SUPPLIER_RESPONSES)
+    async def admin_supplier_create(body: sup.SupplierCreateBody) -> dict:
+        """新建供应商档案。名称规范化后与已有供应商的现名或别名相同返回 409 duplicate_supplier；
+        similar 给出名称相似的其他供应商，只是提示，不会合并。"""
+        payload = body.model_dump()
+        return {"data": _require_admin().suppliers.create(payload, digest=payload_digest(payload)),
+                "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/suppliers/{{supplier_id}}", response_model=AdminSupplierWriteResultEnvelope,
+              responses=SUPPLIER_RESPONSES)
+    async def admin_supplier_edit(body: sup.SupplierEditBody, supplier_id: str = PathParam(min_length=1, max_length=64, description="供应商 id")) -> dict:
+        """编辑档案：六个字段整体替换，须带 expected_version。改名时旧名自动保留为别名；可追加别名。"""
+        payload = body.model_dump()
+        return {"data": _require_admin().suppliers.edit(supplier_id, payload, digest=payload_digest(payload)),
+                "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/suppliers/{{supplier_id}}/contacts",
+              response_model=AdminSupplierWriteResultEnvelope, responses=SUPPLIER_RESPONSES)
+    async def admin_supplier_contact(body: sup.SupplierContactBody, supplier_id: str = PathParam(min_length=1, max_length=64, description="供应商 id")) -> dict:
+        """追加一条联系记录（仅人工登记：不写验证事件，不改变两项业务指标）。联系时间晚于提交时刻返回
+        422 future_contact_time；关联的商机不属于本工作台返回 404。"""
+        payload = body.model_dump()
+        return {"data": _require_admin().suppliers.add_contact(supplier_id, payload, digest=payload_digest(payload)),
+                "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/suppliers/{{supplier_id}}/quotes",
+              response_model=AdminSupplierWriteResultEnvelope, responses=SUPPLIER_RESPONSES)
+    async def admin_supplier_quote_link(body: sup.SupplierQuoteLinkBody, supplier_id: str = PathParam(min_length=1, max_length=64, description="供应商 id")) -> dict:
+        """把当前工作台已有的一条 M5 报价事件关联到该供应商。依次核对商机、任务、事件、数据类别与供应方写法
+        （不属于该商机 404；不是报价 422 event_not_quote；供应方写法与现名及别名都不一致 422 supplier_mismatch）；
+        一条报价只能关联一家供应商，重复关联 409 quote_already_linked。不新建、不修改验证事件。"""
+        payload = body.model_dump()
+        return {"data": _require_admin().suppliers.link_quote(supplier_id, payload, digest=payload_digest(payload)),
                 "meta": admin_meta()}
 
     @app.on_event("shutdown")

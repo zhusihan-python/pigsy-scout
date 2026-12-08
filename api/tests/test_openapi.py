@@ -31,7 +31,7 @@ class ExportTest(unittest.TestCase):
                     "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"]
         admin_paths = sorted(p for p in contract["paths"] if p.startswith("/api/v1/admin/"))
         self.assertEqual(sorted(p for p in contract["paths"] if not p.startswith("/api/v1/admin/")), m3_paths)
-        self.assertEqual(len(admin_paths), 19)
+        self.assertEqual(len(admin_paths), 23)
         # M3 只读接口与 admin 读接口只有 GET；写操作在各自端点上（scouts/{id}/runs 同时挂 GET 列表与 POST 手动运行）
         for path in m3_paths:
             self.assertEqual(list(contract["paths"][path]), ["get"], path)
@@ -57,6 +57,11 @@ class ExportTest(unittest.TestCase):
             ("/api/v1/admin/opportunities/{opportunity_id}", "get"),
             ("/api/v1/admin/opportunities/{opportunity_id}/actions", "post"),
             ("/api/v1/admin/opportunities/{opportunity_id}/demos/{event_id}", "get"),
+            # M6 资源中心：列表与详情只读；建档、编辑、联系记录追加与报价关联是写入口
+            ("/api/v1/admin/suppliers", "get"), ("/api/v1/admin/suppliers", "post"),
+            ("/api/v1/admin/suppliers/{supplier_id}", "get"), ("/api/v1/admin/suppliers/{supplier_id}", "post"),
+            ("/api/v1/admin/suppliers/{supplier_id}/contacts", "post"),
+            ("/api/v1/admin/suppliers/{supplier_id}/quotes", "post"),
         })
         for path, operations in contract["paths"].items():
             for method, operation in operations.items():

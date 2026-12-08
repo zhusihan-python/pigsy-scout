@@ -1,5 +1,5 @@
 // 真实 HTTP 客户端：同源 /api/v1，任何失败都抛 ApiError，由界面显示错误与重试。
-import { ApiError, CHECKS, decode, isRecord, shape, str, type Api, type RealOpportunityDetail } from './contract'
+import { ApiError, CHECKS, decode, isRecord, shape, str, type Api, type Check, type RealOpportunityDetail } from './contract'
 import { toMetrics, toScouts } from './real-view'
 import {
   type AdminApi,
@@ -23,6 +23,7 @@ import type {
   OpportunityCenterApi,
 } from './opportunity-center'
 import type { components } from './schema.d.ts'
+import { SUPPLIER_CHECKS, type AdminSupplierDetail, type AdminSuppliersData, type AdminSupplierWriteResult, type SupplierCenterApi } from './suppliers'
 
 type Wire<T extends keyof components['schemas']> = components['schemas'][T]
 
@@ -88,6 +89,9 @@ type AdminEnvelopeData =
   | ManageOpportunityDetail
   | ManageActionResult
   | ManageDemoContent
+  | AdminSuppliersData
+  | AdminSupplierDetail
+  | AdminSupplierWriteResult
 
 /** 写守卫要求的 CSRF token：能力发现时取得；M4 与 M5 的写请求共用，未返回 token 时写方法本地即拒绝 */
 let adminCsrf: string | null = null
@@ -98,7 +102,7 @@ const adminEnvelope = shape({ data: (v, p) => (isRecord(v) ? null : `${p} 应为
 async function adminRequest<T extends AdminEnvelopeData>(
   method: 'GET' | 'POST' | 'PUT',
   path: string,
-  opts: { body?: unknown; csrf?: string | null; idempotencyKey?: string; signal?: AbortSignal } = {},
+  opts: { body?: unknown; csrf?: string | null; idempotencyKey?: string; signal?: AbortSignal; dataCheck?: Check } = {},
 ): Promise<Envelope<T>> {
   const headers: Record<string, string> = { accept: 'application/json' }
   if (opts.body !== undefined) headers['content-type'] = 'application/json'
@@ -126,6 +130,8 @@ async function adminRequest<T extends AdminEnvelopeData>(
   const result = decode<Envelope<T>>(json, adminEnvelope, path)
   if ((json as { meta?: { mode?: unknown } } | null)?.meta?.mode !== 'admin')
     throw new ApiError('contract_mismatch', '响应不符合契约：admin 响应 meta.mode 不是 admin', res.status)
+  // 传了形状校验的接口再逐字段核对 data；没传的沿用 M4、M5 的做法，只确认是对象
+  if (opts.dataCheck) decode<T>(result.data, opts.dataCheck, `${path} data`)
   return result
 }
 
@@ -200,6 +206,30 @@ export function opportunityCenterApi(): OpportunityCenterApi {
   }
 }
 
+// ===== M6 供应商客户端：同一信封与写守卫；幂等键在请求体里；读取与写入的 data 都按契约逐字段校验 =====
+export function supplierApi(): SupplierCenterApi {
+  const base = (id: string) => `/admin/suppliers/${encodeURIComponent(id)}`
+  // 页面没有先打开探测管理时 token 尚未取得：提交前补一次能力发现，仍没有就按未开放写入拒绝
+  const withCsrf = async (): Promise<string> => {
+    const token = adminCsrf ? adminCsrf : (await fetchCapability()).csrf_token
+    if (!token) throw new ApiError('admin_not_configured', ADMIN_NOT_CONFIGURED)
+    return token
+  }
+  const write = async (path: string, body: unknown) =>
+    adminRequest<AdminSupplierWriteResult>('POST', path, { body, csrf: await withCsrf(), dataCheck: SUPPLIER_CHECKS.write })
+  return {
+    list: (query, signal) => {
+      const params = search({ q: query.q?.trim(), page: query.page, page_size: query.page_size })
+      return adminRequest<AdminSuppliersData>('GET', `/admin/suppliers${params ? `?${params}` : ''}`, { signal, dataCheck: SUPPLIER_CHECKS.list })
+    },
+    detail: (id) => adminRequest<AdminSupplierDetail>('GET', base(id), { dataCheck: SUPPLIER_CHECKS.detail }),
+    create: (body) => write('/admin/suppliers', body),
+    edit: (id, body) => write(base(id), body),
+    appendContact: (id, body) => write(`${base(id)}/contacts`, body),
+    linkQuote: (id, body) => write(`${base(id)}/quotes`, body),
+  }
+}
+
 function wireScheduleBody(draft: ScheduleDraft) {
   return {
     timezone: draft.timezone,
@@ -237,6 +267,6 @@ export function liveApi(real: boolean): Api {
           },
         }
       : {}),
-    ...(real ? { manage: adminApi(), opportunityCenter: opportunityCenterApi() } : {}),
+    ...(real ? { manage: adminApi(), opportunityCenter: opportunityCenterApi(), suppliers: supplierApi() } : {}),
   }
 }

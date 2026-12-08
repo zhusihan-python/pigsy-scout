@@ -352,6 +352,778 @@
         "title": "AdminScoutsData",
         "type": "object"
       },
+      "AdminSupplier": {
+        "additionalProperties": false,
+        "description": "供应商摘要（列表项）。",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "contact_count": {
+            "description": "联系记录总数",
+            "title": "Contact Count",
+            "type": "integer"
+          },
+          "contact_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "联系方式；只出现在管理接口的响应里",
+            "title": "Contact Method"
+          },
+          "contact_person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Person"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "name": {
+            "description": "现名",
+            "title": "Name",
+            "type": "string"
+          },
+          "quote_count": {
+            "description": "已关联的报价事件数",
+            "title": "Quote Count",
+            "type": "integer"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "supplier_id": {
+            "description": "稳定 ID，以 sup- 开头；改名与重启都不变",
+            "title": "Supplier Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "description": "当前版本：每次写入（编辑、联系记录、报价关联）加 1",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "supplier_id",
+          "name",
+          "category",
+          "region",
+          "contact_person",
+          "contact_method",
+          "version",
+          "created_at",
+          "updated_at",
+          "contact_count",
+          "quote_count"
+        ],
+        "title": "AdminSupplier",
+        "type": "object"
+      },
+      "AdminSupplierContact": {
+        "additionalProperties": false,
+        "description": "一条人工登记的联系记录；不计入任何业务指标。",
+        "properties": {
+          "at": {
+            "description": "联系发生时刻，UTC",
+            "title": "At",
+            "type": "string"
+          },
+          "contact_id": {
+            "description": "稳定 ID，以 sct- 开头",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "contact_person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "本次联系的对方联系人；未填时沿用档案联系人",
+            "title": "Contact Person"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "证据出处；没有就为 null",
+            "title": "Evidence Ref"
+          },
+          "method": {
+            "enum": [
+              "email",
+              "phone",
+              "chat",
+              "meeting",
+              "other"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "method_label": {
+            "title": "Method Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "关联的商机；未关联为 null",
+            "title": "Opportunity Id"
+          },
+          "opportunity_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "关联时留存的商机标题；以 M5 详情为现行值",
+            "title": "Opportunity Title"
+          },
+          "path_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Type"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "title": "Recorded By",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id",
+          "at",
+          "method",
+          "method_label",
+          "contact_person",
+          "result",
+          "evidence_ref",
+          "opportunity_id",
+          "opportunity_title",
+          "path_type",
+          "note",
+          "recorded_at",
+          "recorded_by"
+        ],
+        "title": "AdminSupplierContact",
+        "type": "object"
+      },
+      "AdminSupplierDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "also_known_as": {
+            "description": "别名与曾用名：报价上的供应方写法与现名或其中一项一致才能关联；只增不减",
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Known As",
+            "type": "array"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "contact_count": {
+            "description": "联系记录总数",
+            "title": "Contact Count",
+            "type": "integer"
+          },
+          "contact_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "联系方式；只出现在管理接口的响应里",
+            "title": "Contact Method"
+          },
+          "contact_person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Person"
+          },
+          "contacts": {
+            "description": "最近 50 条联系记录，新在前",
+            "items": {
+              "$ref": "#/components/schemas/AdminSupplierContact"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "name": {
+            "description": "现名",
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "quote_count": {
+            "description": "已关联的报价事件数",
+            "title": "Quote Count",
+            "type": "integer"
+          },
+          "quotes": {
+            "description": "最近 50 条已关联报价，新在前",
+            "items": {
+              "$ref": "#/components/schemas/AdminSupplierQuote"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "supplier_id": {
+            "description": "稳定 ID，以 sup- 开头；改名与重启都不变",
+            "title": "Supplier Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "description": "当前版本：每次写入（编辑、联系记录、报价关联）加 1",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "supplier_id",
+          "name",
+          "category",
+          "region",
+          "contact_person",
+          "contact_method",
+          "version",
+          "created_at",
+          "updated_at",
+          "contact_count",
+          "quote_count",
+          "notes",
+          "also_known_as",
+          "contacts",
+          "quotes"
+        ],
+        "title": "AdminSupplierDetail",
+        "type": "object"
+      },
+      "AdminSupplierDetailEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminSupplierDetail"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminSupplierDetailEnvelope",
+        "type": "object"
+      },
+      "AdminSupplierQuote": {
+        "additionalProperties": false,
+        "description": "一条已关联的 M5 报价事件。报价内容取自事件本身，事件上没有的值保留为 null。",
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "delivery_terms": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Terms"
+          },
+          "event_id": {
+            "description": "M5 报价事件的 event_id",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "link_id": {
+            "description": "关联记录的稳定 ID，以 slk- 开头",
+            "title": "Link Id",
+            "type": "string"
+          },
+          "linked_at": {
+            "description": "关联登记时刻",
+            "title": "Linked At",
+            "type": "string"
+          },
+          "linked_by": {
+            "title": "Linked By",
+            "type": "string"
+          },
+          "moq": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moq"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "opportunity_id": {
+            "description": "报价所在的商机（M5 商机中心）",
+            "title": "Opportunity Id",
+            "type": "string"
+          },
+          "opportunity_title": {
+            "description": "关联时留存的商机标题；以 M5 详情为现行值",
+            "title": "Opportunity Title",
+            "type": "string"
+          },
+          "path_type": {
+            "description": "procurement 路径 A / creator 路径 B",
+            "title": "Path Type",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "固定数量；报价给的是区间时为 null",
+            "title": "Quantity"
+          },
+          "quantity_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity High"
+          },
+          "quantity_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Low"
+          },
+          "quoted_at": {
+            "description": "报价发生时刻，UTC",
+            "title": "Quoted At",
+            "type": "string"
+          },
+          "recorded_supplier": {
+            "description": "报价事件上登记的供应方写法（历史身份，原样保留）",
+            "title": "Recorded Supplier",
+            "type": "string"
+          },
+          "spec": {
+            "title": "Spec",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "报价所属的验证任务",
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "报价有效期；未给为 null",
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "link_id",
+          "opportunity_id",
+          "opportunity_title",
+          "path_type",
+          "task_id",
+          "event_id",
+          "recorded_supplier",
+          "spec",
+          "quantity",
+          "quantity_low",
+          "quantity_high",
+          "unit_price",
+          "currency",
+          "delivery_terms",
+          "moq",
+          "valid_until",
+          "evidence_ref",
+          "quoted_at",
+          "note",
+          "linked_at",
+          "linked_by"
+        ],
+        "title": "AdminSupplierQuote",
+        "type": "object"
+      },
+      "AdminSupplierRef": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "supplier_id": {
+            "title": "Supplier Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supplier_id",
+          "name"
+        ],
+        "title": "AdminSupplierRef",
+        "type": "object"
+      },
+      "AdminSupplierWrite": {
+        "additionalProperties": false,
+        "description": "一次写入的登记记录；replayed 为 true 表示这次请求是幂等重放，没有再次执行。",
+        "properties": {
+          "kind": {
+            "enum": [
+              "create",
+              "edit",
+              "contact",
+              "quote_link"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "supplier_id": {
+            "title": "Supplier Id",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "联系记录或报价关联的 ID；建档与编辑为 null",
+            "title": "Target Id"
+          }
+        },
+        "required": [
+          "record_id",
+          "kind",
+          "supplier_id",
+          "target_id",
+          "operator",
+          "recorded_at",
+          "replayed"
+        ],
+        "title": "AdminSupplierWrite",
+        "type": "object"
+      },
+      "AdminSupplierWriteResult": {
+        "additionalProperties": false,
+        "properties": {
+          "similar": {
+            "description": "名称相似的其他供应商（至多 10 家）：只是提示，不会自动合并或阻止",
+            "items": {
+              "$ref": "#/components/schemas/AdminSupplierRef"
+            },
+            "title": "Similar",
+            "type": "array"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/AdminSupplierDetail",
+            "description": "写入后的档案详情（含新 version）"
+          },
+          "write": {
+            "$ref": "#/components/schemas/AdminSupplierWrite"
+          }
+        },
+        "required": [
+          "write",
+          "supplier",
+          "similar"
+        ],
+        "title": "AdminSupplierWriteResult",
+        "type": "object"
+      },
+      "AdminSupplierWriteResultEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminSupplierWriteResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminSupplierWriteResultEnvelope",
+        "type": "object"
+      },
+      "AdminSuppliers": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminSuppliersData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminSuppliers",
+        "type": "object"
+      },
+      "AdminSuppliersData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSupplier"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "order": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "sort": {
+            "enum": [
+              "name",
+              "updated_at",
+              "created_at"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "total": {
+            "description": "全部命中项数，不受分页影响",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "q",
+          "sort",
+          "order"
+        ],
+        "title": "AdminSuppliersData",
+        "type": "object"
+      },
       "AdvanceAction": {
         "additionalProperties": false,
         "description": "买家推进。须引用本任务内一条有效报价（规格、数量、价格、币种、交付条款覆盖买家确认）。",
@@ -6924,6 +7696,409 @@
         "title": "SourceGroup",
         "type": "object"
       },
+      "SupplierContactBody": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "联系发生时刻，带时区的 ISO 8601；缺省为提交时刻。晚于提交时刻返回 422 future_contact_time",
+            "title": "At"
+          },
+          "contact_person": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "本次联系的对方联系人；缺省沿用档案联系人",
+            "title": "Contact Person"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "证据出处：邮件、聊天记录、通话记录等可追溯的引用；没有就留空",
+            "title": "Evidence Ref"
+          },
+          "expected_version": {
+            "description": "提交方读到的供应商版本（详情的 version，从未改过为 1）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "method": {
+            "description": "联系方式：email 邮件 / phone 电话 / chat 即时通讯或站内信 / meeting 会面 / other 其他",
+            "enum": [
+              "email",
+              "phone",
+              "chat",
+              "meeting",
+              "other"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "关联的已有商机（可选）；须是当前工作台的商机，否则 404",
+            "title": "Opportunity Id"
+          },
+          "result": {
+            "description": "联系结果",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "method",
+          "result"
+        ],
+        "title": "SupplierContactBody",
+        "type": "object"
+      },
+      "SupplierCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "品类",
+            "title": "Category"
+          },
+          "contact_method": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "联系方式；不会进入日志与错误文案",
+            "title": "Contact Method"
+          },
+          "contact_person": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "联系人",
+            "title": "Contact Person"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "name": {
+            "description": "供应商名称（现名）。规范化（全半角归一、去首尾空白、不区分大小写）后不得与已有供应商的现名或别名相同",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "备注",
+            "title": "Notes"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "地区",
+            "title": "Region"
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "region",
+          "contact_person",
+          "contact_method",
+          "notes",
+          "idempotency_key",
+          "operator"
+        ],
+        "title": "SupplierCreateBody",
+        "type": "object"
+      },
+      "SupplierEditBody": {
+        "additionalProperties": false,
+        "properties": {
+          "add_also_known_as": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "要追加的别名（报价单等材料上的其他写法）。只增不减；规范化后不得是别家供应商的现名或别名",
+            "title": "Add Also Known As"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "品类",
+            "title": "Category"
+          },
+          "contact_method": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "联系方式；不会进入日志与错误文案",
+            "title": "Contact Method"
+          },
+          "contact_person": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "联系人",
+            "title": "Contact Person"
+          },
+          "expected_version": {
+            "description": "提交方读到的供应商版本（详情的 version，从未改过为 1）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "name": {
+            "description": "供应商名称（现名）。规范化（全半角归一、去首尾空白、不区分大小写）后不得与已有供应商的现名或别名相同",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "备注",
+            "title": "Notes"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "地区",
+            "title": "Region"
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "region",
+          "contact_person",
+          "contact_method",
+          "notes",
+          "expected_version",
+          "idempotency_key",
+          "operator"
+        ],
+        "title": "SupplierEditBody",
+        "type": "object"
+      },
+      "SupplierQuoteLinkBody": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "description": "M5 报价事件的 event_id：M5 详情 timeline 里 event_type 为 quote 的条目",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Event Id",
+            "type": "string"
+          },
+          "expected_version": {
+            "description": "提交方读到的供应商版本（详情的 version，从未改过为 1）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作",
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "description": "幂等标识：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "operator": {
+            "description": "操作人",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Operator",
+            "type": "string"
+          },
+          "opportunity_id": {
+            "description": "报价所在的商机 id（M5 商机中心的 id）",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Opportunity Id",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "报价所属的验证任务：M5 详情 timeline 里该报价条目的 task_id",
+            "minimum": 1.0,
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "idempotency_key",
+          "operator",
+          "opportunity_id",
+          "task_id",
+          "event_id"
+        ],
+        "title": "SupplierQuoteLinkBody",
+        "type": "object"
+      },
       "Task": {
         "properties": {
           "due_date": {
@@ -9747,6 +10922,635 @@
           }
         },
         "summary": "Admin Scout Versions"
+      }
+    },
+    "/api/v1/admin/suppliers": {
+      "get": {
+        "operationId": "admin_suppliers_api_v1_admin_suppliers_get",
+        "parameters": [
+          {
+            "description": "关键词：名称、别名、品类、地区、联系人或备注包含的文本，不区分大小写；不含联系方式",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "关键词：名称、别名、品类、地区、联系人或备注包含的文本，不区分大小写；不含联系方式",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "页码，从 1 开始；越界返回空列表",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "页码，从 1 开始；越界返回空列表",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "每页条数",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "主排序字段（name 按规范化名称）；相同时按 supplier_id 升序",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "name",
+              "description": "主排序字段（name 按规范化名称）；相同时按 supplier_id 升序",
+              "enum": [
+                "name",
+                "updated_at",
+                "created_at"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "排序方向；降序时并列项仍按 supplier_id 升序",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "description": "排序方向；降序时并列项仍按 supplier_id 升序",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSuppliers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Suppliers"
+      },
+      "post": {
+        "description": "新建供应商档案。名称规范化后与已有供应商的现名或别名相同返回 409 duplicate_supplier；\nsimilar 给出名称相似的其他供应商，只是提示，不会合并。",
+        "operationId": "admin_supplier_create_api_v1_admin_suppliers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSupplierWriteResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch）"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Supplier Create"
+      }
+    },
+    "/api/v1/admin/suppliers/{supplier_id}": {
+      "get": {
+        "operationId": "admin_supplier_detail_api_v1_admin_suppliers__supplier_id__get",
+        "parameters": [
+          {
+            "description": "供应商 id",
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "description": "供应商 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Supplier Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSupplierDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Supplier Detail"
+      },
+      "post": {
+        "description": "编辑档案：六个字段整体替换，须带 expected_version。改名时旧名自动保留为别名；可追加别名。",
+        "operationId": "admin_supplier_edit_api_v1_admin_suppliers__supplier_id__post",
+        "parameters": [
+          {
+            "description": "供应商 id",
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "description": "供应商 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Supplier Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierEditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSupplierWriteResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch）"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Supplier Edit"
+      }
+    },
+    "/api/v1/admin/suppliers/{supplier_id}/contacts": {
+      "post": {
+        "description": "追加一条联系记录（仅人工登记：不写验证事件，不改变两项业务指标）。联系时间晚于提交时刻返回\n422 future_contact_time；关联的商机不属于本工作台返回 404。",
+        "operationId": "admin_supplier_contact_api_v1_admin_suppliers__supplier_id__contacts_post",
+        "parameters": [
+          {
+            "description": "供应商 id",
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "description": "供应商 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Supplier Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierContactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSupplierWriteResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch）"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Supplier Contact"
+      }
+    },
+    "/api/v1/admin/suppliers/{supplier_id}/quotes": {
+      "post": {
+        "description": "把当前工作台已有的一条 M5 报价事件关联到该供应商。依次核对商机、任务、事件、数据类别与供应方写法\n（不属于该商机 404；不是报价 422 event_not_quote；供应方写法与现名及别名都不一致 422 supplier_mismatch）；\n一条报价只能关联一家供应商，重复关联 409 quote_already_linked。不新建、不修改验证事件。",
+        "operationId": "admin_supplier_quote_link_api_v1_admin_suppliers__supplier_id__quotes_post",
+        "parameters": [
+          {
+            "description": "供应商 id",
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "description": "供应商 id",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Supplier Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierQuoteLinkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSupplierWriteResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 非本机回环或格式非法；写入另查同源与 CSRF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "路径或资源不存在"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch）"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "写入请求不是 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "参数缺失或取值不合法"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "管理未配置或写锁被占用：只读服务不提供管理能力"
+          }
+        },
+        "summary": "Admin Supplier Quote Link"
       }
     },
     "/api/v1/health": {

@@ -1513,6 +1513,40 @@ class OpportunityCenter:
                         "problem": admin.sanitize(found.get("problem")) or None, "content": found.get("content")}
         raise AdminError(404, "not_found", "Demo 事件不存在，或不属于该商机")
 
+    # ------------------------------------------------------------ 供其他管理组件引用（M6 资源中心）
+
+    def locate(self, opportunity_id: str, *, as_of: str | None = None) -> tuple[_Snapshot, dict]:
+        """当前快照与该商机的行；商机不存在时 404，不做任何准备。"""
+
+        snap = self._snapshot(as_of or admin.read_time())
+        return snap, self._row(snap, opportunity_id)
+
+    def brief(self, snap: _Snapshot, row: dict) -> dict:
+        """商机的引用信息（id、标题、路径、数据类），供其他管理组件在关联时留存。"""
+
+        item = self._item(snap, row)
+        return {"opportunity_id": item["id"], "title": item["title"], "path_type": item["path_type"],
+                "data_class": item["data_class"]}
+
+    def quote_event_in(self, conn, row: dict, snap: _Snapshot, *, task_id: int, event_id: str) -> dict:
+        """事务内按当前绑定解析该商机的一条报价事件（M6 资源中心关联已有报价用；只读，不写任何表）。
+
+        校验顺序与反馈动作的归属复核相同：任务须绑定在本商机且数据类一致，事件须属于该任务（否则视同不存在，
+        404）；事件类型须为报价（422 event_not_quote）；事件、任务与商机的数据类须一致（422 data_class_mismatch）。
+        """
+
+        bound = self._bound_now(conn, row, snap)
+        task = validation.find_task(conn, task_id)
+        self._check_binding(task, row["data_class"], bound)
+        event_row = conn.execute("SELECT * FROM validation_events WHERE event_id = ?", (event_id,)).fetchone()
+        if event_row is None or event_row["task_id"] != task_id:
+            raise AdminError(404, "not_found", "报价事件不存在，或不属于该商机")
+        if event_row["type"] != "quote":
+            raise AdminError(422, "event_not_quote", "所选事件不是报价事件：只能关联 M5 登记的供应商报价")
+        if event_row["data_class"] != task["data_class"] or task["data_class"] != row["data_class"]:
+            raise AdminError(422, "data_class_mismatch", "报价事件、验证任务与商机的数据类别不一致：模拟与运营数据不得混用")
+        return dict(event_row)
+
 
 def _group_keys(pair: tuple[dict, dict], group_by: str) -> dict[str, str]:
     """一条命中项在各分组维度下属哪些组（键 → 标签）。"""

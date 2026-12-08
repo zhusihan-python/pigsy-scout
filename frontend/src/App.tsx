@@ -8,6 +8,8 @@ import { ScoutNewPage } from '@/routes/scout-new'
 import { ScoutDetailPage } from '@/routes/scout-detail'
 import { ScoutEditPage } from '@/routes/scout-edit'
 import { OverviewPage } from '@/routes/overview'
+import { ResourcesPage } from '@/routes/resources'
+import { SupplierEditPage } from '@/routes/supplier-form'
 
 export default function App() {
   return (
@@ -21,7 +23,9 @@ export default function App() {
           <Route path="scouts/:id" element={<ScoutDetailPage />} />
           <Route path="scouts/:id/edit" element={<ScoutEditPage />} />
           <Route path="projects" element={<NotOpenPage />} />
-          <Route path="resources" element={<NotOpenPage />} />
+          <Route path="resources" element={<ResourcesPage />} />
+          <Route path="resources/new" element={<SupplierEditPage />} />
+          <Route path="resources/:id/edit" element={<SupplierEditPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="settings" element={<NotOpenPage />} />
           <Route path="*" element={<NotFoundPage />} />

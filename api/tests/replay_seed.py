@@ -8,21 +8,25 @@
   （没有粗排通过的评估不能建验证任务是既有业务规则，这里不绕过它）。
 - 验证状态：pick_openable / open_task / record_event / preset_validation_states 经既有业务层预置几种验证状态。
 
-命令行只用于隔离联调库（须是不存在的空库）：
+命令行只用于隔离联调库（零外联）：
     uv run --frozen --project api python -m api.tests.replay_seed data/ui2-m5/isolated/wb-replay.sqlite \
-        --inputs-dir data/ui2-m5/isolated/sim
+        --inputs-dir data/ui2-m5/isolated/sim                 # M5：须是不存在的空库
+    … db.sqlite --inputs-dir <目录> --resource-center          # M6：新建空库并连同资源中心数据一起造
+    … db.sqlite --resource-center                              # M6：只给 replay_seed 造出的已有隔离库追加资源中心数据
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from pigsy_scout import config as cfg_mod
 from pigsy_scout import creator as creator_mod
-from pigsy_scout import find_tender, webassess, webfollow, workbench
+from pigsy_scout import find_tender, validation, webassess, webfollow, workbench
 from pigsy_scout.workbench import WorkbenchStore, WorkbenchError
 
 REPO = Path(__file__).resolve().parents[2]
@@ -30,6 +34,7 @@ REPO = Path(__file__).resolve().parents[2]
 SIM_PROCUREMENT_SOURCE = "m5-sim-procurement"
 SIM_CREATOR_SOURCE = "m5-sim-creator"
 SIM_NOTE = "模拟数据：M5 联调与测试用合成样本，由脚本生成，不对应任何真实买家、博主或供应商。"
+RESOURCE_NOTE = "模拟数据：M6 联验用的供应商、联系记录与报价关联均为合成样本，不对应任何真实供应商或联系方式。"
 A_PAST_DAYS = 20  # 录制路径 A 的首次入池距今天数：观察期（14 天）已满
 B_PAST_DAYS = 10  # 录制路径 B 的首次入池距今天数：观察期未满
 
@@ -309,12 +314,13 @@ def preset_validation_states(fs, run_ids: list[str]) -> dict[str, str]:
 
 
 def seed_opportunity_center(db_path: Path, *, inputs_dir: Path, procurement: int = 70, creator: int = 40,
-                            past_days: int = 20) -> dict:
+                            past_days: int = 20, resource_center: bool = False) -> dict:
     """给一个不存在的隔离工作台造 M5 联调数据（只经既有业务层写入；调用方保证它不是运营库）。
 
     录制两条路径（路径 A 的首次入池在 past_days 天前，观察期已满）+ 明确标注的模拟补量，
     同一 Scout 重跑一次、另一个 Scout 用同一来源命中同一批需求（跨 Scout 去重的示例），
     W3 评估（每个运行前 20 个条目另补使粗排通过的试算），再预置几种验证状态。
+    resource_center 为真时再追加 M6 资源中心数据（见 seed_resource_data）。
     """
 
     if db_path.exists():
@@ -354,7 +360,181 @@ def seed_opportunity_center(db_path: Path, *, inputs_dir: Path, procurement: int
                 raise RuntimeError(f"运行 {name} 未成功：{run['status']} · {run.get('error_message')}")
         return {"db_path": str(db_path), "scouts": {name: run["scout_id"] for name, run in runs.items()},
                 "runs": {name: run["run_id"] for name, run in runs.items()},
-                "items": {name: len(run["items"]) for name, run in runs.items()}, "w3": w3, "seeded": seeded}
+                "items": {name: len(run["items"]) for name, run in runs.items()}, "w3": w3, "seeded": seeded,
+                "resource_center": seed_resource_data(wb, center) if resource_center else None}
+    finally:
+        wb.close()
+
+
+def fresh_task(fs, run_ids: list[str], path_type: str, used: set) -> tuple[str, str, dict]:
+    """在一个还没有验证任务的条目上开任务；已有任务的条目换下一个。返回 (run_id, item_key, 任务)。"""
+
+    while True:
+        run_id, item = pick_openable(fs, run_ids, path_type, used)
+        used.add(item)
+        try:
+            return run_id, item, open_task(fs, run_id, item, require_new=True)
+        except LookupError:
+            continue
+
+
+def quote_events_of(center) -> list[dict]:
+    """工作台里现有的全部报价事件及其所属商机（任务绑到商机沿用 W4 枚举的同一规则）。"""
+
+    from api import admin
+
+    snap = center._snapshot(admin.read_time())
+    found = []
+    with contextlib.closing(sqlite3.connect(str(center.wb.db_path))) as conn:
+        conn.row_factory = sqlite3.Row  # validation.task_events 按列名取值
+        for row in snap.rows:
+            opportunity_id = center.opportunity_id(row["data_class"], row["lead_key"])
+            for task_id in row.get("task_ids") or []:
+                found += [{"opportunity_id": opportunity_id, "task_id": task_id, "event": event}
+                          for event in validation.task_events(conn, task_id) if event["type"] == "quote"]
+    return found
+
+
+def seed_resource_data(wb: WorkbenchStore, center) -> dict:
+    """M6 资源中心联验数据：只经 SupplierCenter 写入，全部是合成样本（名称带「模拟」，联系方式用保留域名）。
+
+    - 相似供应商：名称相近的几家各自建档，绝不合并；另有一家留作大小写 / 空白 / 全角变体的建档目标。
+    - 曾用名：一家建档后改名，旧名自动保留为别名；有一条报价登记在旧名下、尚未关联。
+    - 联系记录：三条，时刻都在过去，其中一条关联商机。
+    - 报价关联：两条路径各一条已关联（供应方写法等于档案现名）；另有四条待关联留给联验经接口提交——
+      两条能关联（路径 A、B 各一），一条须靠曾用名关联，一条来自未建档的供应方（应被 422 拒绝）。
+    - 分页：三十家「模拟联验供应商 NNN」。
+    """
+    from api.suppliers import SupplierCenter
+
+    suppliers = SupplierCenter(wb, center)
+    contact_method = "m6-seed-supplier@example.invalid"
+    out: dict = {"suppliers": {}, "linked": [], "pending_links": []}
+
+    def profile(name: str) -> dict:
+        return {"name": name, "category": "模拟品类", "region": "模拟地区", "contact_person": "模拟联系人",
+                "contact_method": contact_method, "notes": RESOURCE_NOTE}
+
+    def create(name: str, **fields) -> dict:
+        body = {**profile(name), "idempotency_key": f"m6-seed-create-{name}", "operator": "联验种子", **fields}
+        supplier = suppliers.create(body, digest="m6-seed:" + name)["supplier"]
+        out["suppliers"][name] = supplier["supplier_id"]
+        return supplier
+
+    FIELDS = ("name", "category", "region", "contact_person", "contact_method", "notes")
+
+    def current(supplier: dict) -> dict:
+        return suppliers.detail(supplier["supplier_id"])  # 连续写入：每次都按当前版本提交
+
+    def edit(supplier: dict, key: str, **fields) -> dict:
+        base = current(supplier)
+        body = {**{k: base[k] for k in FIELDS}, "expected_version": base["version"],
+                "idempotency_key": f"m6-seed-edit-{key}", "operator": "联验种子", **fields}
+        return suppliers.edit(supplier["supplier_id"], body, digest=f"m6-seed:edit:{key}")["supplier"]
+
+    def contact(supplier: dict, key: str, **fields) -> None:
+        body = {"expected_version": current(supplier)["version"], "idempotency_key": f"m6-seed-contact-{key}",
+                "operator": "联验种子", "method": "email", "result": "已发询价，等待报价",
+                "evidence_ref": f"邮件 {key}", **fields}
+        suppliers.add_contact(supplier["supplier_id"], body, digest=f"m6-seed:contact:{key}")
+
+    def link(supplier: dict, key: str, target: dict, **expect) -> None:
+        body = {"expected_version": current(supplier)["version"], "idempotency_key": f"m6-seed-link-{key}",
+                "operator": "联验种子", "opportunity_id": target["opportunity_id"],
+                "task_id": target["task_id"], "event_id": target["event"]["event_id"]}
+        suppliers.link_quote(supplier["supplier_id"], body, digest=f"m6-seed:link:{key}")
+        out["linked"].append({"supplier": supplier["name"], "opportunity_id": target["opportunity_id"],
+                              "task_id": target["task_id"], "event_id": target["event"]["event_id"]})
+
+    def pending(target: dict, supplier_name: str | None, expect: str) -> None:
+        out["pending_links"].append({"supplier": supplier_name, "expect": expect,
+                                     "opportunity_id": target["opportunity_id"], "task_id": target["task_id"],
+                                     "event_id": target["event"]["event_id"], "recorded_supplier": target["event"]["supplier"]})
+
+    # 相似供应商与曾用名
+    main = create("模拟电子包装")
+    create("模拟电子包装（深圳）", region="模拟地区 · 深圳", category="模拟品类 · 缓冲材料")
+    create("模拟电子包装（上海）", region="模拟地区 · 上海", category="模拟品类 · 缓冲材料")
+    create("Mock Electronics Packaging（模拟）", category="模拟品类 · 外贸代理")
+    renamed = create("华南精密模型厂（模拟）", category="模拟品类 · 手板模型")
+    renamed = edit(renamed, "renamed", name="华南精密模型（东莞）有限公司（模拟）",
+                   add_also_known_as=["华南精密模型制作"])
+    # 两条路径上已有的报价：供应方写法等于档案现名的直接关联
+    sim = create("模拟供应商")
+    existing = quote_events_of(center)
+    for index, target in enumerate(existing):
+        if target["event"]["supplier"] == "模拟供应商":
+            link(sim, f"existing-{index}", target)
+    # 联系记录：时刻都在过去，第二条关联到一条路径 A 的商机
+    opportunity_a = next((t["opportunity_id"] for t in out["linked"]), None)
+    contact(main, "1", at=_ago(days=9), note="首次外联")
+    contact(main, "2", method="phone", result="未接通，改约下周", evidence_ref=None, at=_ago(days=6),
+            opportunity_id=opportunity_a)
+    contact(main, "3", method="meeting", result="面谈：确认起订量 500", evidence_ref="会议纪要 m6-seed-mom-003",
+            at=_ago(days=2))
+    # 待关联的报价：各开一个新任务，不动 M5 预置的八个状态
+    run_ids = [run["run_id"] for run in wb.list_runs(limit=-1)]
+    used: set = set()
+    run_id, item, task = fresh_task(center.fs, run_ids, "procurement", used)
+    base_a = {"opportunity_id": None, "task_id": task["task_id"]}
+    quotes_a = [
+        record_event(center.fs, task, "quote", at=_ago(days=2), supplier="宁波鑫源包装（模拟）", spec="规格 A · 联验",
+                     quantity=200, unit_price=8.8, currency="USD", delivery_terms="FOB", moq=100,
+                     valid_until=_ago(days=-20)),
+        record_event(center.fs, task, "quote", at=_ago(days=1), supplier="华南精密模型厂（模拟）", spec="手板模型 · 联验",
+                     quantity=300),
+    ]
+    run_id, item, task = fresh_task(center.fs, run_ids, "creator", used)
+    base_b = {"opportunity_id": None, "task_id": task["task_id"]}
+    quotes_b = [
+        record_event(center.fs, task, "quote", at=_ago(days=3), supplier="义乌创想工艺品（模拟）", spec="收纳袋 · 联验",
+                     quantity=1000),
+        record_event(center.fs, task, "quote", at=_ago(days=2), supplier="未建档供应方（模拟）", spec="定制钥匙扣 · 联验",
+                     quantity=500, unit_price=2.4, currency="CNY", delivery_terms="EXW"),
+    ]
+    events = {(t["task_id"], t["event"]["event_id"]): t for t in quote_events_of(center)}
+    create("宁波鑫源包装（模拟）", category="模拟品类 · 包装")
+    create("义乌创想工艺品（模拟）", category="模拟品类 · 工艺品")
+    for base, quotes in ((base_a, quotes_a), (base_b, quotes_b)):
+        for quote in quotes:
+            target = events[(base["task_id"], quote["event_id"])]
+            supplier = next((name for name in out["suppliers"] if name == target["event"]["supplier"]), None)
+            if supplier == "华南精密模型厂（模拟）":
+                pending(target, "华南精密模型（东莞）有限公司（模拟）", "200：靠曾用名关联")
+            elif supplier is None:
+                pending(target, None, "422 supplier_mismatch：未建档的供应方")
+            else:
+                pending(target, supplier, "200")
+    # 分页用
+    for n in range(1, 31):
+        create(f"模拟联验供应商 {n:03d}", category=f"模拟品类 {n % 5}", region=f"模拟地区 {n % 7}")
+    out["contacts"] = 3
+    out["supplier_total"] = len(out["suppliers"])
+    return out
+
+
+def seed_resource_center(db_path: Path, *, inputs_dir: Path | None = None) -> dict:
+    """给 replay_seed 造出的已有隔离库追加 M6 资源中心数据（先 replay_seed、再本命令；实例须先停止）。
+
+    库里没有 M5 模拟来源时拒绝写入：本命令只认本脚本造出的隔离库，不碰任何运营库。
+    """
+    if not db_path.is_file():
+        raise FileNotFoundError(f"{db_path} 不存在：只给已造好的隔离库追加，新建请用 replay_seed --resource-center")
+    try:
+        extra: tuple[Path, ...] = ()
+        if inputs_dir is not None:
+            inputs_dir.resolve().relative_to(REPO)
+    except ValueError:
+        extra = (inputs_dir.resolve(),)
+    wb = WorkbenchStore(db_path, REPO, replay_only=True, extra_roots=extra)
+    try:
+        from api.opportunities import OpportunityCenter
+
+        center = OpportunityCenter(wb)
+        sources = {source["source_id"] for source in wb.list_sources()}
+        if not sources & {SIM_PROCUREMENT_SOURCE, SIM_CREATOR_SOURCE}:
+            raise PermissionError("这个库不是 replay_seed 造出的隔离库（没有 M5 模拟来源）：拒绝写入")
+        return seed_resource_data(wb, center)
     finally:
         wb.close()
 
@@ -362,18 +542,27 @@ def seed_opportunity_center(db_path: Path, *, inputs_dir: Path, procurement: int
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m api.tests.replay_seed",
-        description="给一个空的隔离工作台造 M5 联调数据（离线；只经既有业务层写入；库文件已存在则拒绝）")
-    parser.add_argument("db_path", type=Path, help="隔离工作台库文件（须不存在；其所在目录可以不存在）")
-    parser.add_argument("--inputs-dir", type=Path, required=True,
-                        help="合成模拟文件的存放目录（应是不入库的隔离目录，如 data/ui2-m5/isolated/sim）")
+        description="给隔离工作台造联调数据（离线；只经既有业务层写入）。M5：库须不存在；"
+                    "M6 追加：--resource-center 且不带 --inputs-dir，给已造好的隔离库补资源中心数据")
+    parser.add_argument("db_path", type=Path, help="隔离工作台库文件（M5 造数须不存在；M6 追加须已存在）")
+    parser.add_argument("--inputs-dir", type=Path,
+                        help="合成模拟文件的存放目录（应是不入仓库的隔离目录，如 data/ui2-m6/isolated/sim）")
+    parser.add_argument("--resource-center", action="store_true",
+                        help="M6：造资源中心数据（供应商、联系记录、报价关联）。不带 --inputs-dir 时只做追加")
     args = parser.parse_args(argv)
+    if not args.resource_center and args.inputs_dir is None:
+        parser.error("M5 造数需要 --inputs-dir；只追加资源中心数据请用 --resource-center 且不带 --inputs-dir")
     try:
         import tests.offline_guard as guard
 
         guard.install()
     except ImportError:  # 从仓库根目录以外启动时没有 tests 包：造数本身只用回放文件，不依赖网络
         pass
-    result = seed_opportunity_center(args.db_path.resolve(), inputs_dir=args.inputs_dir.resolve())
+    if args.resource_center and args.inputs_dir is None:
+        result = seed_resource_center(args.db_path.resolve())
+    else:
+        result = seed_opportunity_center(args.db_path.resolve(), inputs_dir=args.inputs_dir.resolve(),
+                                         resource_center=args.resource_center)
     print(json.dumps(result, ensure_ascii=False, indent=1))
     return 0
 
@@ -389,8 +578,9 @@ def seed_recorded(wb: WorkbenchStore, *, prefix: str = "M5 录制回放") -> dic
     }
 
 
-__all__ = ["SIM_PROCUREMENT_SOURCE", "SIM_CREATOR_SOURCE", "SIM_NOTE", "A_PAST_DAYS", "B_PAST_DAYS",
-           "run_scout", "save_w3_baselines",
+__all__ = ["SIM_PROCUREMENT_SOURCE", "SIM_CREATOR_SOURCE", "SIM_NOTE", "RESOURCE_NOTE", "A_PAST_DAYS", "B_PAST_DAYS",
+           "run_scout", "save_w3_baselines", "fresh_task", "quote_events_of", "seed_resource_data",
+           "seed_resource_center",
            "write_simulated_inputs", "register_simulated_sources", "seed_recorded", "pick_openable", "open_task",
            "record_event", "preset_validation_states", "seed_opportunity_center"]
 

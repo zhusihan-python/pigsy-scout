@@ -27,6 +27,23 @@ import {
   type ScheduleView,
   type ScoutDraft,
 } from '@/api'
+import {
+  SUPPLIER_READONLY_NOTE,
+  SUPPLIER_UNWIRED_NOTE,
+  contactBody,
+  quoteLinkBody,
+  supplierBody,
+  supplierEditBody,
+  type AdminSupplierDetail,
+  type AdminSupplierWriteResult,
+  type ContactDraft,
+  type QuoteLink,
+  type SupplierCenterApi,
+  type SupplierDraft,
+  type SupplierEnvelope,
+  type SupplierQuery,
+  type SupplierWrite,
+} from '@/api/suppliers'
 
 // 查询键一律以数据模式开头：演示与真实的同一页面不共用缓存
 
@@ -502,4 +519,148 @@ export function useScoutActions(mode: DataMode, id: string) {
     clearAccepted: () => setAcceptedRunId(null),
     runNow,
   }
+}
+
+// ===== M6 资源中心（契约 v1 的客户端形状与载荷见 api/suppliers.ts，live 绑定在 live.ts）=====
+
+/** 供应商列表；筛选与翻页期间保留上一批数据，但不跨数据模式 */
+export function useSuppliers(mode: DataMode, query: SupplierQuery, enabled = true) {
+  return useQuery({
+    queryKey: ['suppliers', mode, query],
+    queryFn: ({ signal }) => apiFor(mode).suppliers!.list(query, signal),
+    enabled: enabled && apiFor(mode).suppliers !== undefined,
+    placeholderData: (previous, previousQuery) => sameMode(mode, previous, previousQuery),
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** 供应商详情：抽屉与编辑页按 id 读取，不依赖当前页；404 由页面按「缺失」展示 */
+export function useSupplierDetail(mode: DataMode, id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['supplier-detail', mode, id],
+    queryFn: () => apiFor(mode).suppliers!.detail(id!),
+    enabled: !!id && enabled && apiFor(mode).suppliers !== undefined,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+export interface SupplierAccess {
+  client: SupplierCenterApi | undefined
+  /** 实例明确开放管理（capability.write_enabled）：可新建、编辑、登记与关联 */
+  writable: boolean
+  /** 示例数据构建的演示样例：只读 */
+  samples: boolean
+  /** 能否读取列表与详情 */
+  readable: boolean
+  /** 管理能力读取中 / 读取失败（只在管理实例出现） */
+  settling: boolean
+  failed: boolean
+  error: unknown
+  retry: () => void
+  origin: 'replay' | 'workbench' | null
+  /** 服务端给出的未开放管理原因（原因码与说明）；没有则为 null */
+  reason: string | null
+  /** 不可读取时的说明：按情形给出，任何情形下都不显示档案 */
+  note: string
+}
+
+/**
+ * 资源中心的读取范围。示例数据构建的演示模式带只读样例；真实模式须明确开放管理才读取管理库里的档案，
+ * 管理禁用与冻结快照都只给说明、不发请求。能力读取失败时整页报错，不悄悄回退。
+ */
+export function useSupplierAccess(mode: DataMode): SupplierAccess {
+  const capability = useAdminCapability(mode)
+  const client = apiFor(mode).suppliers
+  const admin = apiFor(mode).manage !== undefined
+  const writable = client !== undefined && admin && capability.data?.write_enabled === true
+  const samples = client !== undefined && !admin
+  const settling = admin && capability.isPending
+  const failed = admin && capability.isError
+  const cap = capability.data
+  const reason = admin && cap && !cap.write_enabled ? [cap.reason_code, cap.reason].filter(Boolean).join('：') || null : null
+  let note: string
+  if (client === undefined) {
+    // 示例数据构建的真实模式一律未配置；live 传输下真实模式未绑定、演示模式没有样例
+    note =
+      TRANSPORT === 'mock'
+        ? '当前为示例数据构建，未配置真实数据来源；本页不以示例数据代替。'
+        : mode === 'demo'
+          ? '演示数据未提供供应商样例：本页不读取、不显示供应商档案。'
+          : SUPPLIER_UNWIRED_NOTE
+  } else note = SUPPLIER_READONLY_NOTE
+  return {
+    client,
+    writable,
+    samples,
+    readable: (samples || writable) && !settling && !failed,
+    settling,
+    failed,
+    error: capability.error,
+    retry: () => void capability.refetch(),
+    origin: writable ? (cap?.replay_only ? 'replay' : 'workbench') : null,
+    reason,
+    note,
+  }
+}
+
+/**
+ * 按意图分配幂等键：同一份载荷的重送复用上次的键（网络失败后是否已到达服务端未知，重放返回原记录）；
+ * 载荷变了（包括冲突后换用新版本）就是新的意图，换新键。
+ */
+function useIntentKey() {
+  const intent = useRef<{ digest: string; key: string } | null>(null)
+  return (payload: unknown): string => {
+    const digest = JSON.stringify(payload)
+    if (intent.current?.digest !== digest) intent.current = { digest, key: newIdempotencyKey() }
+    return intent.current.key
+  }
+}
+
+/** 页面提交的写入意图：草稿、读到的版本与操作人；幂等键由钩子按意图内容分配，页面不碰 */
+type SupplierIntent = Omit<SupplierWrite, 'idempotency_key'>
+
+/** 供应商的写操作：成功后把写入结果里的详情写回缓存（与详情读取同一形状），列表回到服务状态；挂起期间的重复点击只发一次 */
+function useSupplierWrite<TVars extends SupplierIntent>(
+  mode: DataMode,
+  write: (vars: TVars & SupplierWrite) => Promise<SupplierEnvelope<AdminSupplierWriteResult>>,
+) {
+  const client = useQueryClient()
+  const keyFor = useIntentKey()
+  return useAdminMutation<SupplierEnvelope<AdminSupplierWriteResult>, TVars>(
+    (vars) => write({ ...vars, idempotency_key: keyFor(vars) }),
+    [['suppliers', mode]],
+    (result) =>
+      void client.setQueryData<SupplierEnvelope<AdminSupplierDetail>>(['supplier-detail', mode, result.data.supplier.supplier_id], {
+        data: result.data.supplier,
+        meta: result.meta,
+      }),
+  )
+}
+
+export function useCreateSupplier(mode: DataMode) {
+  return useSupplierWrite<SupplierIntent & { draft: SupplierDraft }>(mode, ({ draft, operator, idempotency_key }) =>
+    apiFor(mode).suppliers!.create(supplierBody(draft, { idempotency_key, operator })),
+  )
+}
+
+/** 编辑档案：vars.version 是表单读到的档案版本，过期返回 409 version_conflict；换了版本就是新的意图，换新幂等键 */
+export function useEditSupplier(mode: DataMode, id: string) {
+  return useSupplierWrite<SupplierIntent & { draft: SupplierDraft; version: number }>(mode, ({ draft, version, operator, idempotency_key }) =>
+    apiFor(mode).suppliers!.edit(id, supplierEditBody(draft, { idempotency_key, operator, expected_version: version })),
+  )
+}
+
+export function useAppendContact(mode: DataMode, id: string) {
+  return useSupplierWrite<SupplierIntent & { draft: ContactDraft; version: number }>(mode, ({ draft, version, operator, idempotency_key }) =>
+    apiFor(mode).suppliers!.appendContact(id, contactBody(draft, { idempotency_key, operator, expected_version: version })),
+  )
+}
+
+/** 关联已有报价：指向 M5 报价事件，带档案当前版本；能否关联由服务端校验 */
+export function useLinkQuote(mode: DataMode, id: string) {
+  return useSupplierWrite<SupplierIntent & { link: QuoteLink; version: number }>(mode, ({ link, version, operator, idempotency_key }) =>
+    apiFor(mode).suppliers!.linkQuote(id, quoteLinkBody(link, { idempotency_key, operator, expected_version: version })),
+  )
 }

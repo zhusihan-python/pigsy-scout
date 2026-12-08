@@ -338,6 +338,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Suppliers */
+        get: operations["admin_suppliers_api_v1_admin_suppliers_get"];
+        put?: never;
+        /**
+         * Admin Supplier Create
+         * @description 新建供应商档案。名称规范化后与已有供应商的现名或别名相同返回 409 duplicate_supplier；
+         *     similar 给出名称相似的其他供应商，只是提示，不会合并。
+         */
+        post: operations["admin_supplier_create_api_v1_admin_suppliers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/suppliers/{supplier_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Supplier Detail */
+        get: operations["admin_supplier_detail_api_v1_admin_suppliers__supplier_id__get"];
+        put?: never;
+        /**
+         * Admin Supplier Edit
+         * @description 编辑档案：六个字段整体替换，须带 expected_version。改名时旧名自动保留为别名；可追加别名。
+         */
+        post: operations["admin_supplier_edit_api_v1_admin_suppliers__supplier_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/suppliers/{supplier_id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Supplier Contact
+         * @description 追加一条联系记录（仅人工登记：不写验证事件，不改变两项业务指标）。联系时间晚于提交时刻返回
+         *     422 future_contact_time；关联的商机不属于本工作台返回 404。
+         */
+        post: operations["admin_supplier_contact_api_v1_admin_suppliers__supplier_id__contacts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/suppliers/{supplier_id}/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Supplier Quote Link
+         * @description 把当前工作台已有的一条 M5 报价事件关联到该供应商。依次核对商机、任务、事件、数据类别与供应方写法
+         *     （不属于该商机 404；不是报价 422 event_not_quote；供应方写法与现名及别名都不一致 422 supplier_mismatch）；
+         *     一条报价只能关联一家供应商，重复关联 409 quote_already_linked。不新建、不修改验证事件。
+         */
+        post: operations["admin_supplier_quote_link_api_v1_admin_suppliers__supplier_id__quotes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -541,6 +627,331 @@ export interface components {
             /** Schedule Enabled */
             schedule_enabled: number;
             /** Total */
+            total: number;
+        };
+        /**
+         * AdminSupplier
+         * @description 供应商摘要（列表项）。
+         */
+        AdminSupplier: {
+            /** Category */
+            category: string | null;
+            /**
+             * Contact Count
+             * @description 联系记录总数
+             */
+            contact_count: number;
+            /**
+             * Contact Method
+             * @description 联系方式；只出现在管理接口的响应里
+             */
+            contact_method: string | null;
+            /** Contact Person */
+            contact_person: string | null;
+            /** Created At */
+            created_at: string;
+            /**
+             * Name
+             * @description 现名
+             */
+            name: string;
+            /**
+             * Quote Count
+             * @description 已关联的报价事件数
+             */
+            quote_count: number;
+            /** Region */
+            region: string | null;
+            /**
+             * Supplier Id
+             * @description 稳定 ID，以 sup- 开头；改名与重启都不变
+             */
+            supplier_id: string;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Version
+             * @description 当前版本：每次写入（编辑、联系记录、报价关联）加 1
+             */
+            version: number;
+        };
+        /**
+         * AdminSupplierContact
+         * @description 一条人工登记的联系记录；不计入任何业务指标。
+         */
+        AdminSupplierContact: {
+            /**
+             * At
+             * @description 联系发生时刻，UTC
+             */
+            at: string;
+            /**
+             * Contact Id
+             * @description 稳定 ID，以 sct- 开头
+             */
+            contact_id: string;
+            /**
+             * Contact Person
+             * @description 本次联系的对方联系人；未填时沿用档案联系人
+             */
+            contact_person: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处；没有就为 null
+             */
+            evidence_ref: string | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "email" | "phone" | "chat" | "meeting" | "other";
+            /** Method Label */
+            method_label: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Opportunity Id
+             * @description 关联的商机；未关联为 null
+             */
+            opportunity_id: string | null;
+            /**
+             * Opportunity Title
+             * @description 关联时留存的商机标题；以 M5 详情为现行值
+             */
+            opportunity_title: string | null;
+            /** Path Type */
+            path_type: string | null;
+            /** Recorded At */
+            recorded_at: string;
+            /** Recorded By */
+            recorded_by: string;
+            /** Result */
+            result: string;
+        };
+        /** AdminSupplierDetail */
+        AdminSupplierDetail: {
+            /**
+             * Also Known As
+             * @description 别名与曾用名：报价上的供应方写法与现名或其中一项一致才能关联；只增不减
+             */
+            also_known_as: string[];
+            /** Category */
+            category: string | null;
+            /**
+             * Contact Count
+             * @description 联系记录总数
+             */
+            contact_count: number;
+            /**
+             * Contact Method
+             * @description 联系方式；只出现在管理接口的响应里
+             */
+            contact_method: string | null;
+            /** Contact Person */
+            contact_person: string | null;
+            /**
+             * Contacts
+             * @description 最近 50 条联系记录，新在前
+             */
+            contacts: components["schemas"]["AdminSupplierContact"][];
+            /** Created At */
+            created_at: string;
+            /**
+             * Name
+             * @description 现名
+             */
+            name: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Quote Count
+             * @description 已关联的报价事件数
+             */
+            quote_count: number;
+            /**
+             * Quotes
+             * @description 最近 50 条已关联报价，新在前
+             */
+            quotes: components["schemas"]["AdminSupplierQuote"][];
+            /** Region */
+            region: string | null;
+            /**
+             * Supplier Id
+             * @description 稳定 ID，以 sup- 开头；改名与重启都不变
+             */
+            supplier_id: string;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Version
+             * @description 当前版本：每次写入（编辑、联系记录、报价关联）加 1
+             */
+            version: number;
+        };
+        /** AdminSupplierDetailEnvelope */
+        AdminSupplierDetailEnvelope: {
+            data: components["schemas"]["AdminSupplierDetail"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /**
+         * AdminSupplierQuote
+         * @description 一条已关联的 M5 报价事件。报价内容取自事件本身，事件上没有的值保留为 null。
+         */
+        AdminSupplierQuote: {
+            /** Currency */
+            currency: string | null;
+            /** Delivery Terms */
+            delivery_terms: string | null;
+            /**
+             * Event Id
+             * @description M5 报价事件的 event_id
+             */
+            event_id: string;
+            /** Evidence Ref */
+            evidence_ref: string;
+            /**
+             * Link Id
+             * @description 关联记录的稳定 ID，以 slk- 开头
+             */
+            link_id: string;
+            /**
+             * Linked At
+             * @description 关联登记时刻
+             */
+            linked_at: string;
+            /** Linked By */
+            linked_by: string;
+            /** Moq */
+            moq: number | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Opportunity Id
+             * @description 报价所在的商机（M5 商机中心）
+             */
+            opportunity_id: string;
+            /**
+             * Opportunity Title
+             * @description 关联时留存的商机标题；以 M5 详情为现行值
+             */
+            opportunity_title: string;
+            /**
+             * Path Type
+             * @description procurement 路径 A / creator 路径 B
+             */
+            path_type: string;
+            /**
+             * Quantity
+             * @description 固定数量；报价给的是区间时为 null
+             */
+            quantity: number | null;
+            /** Quantity High */
+            quantity_high: number | null;
+            /** Quantity Low */
+            quantity_low: number | null;
+            /**
+             * Quoted At
+             * @description 报价发生时刻，UTC
+             */
+            quoted_at: string;
+            /**
+             * Recorded Supplier
+             * @description 报价事件上登记的供应方写法（历史身份，原样保留）
+             */
+            recorded_supplier: string;
+            /** Spec */
+            spec: string;
+            /**
+             * Task Id
+             * @description 报价所属的验证任务
+             */
+            task_id: number;
+            /** Unit Price */
+            unit_price: number | null;
+            /**
+             * Valid Until
+             * @description 报价有效期；未给为 null
+             */
+            valid_until: string | null;
+        };
+        /** AdminSupplierRef */
+        AdminSupplierRef: {
+            /** Name */
+            name: string;
+            /** Supplier Id */
+            supplier_id: string;
+        };
+        /**
+         * AdminSupplierWrite
+         * @description 一次写入的登记记录；replayed 为 true 表示这次请求是幂等重放，没有再次执行。
+         */
+        AdminSupplierWrite: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "edit" | "contact" | "quote_link";
+            /** Operator */
+            operator: string;
+            /** Record Id */
+            record_id: string;
+            /** Recorded At */
+            recorded_at: string;
+            /** Replayed */
+            replayed: boolean;
+            /** Supplier Id */
+            supplier_id: string;
+            /**
+             * Target Id
+             * @description 联系记录或报价关联的 ID；建档与编辑为 null
+             */
+            target_id: string | null;
+        };
+        /** AdminSupplierWriteResult */
+        AdminSupplierWriteResult: {
+            /**
+             * Similar
+             * @description 名称相似的其他供应商（至多 10 家）：只是提示，不会自动合并或阻止
+             */
+            similar: components["schemas"]["AdminSupplierRef"][];
+            /** @description 写入后的档案详情（含新 version） */
+            supplier: components["schemas"]["AdminSupplierDetail"];
+            write: components["schemas"]["AdminSupplierWrite"];
+        };
+        /** AdminSupplierWriteResultEnvelope */
+        AdminSupplierWriteResultEnvelope: {
+            data: components["schemas"]["AdminSupplierWriteResult"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** AdminSuppliers */
+        AdminSuppliers: {
+            data: components["schemas"]["AdminSuppliersData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** AdminSuppliersData */
+        AdminSuppliersData: {
+            /** Items */
+            items: components["schemas"]["AdminSupplier"][];
+            /**
+             * Order
+             * @enum {string}
+             */
+            order: "asc" | "desc";
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Q */
+            q: string | null;
+            /**
+             * Sort
+             * @enum {string}
+             */
+            sort: "name" | "updated_at" | "created_at";
+            /**
+             * Total
+             * @description 全部命中项数，不受分页影响
+             */
             total: number;
         };
         /**
@@ -2824,6 +3235,186 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** SupplierContactBody */
+        SupplierContactBody: {
+            /**
+             * At
+             * @description 联系发生时刻，带时区的 ISO 8601；缺省为提交时刻。晚于提交时刻返回 422 future_contact_time
+             */
+            at?: string | null;
+            /**
+             * Contact Person
+             * @description 本次联系的对方联系人；缺省沿用档案联系人
+             */
+            contact_person?: string | null;
+            /**
+             * Evidence Ref
+             * @description 证据出处：邮件、聊天记录、通话记录等可追溯的引用；没有就留空
+             */
+            evidence_ref?: string | null;
+            /**
+             * Expected Version
+             * @description 提交方读到的供应商版本（详情的 version，从未改过为 1）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Method
+             * @description 联系方式：email 邮件 / phone 电话 / chat 即时通讯或站内信 / meeting 会面 / other 其他
+             * @enum {string}
+             */
+            method: "email" | "phone" | "chat" | "meeting" | "other";
+            /** Note */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Opportunity Id
+             * @description 关联的已有商机（可选）；须是当前工作台的商机，否则 404
+             */
+            opportunity_id?: string | null;
+            /**
+             * Result
+             * @description 联系结果
+             */
+            result: string;
+        };
+        /** SupplierCreateBody */
+        SupplierCreateBody: {
+            /**
+             * Category
+             * @description 品类
+             */
+            category: string | null;
+            /**
+             * Contact Method
+             * @description 联系方式；不会进入日志与错误文案
+             */
+            contact_method: string | null;
+            /**
+             * Contact Person
+             * @description 联系人
+             */
+            contact_person: string | null;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Name
+             * @description 供应商名称（现名）。规范化（全半角归一、去首尾空白、不区分大小写）后不得与已有供应商的现名或别名相同
+             */
+            name: string;
+            /**
+             * Notes
+             * @description 备注
+             */
+            notes: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Region
+             * @description 地区
+             */
+            region: string | null;
+        };
+        /** SupplierEditBody */
+        SupplierEditBody: {
+            /**
+             * Add Also Known As
+             * @description 要追加的别名（报价单等材料上的其他写法）。只增不减；规范化后不得是别家供应商的现名或别名
+             */
+            add_also_known_as?: string[] | null;
+            /**
+             * Category
+             * @description 品类
+             */
+            category: string | null;
+            /**
+             * Contact Method
+             * @description 联系方式；不会进入日志与错误文案
+             */
+            contact_method: string | null;
+            /**
+             * Contact Person
+             * @description 联系人
+             */
+            contact_person: string | null;
+            /**
+             * Expected Version
+             * @description 提交方读到的供应商版本（详情的 version，从未改过为 1）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Name
+             * @description 供应商名称（现名）。规范化（全半角归一、去首尾空白、不区分大小写）后不得与已有供应商的现名或别名相同
+             */
+            name: string;
+            /**
+             * Notes
+             * @description 备注
+             */
+            notes: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Region
+             * @description 地区
+             */
+            region: string | null;
+        };
+        /** SupplierQuoteLinkBody */
+        SupplierQuoteLinkBody: {
+            /**
+             * Event Id
+             * @description M5 报价事件的 event_id：M5 详情 timeline 里 event_type 为 quote 的条目
+             */
+            event_id: string;
+            /**
+             * Expected Version
+             * @description 提交方读到的供应商版本（详情的 version，从未改过为 1）；与当前版本不一致返回 409 version_conflict，请重新读取详情后再操作
+             */
+            expected_version: number;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只执行一次，重放返回原写入记录（replayed=true）；同键不同内容返回 409。一次新的意图必须换键
+             */
+            idempotency_key: string;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Opportunity Id
+             * @description 报价所在的商机 id（M5 商机中心的 id）
+             */
+            opportunity_id: string;
+            /**
+             * Task Id
+             * @description 报价所属的验证任务：M5 详情 timeline 里该报价条目的 task_id
+             */
+            task_id: number;
+        };
         /** Task */
         Task: {
             /** Due Date */
@@ -4624,6 +5215,471 @@ export interface operations {
             };
             /** @description 路径或资源不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_suppliers_api_v1_admin_suppliers_get: {
+        parameters: {
+            query?: {
+                /** @description 关键词：名称、别名、品类、地区、联系人或备注包含的文本，不区分大小写；不含联系方式 */
+                q?: string | null;
+                /** @description 页码，从 1 开始；越界返回空列表 */
+                page?: number;
+                /** @description 每页条数 */
+                page_size?: number;
+                /** @description 主排序字段（name 按规范化名称）；相同时按 supplier_id 升序 */
+                sort?: "name" | "updated_at" | "created_at";
+                /** @description 排序方向；降序时并列项仍按 supplier_id 升序 */
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSuppliers"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_supplier_create_api_v1_admin_suppliers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupplierWriteResultEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_supplier_detail_api_v1_admin_suppliers__supplier_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 供应商 id */
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupplierDetailEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_supplier_edit_api_v1_admin_suppliers__supplier_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 供应商 id */
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierEditBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupplierWriteResultEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_supplier_contact_api_v1_admin_suppliers__supplier_id__contacts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 供应商 id */
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierContactBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupplierWriteResultEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_supplier_quote_link_api_v1_admin_suppliers__supplier_id__quotes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 供应商 id */
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierQuoteLinkBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupplierWriteResultEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 版本冲突（version_conflict）/ 同名或名称已被占用（duplicate_supplier、name_taken）/ 报价已关联（quote_already_linked）/ 幂等键已绑定另一种请求内容（idempotency_payload_mismatch） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

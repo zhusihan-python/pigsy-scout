@@ -4,6 +4,7 @@
 import type { components } from './schema.d.ts'
 import type { AdminApi } from './manage'
 import type { OpportunityCenterApi } from './opportunity-center'
+import type { SupplierCenterApi } from './suppliers'
 
 export type Health = components['schemas']['Health']
 export type Meta = components['schemas']['Meta']
@@ -158,6 +159,8 @@ export interface Api {
   readonly manage?: AdminApi
   /** 仅真实模式提供（api/opportunity-center.ts）；能否使用由运行时的 capability.write_enabled 决定，未开放时页面保持只读 */
   readonly opportunityCenter?: OpportunityCenterApi
+  /** 演示样例（mock 传输）与真实模式提供（api/suppliers.ts，契约 v1；真实模式的 live 绑定在 live.ts） */
+  readonly suppliers?: SupplierCenterApi
 }
 
 export const isRealOverview = (data: OverviewData | RealOverviewData): data is RealOverviewData => 'data_origin' in data
