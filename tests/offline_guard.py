@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import ipaddress
 import os
 import socket
@@ -23,6 +24,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 ENV_ALLOW = "PIGSY_TESTS_ALLOW_EXTERNAL_NETWORK"
+_BYPASS_KEYS = frozenset({"no", "no_proxy"})
 attempts: list[str] = []
 _lock = threading.Lock()
 _installed = False
@@ -30,17 +32,42 @@ _originals: dict[str, object] = {}
 proxy_ports: frozenset[int] = frozenset()
 
 
-def _system_proxy_ports() -> frozenset[int]:
+def _extract_proxy_ports(proxies: Mapping[str, str]) -> frozenset[int]:
     ports: set[int] = set()
-    try:
-        proxies = _originals.get("getproxies", urllib.request.getproxies)()
-    except Exception:  # noqa: BLE001 - 读不到系统代理配置时按没有处理
-        return frozenset()
-    for address in proxies.values():
+    for scheme, address in proxies.items():
+        if str(scheme).strip().lower() in _BYPASS_KEYS:
+            continue
+        if not isinstance(address, str):
+            continue
+        text = address.strip()
+        if not text:
+            continue
         try:
-            ports.add(int(urlsplit(address if "://" in address else "http://" + address).port))
+            port = urlsplit(text if "://" in text else "http://" + text).port
         except ValueError:
             continue
+        if port:
+            ports.add(port)
+    return frozenset(ports)
+
+
+def _system_proxy_ports() -> frozenset[int]:
+    ports: set[int] = set()
+    getproxies = _originals.get("getproxies", urllib.request.getproxies)
+    sources = [getproxies]
+    # 环境变量含 no_proxy 时 urllib.request.getproxies() 会短路跳过平台系统代理；
+    # 同时显式读取环境代理与平台系统代理，避免绕行列表或入口提前替换 getproxies 掩盖真实代理端口。
+    for name in ("getproxies_environment", "getproxies_macosx_sysconf", "getproxies_registry"):
+        getter = getattr(urllib.request, name, None)
+        if getter is not None and getter is not getproxies:
+            sources.append(getter)
+    for getter in sources:
+        try:
+            proxies = getter()
+        except Exception:  # noqa: BLE001 - 读不到系统代理配置时按没有处理
+            continue
+        if isinstance(proxies, Mapping):
+            ports.update(_extract_proxy_ports(proxies))
     return frozenset(ports)
 
 

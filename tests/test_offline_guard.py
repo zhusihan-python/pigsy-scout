@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import http.server
+import os
 import socket
+import subprocess
+import sys
 import threading
 import unittest
+from unittest import mock
 import urllib.request
 
 from tests import offline_guard
@@ -57,8 +61,12 @@ class OfflineGuardTests(unittest.TestCase):
         self.assertEqual(urllib.request.getproxies(), {})
         self.assertEqual(offline_guard.proxy_ports, self._proxy_ports)
         for port in self._proxy_ports:
-            with self.subTest(port=port), self.assertRaises(ExternalNetworkBlocked):
-                socket.create_connection(("127.0.0.1", port), timeout=5)
+            with (
+                self.subTest(port=port),
+                self.assertRaises(ExternalNetworkBlocked),
+                socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock,
+            ):
+                sock.connect(("127.0.0.1", port))
         self.assertEqual(len(offline_guard.attempts), max(len(self._proxy_ports), 0))
 
     def test_urllib_to_external_hosts_is_blocked_even_with_a_system_proxy(self):
@@ -88,6 +96,93 @@ class OfflineGuardTests(unittest.TestCase):
             with urllib.request.urlopen(f"http://{host}:{port}/", timeout=5) as resp:
                 self.assertEqual(resp.read(), b"ok")
         self.assertEqual(offline_guard.attempts, [])
+
+    def test_extract_proxy_ports_skips_bypass_list_and_missing_ports(self):
+        ports = offline_guard._extract_proxy_ports(
+            {
+                "no": "localhost,127.0.0.1,127.0.0.1:18081",
+                "NO_PROXY": "127.0.0.1:18082",
+                "http": "http://127.0.0.1",
+                "https": "https://127.0.0.1:",
+                "ftp": "http://127.0.0.1:badport",
+                "all": "http://127.0.0.1:18080",
+                "socks": "socks5://[::1]:1080",
+                "plain": "127.0.0.1:7890",
+                "empty": "   ",
+                "zero": "http://127.0.0.1:0",
+            }
+        )
+        self.assertEqual(ports, frozenset({18080, 1080, 7890}))
+
+    def test_no_proxy_env_does_not_crash_or_hide_real_proxies(self):
+        with mock.patch.dict(
+            os.environ,
+            {
+                "no_proxy": "localhost,127.0.0.1,127.0.0.1:18081",
+                "NO_PROXY": "*",
+                "http_proxy": "",
+                "https_proxy": "",
+                "HTTP_PROXY": "",
+                "HTTPS_PROXY": "",
+                "all_proxy": "",
+                "ALL_PROXY": "",
+            },
+            clear=False,
+        ):
+            ports_only_no_proxy = offline_guard._system_proxy_ports()
+        self.assertNotIn(18081, ports_only_no_proxy)
+        self.assertTrue(self._proxy_ports.issubset(ports_only_no_proxy))
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "no_proxy": "localhost,127.0.0.1,127.0.0.1:18081",
+                "NO_PROXY": "*",
+                "http_proxy": "http://127.0.0.1:18080",
+                "https_proxy": "https://127.0.0.1",
+            },
+            clear=False,
+        ):
+            ports = offline_guard._system_proxy_ports()
+        self.assertIn(18080, ports)
+        self.assertNotIn(18081, ports)
+        self.assertTrue(self._proxy_ports.issubset(ports))
+
+    def test_fresh_process_with_no_proxy_installs_and_blocks_real_proxy(self):
+        env = dict(os.environ)
+        env.pop(offline_guard.ENV_ALLOW, None)
+        env["no_proxy"] = "localhost,127.0.0.1,127.0.0.1:18081"
+        env["NO_PROXY"] = "localhost,127.0.0.1"
+        env["http_proxy"] = "http://127.0.0.1:18080"
+        env["https_proxy"] = "https://127.0.0.1"
+        expected_ports = sorted(self._proxy_ports | {18080})
+        code = (
+            "import socket\n"
+            "from tests import offline_guard\n"
+            "assert offline_guard.install()\n"
+            f"expected = {expected_ports!r}\n"
+            "for p in expected:\n"
+            "    assert p in offline_guard.proxy_ports, (p, offline_guard.proxy_ports)\n"
+            "assert 18081 not in offline_guard.proxy_ports, offline_guard.proxy_ports\n"
+            "for p in expected:\n"
+            "    try:\n"
+            "        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:\n"
+            "            sock.connect(('127.0.0.1', p))\n"
+            "    except offline_guard.ExternalNetworkBlocked:\n"
+            "        pass\n"
+            "    else:\n"
+            "        raise AssertionError(f'proxy port {p} was not blocked')\n"
+        )
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        proc = subprocess.run(
+            [sys.executable, "-W", "error::ResourceWarning", "-c", code],
+            cwd=repo_root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
 if __name__ == "__main__":

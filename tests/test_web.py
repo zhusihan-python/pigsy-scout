@@ -658,9 +658,10 @@ class StartupEntry(unittest.TestCase):
     def test_open_server_reports_before_listening(self):
         root = self.copy_root()
         (root / "web-demo" / "snapshot-web-demo.json").unlink()
+        wb = self.base / "open-server.sqlite"
         with self.assertRaises(WebStoreError):
-            web.open_server(0, ROOT, root=root)
-        server, store = web.open_server(0, ROOT, root=DEMO)
+            web.open_server(0, ROOT, root=root, workbench_db=wb)
+        server, store = web.open_server(0, ROOT, root=DEMO, workbench_db=wb)
         try:
             self.assertEqual(store.startup_report, {"fatal": [], "optional": []})
             self.assertEqual(server.server_address[0], "127.0.0.1")

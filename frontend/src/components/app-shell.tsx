@@ -1,4 +1,4 @@
-import { Component, useEffect, useState, type ReactNode } from 'react'
+import { Component, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, isRouteErrorResponse, useLocation, useRouteError } from 'react-router'
 import {
@@ -23,6 +23,7 @@ import { apiStatusText, useHealth, useLegacyUrl, useNetworkFailure } from '@/hoo
 import { MetaProvider, useMeta } from '@/meta-context'
 import { useDataMode, useSwitchDataMode, withMode } from '@/data-mode'
 import { adminBadgeName, adminModeLabel } from '@/api'
+import { ERROR_PAGE_TITLE, hasRouteDrawer, normalizePathname, resolvePageTitle } from '@/route-meta'
 
 interface NavItem {
   to: string
@@ -64,6 +65,39 @@ export const NAV: NavGroup[] = [
 
 export const WIP_PAGES: Record<string, { title: string; note: string }> = {}
 
+function isPlainPrimaryClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey
+}
+
+function isFormInputControl(element: HTMLElement): boolean {
+  if (element.isContentEditable) return true
+  const tag = element.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+}
+
+function isMobileNavSheet(element: Element): boolean {
+  return element instanceof HTMLElement && element.dataset.navSheet === 'true'
+}
+
+function hasOpenContentDialog(): boolean {
+  for (const dialog of document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')) {
+    if (isMobileNavSheet(dialog)) continue
+    if (!dialog.hasAttribute('hidden') && !dialog.hasAttribute('data-closed')) return true
+  }
+  return false
+}
+
+/** 抽屉打开或表单输入已持有焦点时，主内容聚焦逻辑不抢焦点 */
+function shouldPreserveFocus(main: HTMLElement): boolean {
+  if (hasOpenContentDialog()) return true
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement)) return false
+  const activeDialog = active.closest('[role="dialog"], [role="alertdialog"]')
+  if (activeDialog && !isMobileNavSheet(activeDialog)) return true
+  if (main.contains(active) && isFormInputControl(active)) return true
+  return false
+}
+
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const mode = useDataMode()
   return (
@@ -81,7 +115,9 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                   <NavLink
                     to={{ pathname: item.to, search: withMode(mode) || undefined }}
                     end={item.to === '/'}
-                    onClick={onNavigate}
+                    onClick={(event) => {
+                      if (isPlainPrimaryClick(event)) onNavigate?.()
+                    }}
                     className={({ isActive }) =>
                       `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-[#c9d4cd] hover:bg-[#2d3d36] hover:text-white focus-visible:outline-white ${
                         isActive ? 'bg-[#33473f] text-white' : ''
@@ -137,7 +173,7 @@ function LegacyLink() {
 
 const panelClass = 'flex w-52 shrink-0 flex-col bg-[#22302a] text-[#c9d4cd]'
 
-function SidebarContent({ onClose }: { onClose?: () => void }) {
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const health = useHealth()
   const failed = useNetworkFailure()
   const mode = useDataMode()
@@ -148,7 +184,7 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
         Pigsy Scout
       </div>
       <div className="px-2 pb-2">
-        <NavList onNavigate={onClose} />
+        <NavList onNavigate={onNavigate} />
       </div>
       <div className="mt-auto flex flex-col gap-1.5 border-t border-[#35453e] px-3.5 py-3 text-xs text-[#9fb0a7]">
         {TRANSPORT === 'live' ? (
@@ -166,14 +202,94 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
 
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [navFocusSeq, setNavFocusSeq] = useState(0)
   const location = useLocation()
+  const normalizedPath = normalizePathname(location.pathname)
+
+  const mainRef = useRef<HTMLElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const prevPathRef = useRef(normalizedPath)
+  const prevNavFocusSeqRef = useRef(0)
+  const locationKeyRef = useRef(location.key)
+  const menuOpenedKeyRef = useRef(location.key)
+  const suppressMenuReturnRef = useRef(false)
   const mode = useDataMode()
   const client = useQueryClient()
   useEffect(() => setMenuOpen(false), [location])
+
+  // 路由键写入 ref 早于 Base UI 关闭菜单时的回焦微任务，finalFocus 据此识别「因前进后退而关闭」
+  useLayoutEffect(() => {
+    locationKeyRef.current = location.key
+  }, [location.key])
+
+  // 按实际路由设置静态浏览器标题，支持前进后退与未知页，不拼接业务输入
+  useEffect(() => {
+    document.title = resolvePageTitle(location.pathname)
+  }, [location.pathname])
+
+  // 主页面切换或主动点击主导航项后，将焦点移入主内容区，后续 Tab 直接从主内容继续；
+  // 首次加载与同页查询参数变更（筛选、分页、模式、抽屉开合）不触发，抽屉或表单输入已获焦时不抢焦点
+  useEffect(() => {
+    const pathChanged = prevPathRef.current !== normalizedPath
+    const navTriggered = prevNavFocusSeqRef.current !== navFocusSeq
+    prevPathRef.current = normalizedPath
+    prevNavFocusSeqRef.current = navFocusSeq
+    if (!pathChanged && !navTriggered) return
+    // 目标页带抽屉深链时交给抽屉获焦
+    if (hasRouteDrawer(normalizedPath, location.search)) return
+
+    let cancelled = false
+    const main = mainRef.current
+    if (main && !shouldPreserveFocus(main)) {
+      main.focus({ preventScroll: true })
+      // 防止刚卸载的抽屉在清理微任务中把焦点拉回旧页壳层元素
+      queueMicrotask(() => {
+        if (cancelled) return
+        const currentMain = mainRef.current
+        if (!currentMain || shouldPreserveFocus(currentMain)) return
+        if (!currentMain.contains(document.activeElement)) {
+          currentMain.focus({ preventScroll: true })
+        }
+      })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [normalizedPath, location.search, navFocusSeq])
+
   // 切换数据模式后丢掉另一模式的详情缓存，切回来不会直接弹出旧模式的详情
   useEffect(() => {
     client.removeQueries({ queryKey: ['opportunity-detail'], predicate: (query) => query.queryKey[1] !== mode })
   }, [client, mode])
+
+  const openMenu = () => {
+    suppressMenuReturnRef.current = false
+    menuOpenedKeyRef.current = location.key
+    setMenuOpen(true)
+  }
+
+  const handleMenuOpenChange = (open: boolean) => {
+    if (open) {
+      suppressMenuReturnRef.current = false
+      menuOpenedKeyRef.current = location.key
+    }
+    setMenuOpen(open)
+  }
+
+  const handleSidebarNavigate = () => {
+    setNavFocusSeq((seq) => seq + 1)
+  }
+
+  const handleMobileNavigate = () => {
+    suppressMenuReturnRef.current = true
+    setMenuOpen(false)
+    setNavFocusSeq((seq) => seq + 1)
+  }
+
+  // 保留原生 #main 锚点导航，同时显式聚焦主内容，保证回车与重复点击均可直接从主内容继续 Tab
+  const handleSkipToMain = () => {
+    mainRef.current?.focus()
+  }
 
   // 来源上下文包住整个外壳：页头的来源标识与页面同属一个提供者，切换模式时一起重建
   return (
@@ -181,18 +297,35 @@ export function AppShell() {
     <div className="min-h-screen md:pl-52">
       <a
         href="#main"
+        onClick={handleSkipToMain}
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-white focus:px-3 focus:py-1.5 focus:text-sm focus:shadow"
       >
         跳到主要内容
       </a>
       <aside className={`${panelClass} fixed inset-y-0 left-0 z-20 hidden md:flex`}>
-        <SidebarContent />
+        <SidebarContent onNavigate={handleSidebarNavigate} />
       </aside>
 
-      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" className={`${panelClass} gap-0 p-0 md:hidden`} showCloseButton={false}>
+      <Sheet open={menuOpen} onOpenChange={handleMenuOpenChange}>
+        <SheetContent
+          side="left"
+          data-nav-sheet="true"
+          className={`${panelClass} gap-0 p-0 md:hidden`}
+          showCloseButton={false}
+          finalFocus={() => {
+            // 因导航或历史前进后退关闭菜单，或焦点已落到菜单外元素时，不夺回焦点到打开菜单按钮
+            if (suppressMenuReturnRef.current || locationKeyRef.current !== menuOpenedKeyRef.current) {
+              return false
+            }
+            const active = document.activeElement
+            if (active && active !== document.body && !active.closest('[data-nav-sheet="true"]')) {
+              return false
+            }
+            return menuTriggerRef.current ?? true
+          }}
+        >
           <SheetTitle className="sr-only">主导航</SheetTitle>
-          <SidebarContent onClose={() => setMenuOpen(false)} />
+          <SidebarContent onNavigate={handleMobileNavigate} />
           <button
             type="button"
             onClick={() => setMenuOpen(false)}
@@ -205,7 +338,7 @@ export function AppShell() {
       </Sheet>
 
       <header className="sticky top-0 z-10 flex items-center gap-2.5 border-b border-border bg-page px-3 py-2.5 md:px-6">
-        <Button variant="outline" size="icon-sm" className="md:hidden" aria-label="打开导航" onClick={() => setMenuOpen(true)}>
+        <Button ref={menuTriggerRef} variant="outline" size="icon-sm" className="md:hidden" aria-label="打开导航" onClick={openMenu}>
           <Menu aria-hidden />
         </Button>
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
@@ -213,7 +346,12 @@ export function AppShell() {
           <ModeBadge />
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-[1320px] px-3 pt-5 pb-12 md:px-6">
+      <main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[1320px] px-3 pt-5 pb-12 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-pine md:px-6"
+      >
         <Outlet />
       </main>
     </div>
@@ -309,6 +447,9 @@ function BackHome() {
 export function RouteErrorPage() {
   const error = useRouteError()
   const message = isRouteErrorResponse(error) ? `HTTP ${error.status}` : error instanceof Error ? error.message : '未知错误'
+  useEffect(() => {
+    document.title = ERROR_PAGE_TITLE
+  }, [])
   return (
     <div className="rounded-lg border border-border bg-white p-4">
       <h1 className="text-lg font-semibold">页面出错</h1>
