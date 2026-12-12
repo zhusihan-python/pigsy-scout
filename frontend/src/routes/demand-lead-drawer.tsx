@@ -4,6 +4,7 @@
 // I4 复验：抽屉读写按当前模式与管理能力门控——演示 / 缺省模式不发任何真实请求（显式说明态），
 // 真实模式也要等能力读取确认 write_enabled 才发 GET/POST；有可信业务资料时按样稿口径展示
 // 业务标题、发布者与人读原文，技术 ID、清单文件与记录原文折叠进追溯信息。
+import { RelatedRecords } from '@/components/related-records'
 import { useState } from 'react'
 import { formatBeijing } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -83,8 +84,8 @@ function ReceiptList({ rows }: { rows: DemandReceiptRow[] }) {
   }
   return (
     <ul className="grid gap-1.5 text-[13px]">
-      {rows.map((r) => (
-        <li key={r.receipt_id}>
+      {rows.map((r, i) => (
+        <li key={i}>
           <Badge variant="secondary">{r.direction_label}</Badge>{' '}
           <span className="text-xs text-ink-2">
             {r.sender} → {r.recipient}（{r.recipient_role}）· 实际时间 {formatBeijing(r.sent_at)}
@@ -165,6 +166,7 @@ export function DemandLeadDetailBody({ detail, openSignal = 0 }: { detail: Deman
       <p className="rounded-md bg-pine-soft px-3 py-2 text-xs text-pine">
         需求线索（采购线）：来自批次清单导入的真实运营记录。商机统计只覆盖工作台条目，本行不计入；状态与回执按原记录展示。
       </p>
+      <RelatedRecords records={detail.related_records} />
       <section aria-labelledby="dl-source">
         <h3 id="dl-source" className={heading}>来源</h3>
         <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">

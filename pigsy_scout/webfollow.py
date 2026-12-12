@@ -26,7 +26,7 @@ import uuid
 
 from . import config as cfg_mod
 from . import creator as creator_mod
-from . import metrics, ocds, opportunity_identity, ranking, rules, validation, webstore, workbench as wb_mod
+from . import creator_links, metrics, ocds, opportunity_identity, ranking, rules, validation, webstore, workbench as wb_mod
 
 
 class FollowError(Exception):
@@ -755,6 +755,10 @@ class FollowStore:
 
         creator_cand, inputs_sha = (None, "")
         if run_row["connector"] == cfg_mod.OPERATOR_CONNECTOR:
+            if opportunity_identity.platform_identity(item.get("round_id") or "") == "youtube":
+                source = self.workbench.get_source(run_row["source_id"])
+                if not self._run_source_allowed(run_row, {run_row["source_id"]: source}):
+                    raise FollowError("运营输入来源授权检查未通过，不能打开验证任务")
             # 不把 get_run_item 顺带返回的 evidence 当作「读成功」：由 loader 自己读冻结证据，
             # 读取异常一律缺项，不落入旧行按原 SHA 兼容的分支
             creator_cand, inputs_sha = self._load_creator_candidate_for_run(run_row, item_key)
@@ -1596,6 +1600,8 @@ class FollowStore:
 
         # 按 lead_key 绑定所有可见验证任务（opened_at <= as_of 且 data_class 一致）
         tasks_by_lead: dict[str, list[dict]] = {}
+        aliases = {alias: key for key, lead in discoveries_by_lead.items()
+                   for alias in lead.get("creator_aliases", ())}
         for t in tasks:
             if t["data_class"] != data_class:
                 continue
@@ -1606,6 +1612,7 @@ class FollowStore:
             if link_lead and link_lead not in bound_keys:
                 bound_keys.insert(0, link_lead)
             for lk in bound_keys:
+                lk = aliases.get(lk, lk)
                 if lk in discoveries_by_lead:
                     tasks_by_lead.setdefault(lk, []).append(t)
                     break
@@ -1706,6 +1713,8 @@ class FollowStore:
                 "validation": best_val,
                 "late_advance": bool(best_val and best_val["late_advance"]),
             }
+            if lead.get("creator_aliases"):
+                row["creator_aliases"] = lead["creator_aliases"]
             cover = whole_cover.get(lead_key) if whole_cover else None
             if cover is not None:
                 row["whole_cover"] = cover
@@ -1858,6 +1867,7 @@ class FollowStore:
                 if succeeded_in_window or verified_legacy:
                     active_scouts_in_class.append(sc_entry)
 
+            operator_runs = []
             # 汇总全部成功运行（按时间升序，确保首次入池取最早时刻与原版本）
             for r in all_runs:
                 if r["status"] != "succeeded":
@@ -1871,6 +1881,8 @@ class FollowStore:
                 run_ts = r.get("finished_at") or r.get("observed_at") or r["created_at"]
                 if _parse_utc(run_ts) > as_of_dt:
                     continue
+                if r["connector"] == cfg_mod.OPERATOR_CONNECTOR:
+                    operator_runs.append(r)
                 for item in r.get("items") or []:
                     if item.get("profile_only"):
                         continue
@@ -1918,6 +1930,7 @@ class FollowStore:
 
             # 路径 B 单条需求：只有显式转入验证的需求才算一个商机（每条需求计一次；待核实与归档不计，
             # 原始 YouTube 候选仍是 profile_only，不因同条目产生商机）
+            forwarded_keys = set()
             for demand in self._forwarded_demands(dc):
                 lk = validation.scope_key("creator", "youtube", demand["creator_key"], demand["demand_id"])
                 disc = {
@@ -1931,6 +1944,7 @@ class FollowStore:
                 }
                 if _parse_utc(demand["forwarded_at"]) > as_of_dt:
                     continue
+                forwarded_keys.add(lk)
                 rec = discoveries_by_lead.get(lk)
                 if rec is None:
                     discoveries_by_lead[lk] = {
@@ -1946,6 +1960,24 @@ class FollowStore:
                         "primary_run_id": demand["run_id"],
                         "primary_item_key": demand["item_key"],
                     }
+
+            # D2 以需求键为现行引用，保留所有发现和首次入池的归属；不改写原任务或批次。
+            if operator_runs and forwarded_keys:
+                with self._conn() as conn:
+                    aliases = creator_links.aliases(conn, dc, operator_runs, as_of=as_of_dt)
+                for old, current in aliases.items():
+                    if current not in forwarded_keys or old not in discoveries_by_lead or old in forwarded_keys:
+                        continue
+                    target = discoveries_by_lead[current]
+                    original = discoveries_by_lead.pop(old)
+                    target.setdefault("creator_aliases", []).append(old)
+                    for field in ("sources", "scout_ids", "scout_names"):
+                        target[field].update(original[field])
+                    target["discoveries"].extend(original["discoveries"])
+                    target["discoveries"].sort(key=lambda d: _parse_utc(d["observed_at"]))
+                    if _parse_utc(original["first_pooled_at"]) < _parse_utc(target["first_pooled_at"]):
+                        for field in ("first_pooled_at", "primary_run_id", "primary_item_key"):
+                            target[field] = original[field]
 
             # 已显式核实映射的历史 W1 批次：仅纳入可核实的冻结成员（未映射历史批次保持独立历史，不乱推归属）
             if dc == "operational" and self.w1_store is not None:

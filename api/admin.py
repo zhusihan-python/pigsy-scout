@@ -449,6 +449,9 @@ class Admin:
         from .demand_center import DemandCenter
 
         self.demand = DemandCenter(config.workbench_db, self.verification_notes)
+        if not config.replay_only:
+            self.demand.notice_matches = self.opportunities.notice_matches
+            self.opportunities.demand_view = self.demand.for_opportunity
         # 可信业务资料（I4 复验）：两条线共用的最小关联存储，由部署方经清单装载；
         # 注入两条线的读模型，缺失时按记录原字段展示，不改变任何业务口径
         from .business_materials import BusinessMaterials

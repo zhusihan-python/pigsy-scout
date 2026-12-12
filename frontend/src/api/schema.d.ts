@@ -2437,6 +2437,8 @@ export interface components {
             publisher: string | null;
             /** Receipts */
             receipts: components["schemas"]["DemandReceiptRow"][];
+            /** Related Records */
+            related_records?: components["schemas"]["RelatedRecord"][];
             /**
              * Source Site
              * @description 原始发布平台的站点域名，取自原帖链接
@@ -3737,6 +3739,8 @@ export interface components {
              */
             path_type: "procurement" | "creator";
             progress: components["schemas"]["ManageProgress"];
+            /** Related Records */
+            related_records?: components["schemas"]["RelatedRecord"][];
             /**
              * Scout Id
              * @description 首次入池所属 Scout
@@ -5189,6 +5193,20 @@ export interface components {
              * @description 目标验证任务（详情 actions 里给出的 task_id）
              */
             task_id: number;
+        };
+        /** RelatedRecord */
+        RelatedRecord: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "opportunity" | "demand" | "original" | "repost";
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
         };
         /**
          * ReplyAction

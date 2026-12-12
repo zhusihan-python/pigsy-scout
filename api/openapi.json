@@ -4584,6 +4584,13 @@
             "title": "Receipts",
             "type": "array"
           },
+          "related_records": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedRecord"
+            },
+            "title": "Related Records",
+            "type": "array"
+          },
           "source_site": {
             "description": "原始发布平台的站点域名，取自原帖链接",
             "title": "Source Site",
@@ -8010,6 +8017,13 @@
           },
           "progress": {
             "$ref": "#/components/schemas/ManageProgress"
+          },
+          "related_records": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedRecord"
+            },
+            "title": "Related Records",
+            "type": "array"
           },
           "scout_id": {
             "description": "首次入池所属 Scout",
@@ -12053,6 +12067,41 @@
           "organization"
         ],
         "title": "RejectAction",
+        "type": "object"
+      },
+      "RelatedRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "opportunity",
+              "demand",
+              "original",
+              "repost"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "reason"
+        ],
+        "title": "RelatedRecord",
         "type": "object"
       },
       "ReplyAction": {

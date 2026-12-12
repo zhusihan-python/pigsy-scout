@@ -269,6 +269,17 @@ const fillConfirmation = () => {
 }
 
 describe('管理界面的数据来源', () => {
+  it('采购商机详情可以打开关联的原需求台账，保留当前筛选和模式', async () => {
+    const ref = 'dmd-' + '1'.repeat(20)
+    const related = detailA({ data_class: 'operational',
+      related_records: [{ id: ref, title: '公告线索', kind: 'demand', reason: '同一公告' }] })
+    real.opportunityCenter = fakeCenter([itemA()], { [A]: related }).center
+    install(async () => ({ ...capabilityOk, replay_only: false }))
+    open(`/app/opportunities?mode=real&status=passed&selected=${A}`)
+    const link = await screen.findByRole('link', { name: '查看需求线索 · 公告线索' })
+    expect(link).toHaveAttribute('href', `/app/opportunities?mode=real&status=passed&selected=${ref}`)
+  })
+
   it('实例未开放管理：保持只读列表，不发管理商机请求；抽屉标明只读且没有动作，看板卡片不可拖也没有操作', async () => {
     const user = userEvent.setup()
     install(async () => ({ ...capabilityOk, write_enabled: false, reason_code: 'admin_read_only', reason: '未配置管理', csrf_token: null }))

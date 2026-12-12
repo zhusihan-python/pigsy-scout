@@ -38,10 +38,11 @@ from urllib import error as urlerror
 from urllib import request as urlrequest
 from urllib.parse import urlencode, urlsplit
 
-from . import demand_evidence
+from . import demand_evidence, demand_reposts
 
 BATCH_ROUTE = "/demand-pilot"
 IMPORT_ROUTE = re.compile(r"^/demand-pilot/import$")
+REPOST_ROUTE = re.compile(r"^/demand-pilot/repost$")
 EVIDENCE_IMPORT_ROUTE = re.compile(r"^/demand-pilot/import-evidence$")
 BATCH_PAGE_ROUTE = re.compile(r"^/demand-pilot/([a-z0-9][a-z0-9-]{0,63})$")
 LEAD_ROUTE = re.compile(r"^/demand-pilot/([a-z0-9][a-z0-9-]{0,63})/([a-z0-9][a-z0-9-]{0,63})$")
@@ -87,7 +88,7 @@ CLASS_SCHEMA = f"""CREATE TABLE IF NOT EXISTS {CLASS_TABLE} (
 # 库里可能留下保留标记的位置：清单的批次字段与线索、供应证据的链接、回执、证据事件的载荷
 MARKER_COLUMNS = (("demand_batches", "title"), ("demand_batches", "record_source"), ("demand_leads", "data_json"),
                   ("demand_evidence", "url"), ("demand_receipts", "url"), ("demand_receipts", "body"),
-                  ("demand_lead_events", "payload"))
+                  ("demand_lead_events", "payload"), ("demand_repost_log", "reason"))
 
 TABLE_STATEMENTS = (
     """CREATE TABLE IF NOT EXISTS demand_batches (
@@ -173,8 +174,12 @@ def _http_url(value, where: str) -> str:
     return value.strip()
 
 
+_ANNOUNCEMENT = re.compile(r"find-tender[.]service[.]gov[.]uk/notice/[0-9]{6}-([0-9]{4})", re.IGNORECASE)
+
+
 def post_key(url: str) -> str:
-    """「来源站点 + 原帖」的稳定键。去掉协议、片段和全部查询参数（含追踪参数），slug 不参与：
+    """「来源站点 + 原帖」的稳定键。采购公告保留完整编号及标段信息。
+    论坛去掉协议、片段和全部查询参数（含追踪参数），slug 不参与：
     Discourse 论坛 `/t/[<slug>/]<id>[/<楼层>]`（`/t/73354`、`/t/x/73354/4` 是同一主题）与
     Stack Exchange `/questions/<id>[/<slug>]` 只取帖子号，
     `<slug>-<id>` 形式只取所在版块和编号。"""
@@ -183,6 +188,12 @@ def post_key(url: str) -> str:
     host = parts.netloc.lower().rsplit("@", 1)[-1].split(":", 1)[0]
     if host.startswith("www."):
         host = host[4:]
+    # 官方公告的末尾是年份。仅剔除明确的追踪字段，保留标段参数、编码、次序及片段。
+    notice = host + parts.path.rstrip("/")
+    if _ANNOUNCEMENT.fullmatch(notice):
+        query = "&".join(field for field in parts.query.split("&") if field and not re.fullmatch(
+            r"utm_[a-z0-9_]+|gclid|fbclid|msclkid", field.partition("=")[0], re.IGNORECASE))
+        return notice + ("?" + query if query else "") + ("#" + parts.fragment if parts.fragment else "")
     path = parts.path.rstrip("/").lower()
     # slug 不会是纯数字：`/t/73354/4` 的 73354 是主题号、4 是楼层，不能把 73354 当 slug
     forum = re.fullmatch(r"/t/(?:(?:[^/]*[^/\d][^/]*/)?)(\d+)(?:/\d+)?", path)
@@ -297,6 +308,9 @@ def load_batch(path=DATA_FILE, *, simulation: bool = False) -> tuple[dict, str]:
         if lead.get("status") not in STATUS_LABELS:
             raise DemandPilotError(f"{where} 的 status 不在 {sorted(STATUS_LABELS)}")
         lead["post_url"] = _http_url(lead.get("post_url"), f"{where} 原帖")
+        if "original_post_url" in lead or "repost_reason" in lead:
+            lead["original_post_url"] = _http_url(lead.get("original_post_url"), f"{where} 转载原帖")
+            _text(lead.get("repost_reason"), f"{where}.repost_reason")
         key = post_key(lead["post_url"])
         if key in seen_posts:
             raise DemandPilotError(f"{where} 与 {seen_posts[key]} 是同一原帖（{key}）：按来源 + 原帖去重，不能重复入池")
@@ -460,15 +474,22 @@ def import_batch(db_path, data_file=DATA_FILE, *, now: datetime | None = None, s
                 raise DemandPilotError(
                     f"{batch_id} 的清单指纹已变（库内 {frozen['file_sha256'][:16]}，文件 {file_sha[:16]}）："
                     "批次元数据冻结首次导入的指纹，换内容（包括换光 lead_id）请另建 batch_id")
-            # 跨批撞原帖：别的批次已入池的 post_key 不能再入；本批自己的线索除外（复导时原样覆盖）
+            # 老版官方公告误以年份作帖号。按原 URL 复核旧键，复导沿用已冻结的键，不改历史归属。
             for lead in data["leads"]:
-                clash = conn.execute(
-                    "SELECT batch_id, lead_id FROM demand_leads WHERE post_key = ? AND NOT (batch_id = ? AND lead_id = ?)",
-                    (lead["post_key"], batch_id, lead["lead_id"])).fetchone()
-                if clash is not None:
+                key = lead["post_key"]
+                notice = _ANNOUNCEMENT.fullmatch(key.partition("?")[0].partition("#")[0])
+                legacy = f"find-tender.service.gov.uk/notice/{notice[1]}" if notice else key
+                for prior in conn.execute(
+                        "SELECT batch_id, lead_id, post_key, data_json FROM demand_leads WHERE post_key IN (?, ?)",
+                        (key, legacy)):
+                    if prior["post_key"] != key and post_key(json.loads(prior["data_json"])["post_url"]) != key:
+                        continue
+                    if prior["batch_id"] == batch_id and prior["lead_id"] == lead["lead_id"]:
+                        lead["post_key"] = prior["post_key"]
+                        continue
                     raise DemandPilotError(
-                        f"{batch_id}/{lead['lead_id']} 与 {clash['batch_id']}/{clash['lead_id']} 是同一原帖"
-                        f"（{lead['post_key']}）：已入池的需求不重复计数，整批回滚")
+                        f"{batch_id}/{lead['lead_id']} 与 {prior['batch_id']}/{prior['lead_id']} 是同一原帖"
+                        f"（{key}）：已入池的需求不重复计数，整批回滚")
             if frozen is None:
                 conn.execute(
                     "INSERT INTO demand_batches (batch_id, title, data_class, record_source, first_discovered_at,"
@@ -506,8 +527,15 @@ def import_batch(db_path, data_file=DATA_FILE, *, now: datetime | None = None, s
                         (batch_id, lead_id, r["receipt_id"], r["direction"], r["kind"], r["recipient"],
                          r["sent_at"], r["sender"], r["url"], r["body"], r.get("result", "")))
                     actions["receipt_rows"] += 1
-            state = summarise(conn, batch_id, as_of=now)
-            all_batches = totals(conn, as_of=now)
+            # 只有首次导入采纳清单中的转载声明，复导不能复活人工撤销的归属。
+            moment = _as_utc(now)
+            if frozen is None:
+                for lead in data["leads"]:
+                    if "original_post_url" in lead:
+                        _record_repost(conn, (batch_id, lead["lead_id"]), lead["original_post_url"],
+                                       lead["repost_reason"], unlink=False, at=moment)
+            state = summarise(conn, batch_id, as_of=moment)
+            all_batches = totals(conn, as_of=moment)
             conn.execute("COMMIT")
         except BaseException:
             conn.execute("ROLLBACK")
@@ -515,6 +543,33 @@ def import_batch(db_path, data_file=DATA_FILE, *, now: datetime | None = None, s
     state["actions"] = actions
     state["all_batches"] = all_batches
     return state
+
+
+def _record_repost(conn, key, url, reason, *, unlink, at):
+    try:
+        return demand_reposts.record(conn, key, url, reason, unlink=unlink, at=at)
+    except demand_reposts.RepostError as exc:
+        raise DemandPilotError(str(exc)) from exc
+
+
+def change_repost(db_path, batch_id, lead_id, original_post_url, reason, *, unlink=False, simulation=False):
+    """归并或撤销已入池转载。写入时间只取服务端时钟，拒绝模式混用。"""
+    key = _text(batch_id, "batch_id"), _text(lead_id, "lead_id")
+    url = _http_url(original_post_url, "转载原帖")
+    _text(reason, "reason")
+    if not simulation and synthetic_marker([*key, url, reason]) is not None:
+        raise DemandPilotError("运营归并不得带合成样例的保留标记")
+    db_path = Path(db_path).resolve()
+    with contextlib.closing(_connect(db_path)) as conn:
+        _guard_workbench_db(db_path, conn)
+        conn.execute("PRAGMA foreign_keys = ON")
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            _admit(conn, simulation=simulation)
+            at = datetime.now(timezone.utc)
+            changed = _record_repost(conn, key, url, reason, unlink=unlink, at=at)
+            return {"changed": changed, "action": "unlink" if unlink else "link",
+                    "all_batches": totals(conn, as_of=at)}
 
 
 def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None, simulation: bool = False) -> dict:
@@ -548,6 +603,11 @@ def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None,
         try:
             _admit(conn, simulation=simulation)
             actions = demand_evidence.append_events(conn, evidence, recorded_at=recorded_at)
+            try:
+                demand_reposts.check_group(conn, (evidence["batch_id"], evidence["lead_id"]),
+                                           demand_reposts.active_links(conn))
+            except demand_reposts.RepostError as exc:
+                raise demand_evidence.DemandEvidenceError(str(exc)) from exc
             state = summarise(conn, evidence["batch_id"], as_of=moment)
             all_batches = totals(conn, as_of=moment)
             conn.execute("COMMIT")
@@ -584,11 +644,9 @@ def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
     # 一次调用只取一次时点，成熟、计数与报价率共用
     at = _as_utc(as_of)
     meta = conn.execute("SELECT * FROM demand_batches WHERE batch_id = ?", (batch_id,)).fetchone()
-    leads = conn.execute("SELECT lead_id FROM demand_leads WHERE batch_id = ?", (batch_id,)).fetchall()
-    receipts = conn.execute(
-        "SELECT lead_id, direction, receipt_id, sent_at FROM demand_receipts WHERE batch_id = ?", (batch_id,)).fetchall()
-    evidence = conn.execute("SELECT count(*) FROM demand_evidence WHERE batch_id = ?", (batch_id,)).fetchone()[0]
-    events = demand_evidence.lead_events(conn, batch_id)
+    links = demand_reposts.active_links(conn, as_of=at)
+    leads, receipts, events, proofs = demand_reposts.grouped_batch(conn, batch_id, links)
+    evidence = sum(proofs.values())
     flags = demand_evidence.lead_flags(receipts, events, as_of=at)
     outbound = [r["lead_id"] for r in receipts if r["direction"] == "outbound"]
     confirmed = {lead_id for lead_id, flag in flags.items() if flag["confirmed"]}
@@ -679,23 +737,29 @@ def _quote_window(state: dict) -> str:
 
 def _lead_rows(conn, batch_id: str) -> str:
     rows = []
-    receipts = conn.execute(
-        "SELECT lead_id, direction, receipt_id, sent_at FROM demand_receipts WHERE batch_id = ?", (batch_id,)).fetchall()
-    flags = demand_evidence.lead_flags(
-        receipts, demand_evidence.lead_events(conn, batch_id), as_of=datetime.now(timezone.utc))
+    at = datetime.now(timezone.utc)
+    links = demand_reposts.active_links(conn, as_of=at)
+    _, receipts, events, proofs = demand_reposts.grouped_batch(conn, batch_id, links)
+    flags = demand_evidence.lead_flags(receipts, events, as_of=at)
     for row in conn.execute(
             "SELECT lead_id, data_json FROM demand_leads WHERE batch_id = ? ORDER BY rowid", (batch_id,)):
         lead = json.loads(row["data_json"])
         state = flags.get(row["lead_id"], demand_evidence.NO_FLAGS)
         outbound, confirmed, advanced = state["outbound"], state["confirmed"], state["advanced"]
         href = f"{BATCH_ROUTE}/{e(batch_id)}/{e(row['lead_id'])}"
+        if (batch_id, row["lead_id"]) in links:
+            dst = demand_reposts.target(links[(batch_id, row["lead_id"])])
+            path = e("/".join(dst))
+            rows.append(f'<tr><td colspan="7"><a href="{href}">{e(lead["title"])}</a> · 转载已归入 '
+                        f'<a href="{BATCH_ROUTE}/{path}">{path}</a>，不重复统计</td></tr>')
+            continue
         rows.append(
             f'<tr data-demand-lead="{e(batch_id)}/{e(row["lead_id"])}" data-post-key="{e(lead["post_key"])}"><td>'
             f'<a href="{href}"><strong>{e(lead["title"])}</strong></a><br><span class="sub">{e(lead.get("author") or "未知")}'
             f'</span></td>'
             f'<td class="mono">{e("、".join(p["part"] for p in lead["parts"]))}</td>'
             f"<td>{badge(STATUS_LABELS[lead['status']], STATUS_BADGE[lead['status']])}</td>"
-            f'<td class="num">{len(lead["supply_evidence"])}</td><td class="num">{outbound}</td>'
+            f'<td class="num">{proofs[row["lead_id"]]}</td><td class="num">{outbound}</td>'
             f"<td>{badge('已确认' if confirmed else '未确认', 'green' if confirmed else 'grey')}</td>"
             f"<td>{badge('通过' if advanced else '未通过', 'green' if advanced else 'grey')}</td></tr>")
     return "".join(rows)
@@ -819,7 +883,7 @@ def _buyer_evidence(receipts, events) -> str:
     """详情页「买家来向证据」：结构化事件逐条列出（事件号、发生时刻、录入时刻、凭证）。没有同号事件的
     买家来向回执是旧记录，只写「录入时间未记录」，不补造。按发生时刻排列。"""
 
-    event_ids = {event["event_id"] for event in events}
+    mirrors = demand_evidence._mirrors(events)
     items = []
     for event in events:
         event_id, occurred, recorded = e(event["event_id"]), e(event["occurred_at"]), e(event["recorded_at"])
@@ -830,7 +894,7 @@ def _buyer_evidence(receipts, events) -> str:
                       f' · 录入时刻 <span class="mono">{recorded}</span> · 事件 <span class="mono">{event_id}</span></div>'
                       f'<div class="sub">凭证：{_link(event["evidence_ref"], event["evidence_ref"])}</div></li>'))
     for r in receipts:
-        if r["direction"] == "outbound" or r["receipt_id"] in event_ids:
+        if r["direction"] == "outbound" or (r["lead_id"], r["direction"], r["receipt_id"]) in mirrors:
             continue                                  # 外联在上一张卡片；镜像行只经事件行显示一次
         role = RECIPIENT_ROLE_LABELS.get(r["recipient_role"], r["recipient_role"])
         items.append((r["sent_at"], 1,
@@ -848,6 +912,8 @@ def _buyer_evidence(receipts, events) -> str:
 def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = "", *, simulation: bool = False) -> str:
     db_path = Path(db_path)
     row, receipts, events = None, [], []
+    related, proofs = [], []
+    at = datetime.now(timezone.utc)
     if db_path.is_file():
         with contextlib.closing(_connect(db_path)) as conn:
             _admit(conn, simulation=simulation)
@@ -861,20 +927,37 @@ def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = ""
                         "SELECT * FROM demand_receipts WHERE batch_id = ? AND lead_id = ? ORDER BY sent_at",
                         (batch_id, lead_id)).fetchall()
                     events = demand_evidence.lead_events(conn, batch_id, lead_id)
+                    links = demand_reposts.active_links(conn, as_of=at)
+                    key = batch_id, lead_id
+                    copies = demand_reposts.members(links, *key)[1:]
+                    if copies:
+                        _, grouped, merged, _ = demand_reposts.grouped_batch(
+                            conn, batch_id, links, evidence_rows=proofs)
+                        receipts = [r for r in grouped if r["lead_id"] == lead_id]
+                        events = [ev for ev in merged if ev["lead_id"] == lead_id]
+                    for pair in ([key] if key in links else copies):
+                        decision = links[pair]
+                        path = e("/".join(demand_reposts.target(decision) if pair == key else pair))
+                        label = "转载已归入" if pair == key else "包含转载"
+                        related.append(f'{label} <a href="{BATCH_ROUTE}/{path}">{path}</a> · '
+                                       f'{e(decision["reason"])} · {e(decision["recorded_at"])}')
                     data = json.loads(conn.execute(
                         "SELECT data_json FROM demand_leads WHERE batch_id = ? AND lead_id = ?",
                         (batch_id, lead_id)).fetchone()[0])
     if row is None:
         return ""
     lead = data
+    if copies:
+        lead["supply_evidence"] = [p for p in proofs if p["lead_id"] == lead_id]
+        receipts.sort(key=lambda r: r["sent_at"])
     observation_end = maturity_boundary(row["first_discovered_at"]).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M%z")
     state = demand_evidence.lead_flags(
-        receipts, events, as_of=datetime.now(timezone.utc)).get(lead_id, demand_evidence.NO_FLAGS)
+        receipts, events, as_of=at).get(lead_id, demand_evidence.NO_FLAGS)
     confirmed, advanced = state["confirmed"], state["advanced"]
     outbound = [r for r in receipts if r["direction"] == "outbound"]
     outcome = demand_evidence.lead_outcome(
         [r for r in receipts if r["direction"] == "buyer_confirmation"], events,
-        hours=row["quote_deadline_hours"], as_of=datetime.now(timezone.utc))
+        hours=row["quote_deadline_hours"], as_of=at)
     post_links = "".join(f"<li>{_link(item['label'], item['url'])}</li>" for item in lead.get("related_urls", []))
     evidence_rows = "".join(
         f'<tr data-demand-evidence="{e(lead_id)}-{no}"><td class="mono">{e(item["part"])}</td>'
@@ -900,6 +983,7 @@ def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = ""
         ("作者", e(lead.get("author") or "未知")),
         ("联系人", e(lead.get("contact") or "尚未联系") if lead.get("contact") is not None else "尚未联系"),
         ("发帖日期（论坛显示）", f'<span class="mono">{e(lead["posted_at"])}</span>（不作为发现时间）'),
+        *([("转载归属", "<br>".join(related))] if related else []),
         ("所属批次", f'<a href="{BATCH_ROUTE}/{e(batch_id)}">{e(batch_id)}</a>'),
         ("首次发现（北京时间）", f'<span class="mono">{e(row["first_discovered_at"])}</span>'),
         ("观察期止（北京时间，保守）", f'<span class="mono">{e(observation_end)}</span>（{OBSERVATION_DAYS} 天，未满不给确认率）'),
@@ -1064,6 +1148,23 @@ def _mount(app) -> None:
                 sqlite3.Error) as exc:
             return _json(409, {"ok": False, "error": str(exc)})
 
+    def do_repost(app_, args, query, form):
+        try:
+            if replay:
+                raise DemandPilotError("回放隔离库不允许归并")
+            keys = {"action", "data_class", "batch_id", "lead_id", "original_post_url", "reason"}
+            if set(form or {}) != keys or any(len(form[k]) != 1 for k in keys):
+                raise DemandPilotError("转载请求字段缺漏、重复或多余")
+            fields = {k: form[k][0] for k in keys}
+            action = fields.pop("action")
+            simulated = simulation(app_)
+            if action not in ("link", "unlink") or fields.pop("data_class") != (SIMULATED if simulated else OPERATIONAL):
+                raise DemandPilotError("操作或数据类别不符")
+            return _json(200, change_repost(wb.db_path, **fields, unlink=action == "unlink", simulation=simulated))
+        except (DemandPilotError, OSError, ValueError, sqlite3.Error) as exc:
+            return _json(409, {"ok": False, "error": str(exc)})
+
+    app.add_route("POST", REPOST_ROUTE, do_repost)
     app.add_route("GET", f"^{re.escape(BATCH_ROUTE)}$", guarded(index))
     app.add_route("GET", BATCH_PAGE_ROUTE, guarded(batch))
     app.add_route("GET", LEAD_ROUTE, guarded(detail))
@@ -1085,9 +1186,13 @@ def _loopback_url(url: str) -> str:
     return f"http://{parts.netloc}"
 
 
-def _call(url: str, command: str, data_file: str | None, evidence_file: str | None = None) -> dict:
+def _call(url: str, command: str, data_file: str | None, evidence_file: str | None = None, *,
+          repost=None) -> dict:
     base = _loopback_url(url)
-    if command == "import":
+    if command in ("link", "unlink"):
+        body = urlencode({"action": command, **repost}).encode("utf-8")
+        request = urlrequest.Request(base + "/demand-pilot/repost", data=body, method="POST")
+    elif command == "import":
         body = urlencode({"data_file": str(Path(data_file).resolve())}).encode("utf-8")
         request = urlrequest.Request(base + "/demand-pilot/import", data=body, method="POST")
     elif command == "import-evidence":
@@ -1131,7 +1236,10 @@ def simulate(*, workbench_db=None, port: int = 0) -> int:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python3 -m pigsy_scout.demand_pilot", description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("import", "import-evidence", "status", "simulate"))
+    parser.add_argument("command", choices=("import", "import-evidence", "status", "simulate", "link", "unlink"))
+    repost_fields = ("batch_id", "lead_id", "original_post_url", "reason", "data_class")
+    for key in repost_fields:
+        parser.add_argument("--" + key.replace("_", "-"), help="link/unlink 必填")
     parser.add_argument("--url", help="运行中的工作台，如 http://127.0.0.1:8893（simulate 以外的命令必填）")
     parser.add_argument("--data-file", default=str(DATA_FILE), help="批次清单 JSON（项目目录内）")
     parser.add_argument("--evidence-file", help="买家证据 JSON（项目目录内；import-evidence 必填）")
@@ -1139,6 +1247,12 @@ def main(argv=None) -> int:
                         help="simulate：新建或重开的模拟库路径，须在项目目录之外；不给则自动新建一次性临时库")
     parser.add_argument("--port", type=int, default=0, help="simulate：监听端口，缺省自动挑空闲端口")
     args = parser.parse_args(argv)
+    repost = {k: getattr(args, k) for k in repost_fields if getattr(args, k) is not None}
+    if args.command in ("link", "unlink"):
+        if set(repost) != set(repost_fields):
+            parser.error("link/unlink 需要 --batch-id --lead-id --original-post-url --reason --data-class")
+    elif repost:
+        parser.error("转载参数只用于 link/unlink")
     if args.command == "simulate":
         if args.url or args.evidence_file:
             parser.error("simulate 自己启动服务，不接受 --url 或 --evidence-file")
@@ -1154,7 +1268,7 @@ def main(argv=None) -> int:
     if args.command == "import-evidence" and not args.evidence_file:
         parser.error("import-evidence 需要 --evidence-file")
     try:
-        result = _call(args.url, args.command, args.data_file, args.evidence_file)
+        result = _call(args.url, args.command, args.data_file, args.evidence_file, repost=repost)
     except (DemandPilotError, OSError, ValueError) as exc:
         print(f"错误：{exc}", file=sys.stderr, flush=True)
         return 2

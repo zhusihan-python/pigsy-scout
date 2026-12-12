@@ -383,3 +383,28 @@ echo "一次性库在 ${DEMO_DIR}，确认不用后可整目录删除"
 - 发生时刻不得晚于录入时刻，没有时钟容差。
 - 已有确认之后，补录一份更早、且规格、数量或买家不同的确认会被拒，即使还没有推进。如确属另一项需求，另建线索。
 - 旧版错标样例靠三处保留标记识别，标记全被改掉的副本认不出来，见「运营数据与合成数据」。
+
+## D6 跨站转载的核实和撤销
+
+先核对转载中指向原帖的链接、料号以及买家信息。作者、标题、正文或料号相近都不足以判定为转载。没有同源依据时保留为两条独立线索。服务只校验本库记录，不会打开外部网页替人判断。
+
+- 新清单可在转载行同时提供 `original_post_url` 与 `repost_reason`。前者须完整匹配同批或已入池的一条原帖 `post_url`，后者填写可复核的同源依据（1–500 字）。同批行顺序不限。失败时回滚整批。
+- 已导入的两条线索通过本地工作台执行以下命令。批次和线索 ID 均填**转载**的，网址填**原帖**的。按操作选一条命令，先核实 `WORKBENCH_URL` 指向本次有权操作的服务与库。不要用试用库验证示例。模拟服务使用 `--data-class simulated`。普通服务与模拟服务互斥，回放服务拒绝写入。
+
+```bash
+python3 -m pigsy_scout.demand_pilot link --url "$WORKBENCH_URL" \
+  --data-class operational --batch-id "$COPY_BATCH" --lead-id "$COPY_LEAD" \
+  --original-post-url "$ORIGINAL_URL" --reason "$VERIFIED_REASON"
+```
+
+仅在确认原关联有误时运行撤销命令。
+
+```bash
+python3 -m pigsy_scout.demand_pilot unlink --url "$WORKBENCH_URL" \
+  --data-class operational --batch-id "$COPY_BATCH" --lead-id "$COPY_LEAD" \
+  --original-post-url "$ORIGINAL_URL" --reason "$UNDO_REASON"
+```
+
+- 仅允许直接归入原帖。原帖批次发现日不得更晚、报价时限必须一致、双方至少有一个相同料号。付款方冲突、确认主体或规格数量冲突、无法安全合并的旧回执、错误目标、自引和循环都拒绝。补录冲突的确认时整份证据回滚。仍按原有规则在同一来源记录有引用关系的确认、报价与推进。
+- `POST /demand-pilot/repost` 接收表单字段 `action`、`data_class`、`batch_id`、`lead_id`、`original_post_url`、`reason`。同一操作重复执行返回 `changed=false`。每次变更在 `demand_repost_log` 追加服务器时间、双方标识、动作和理由，无需改写冻结清单。复导相同清单不会重建已撤销的关系。
+- 原始行、事件、回执、来源链接始终保留。按 `as_of` 时已生效的归属，将独立线索、成熟分母、联系线索、买家确认、通过验证、限时报价归给原帖批次。采用组内最早可见确认起算报价时限，归并不会自行产生确认或推进。不同站点重复收录同一外发（链接、时间、发件人、收件人、正文相同）或同一供应凭据（链接、料号、渠道、依据、观察内容相同）取单个来源的最大记录数。仅采集日期不同不增加凭据数。未归并线索维持原计数。

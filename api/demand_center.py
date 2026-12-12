@@ -25,11 +25,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from pigsy_scout import demand_pilot, opportunity_identity
+from pigsy_scout import demand_evidence, demand_pilot, demand_reposts, opportunity_identity
 
 from . import admin
 from .admin import AdminError
 from .business_materials import BusinessMaterialView
+from .record_links import NOTICE, NOTICE_REASON, RelatedRecord
 from .verification_notes import NoteSaveResult, VerificationNote, VerificationNotes
 
 DataClass = Literal["operational"]
@@ -122,6 +123,7 @@ class DemandLeadDetail(DemandLeadItem):
 
     model_config = ConfigDict(extra="forbid")
 
+    related_records: list[RelatedRecord] = Field(default_factory=list)
     judgment: str = Field(description="当前判断：由状态、联系、买家确认与观察期组成的事实句，不推断个案结论")
     summary: str = Field(description="入池记录的原文摘要")
     posted_at: str
@@ -177,6 +179,18 @@ def _guard_operational(conn: sqlite3.Connection) -> None:
         raise AdminError(403, BLOCKED_CODE, BLOCKED_MESSAGE) from exc
 
 
+def _visible_receipts(receipts, events, as_of: datetime) -> list[dict]:
+    """逐条沿用核心可见性，避免同一线索已有确认时顺带显示另一笔未到时的回执。"""
+    visible = []
+    for receipt in receipts:
+        if receipt["direction"] in ("buyer_confirmation", "buyer_advance"):
+            flags = demand_evidence.lead_flags([receipt], events, as_of=as_of)[receipt["lead_id"]]
+            if not (flags["confirmed"] or flags["advanced"]):
+                continue
+        visible.append(receipt)
+    return visible
+
+
 class DemandCenter:
     """一个工作台库的需求线索投影：列表、详情与内部核查写入（只写核查记录表）。"""
 
@@ -185,21 +199,25 @@ class DemandCenter:
         self.notes = notes
         # 可信业务资料（I4 复验）：组合根注入 BusinessMaterials；未注入或未装载时按原字段展示
         self.materials = materials
+        self.notice_matches = None
 
     # ------------------------------------------------------------ 读取
 
-    def _rows(self) -> list[dict]:
+    def _rows(self, snap=None) -> list[dict]:
         """全部批次 × 线索，按导入顺序。库没有需求线索表（从未导入）时为空。
         列表、详情与核查写入都从这里取数：运营读取保护只在这一处判一次，先判后读。"""
 
         with contextlib.closing(_connect(self.db_path)) as conn:
+            conn.execute("BEGIN")
             _guard_operational(conn)
             if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'demand_leads'").fetchone():
                 return []
+            as_of = datetime.now(timezone.utc)
             rows = []
             for batch in conn.execute("SELECT * FROM demand_batches ORDER BY rowid"):
                 boundary = demand_pilot.maturity_boundary(batch["first_discovered_at"])
-                matured = datetime.now(timezone.utc) >= boundary
+                matured = as_of >= boundary
+                events = demand_evidence.lead_events(conn, batch["batch_id"])
                 for lead in conn.execute(
                         "SELECT lead_id, data_json FROM demand_leads WHERE batch_id = ? ORDER BY rowid",
                         (batch["batch_id"],)):
@@ -207,6 +225,7 @@ class DemandCenter:
                     receipts = [dict(r) for r in conn.execute(
                         "SELECT * FROM demand_receipts WHERE batch_id = ? AND lead_id = ? ORDER BY sent_at",
                         (batch["batch_id"], lead["lead_id"]))]
+                    receipts = _visible_receipts(receipts, events, as_of)
                     evidence = conn.execute(
                         "SELECT count(*) FROM demand_evidence WHERE batch_id = ? AND lead_id = ?",
                         (batch["batch_id"], lead["lead_id"])).fetchone()[0]
@@ -214,7 +233,65 @@ class DemandCenter:
                                  "evidence_count": int(evidence), "matured": matured,
                                  "observation_end_utc": boundary.astimezone(timezone.utc)
                                  .strftime("%Y-%m-%dT%H:%M:%SZ")})
-            return rows
+            links = demand_reposts.active_links(conn, as_of=as_of)
+            grouped = {}
+            for batch_id in {link["original_batch_id"] for link in links.values()}:
+                evidence_rows = []
+                _, receipts, events, _ = demand_reposts.grouped_batch(conn, batch_id, links, evidence_rows=evidence_rows)
+                grouped[batch_id] = _visible_receipts(receipts, events, as_of), evidence_rows
+        by_key = {}
+        for row in rows:
+            key = row["batch"]["batch_id"], row["lead"]["lead_id"]
+            by_key[key] = row
+            row.update(members=[key], related_records=[], hidden=False)
+        for key, link in links.items():
+            owner = demand_reposts.target(link)
+            if key not in by_key or owner not in by_key:
+                continue
+            child, original = by_key[key], by_key[owner]
+            child["hidden"] = True
+            original["members"].append(key)
+            for source, dest, kind in ((key, owner, "original"), (owner, key, "repost")):
+                by_key[source]["related_records"].append({
+                    "kind": kind, "id": entity_id(*dest), "title": admin.sanitize(by_key[dest]["lead"]["title"]),
+                    "reason": admin.sanitize(link["reason"])})
+        for row in rows:
+            if len(row["members"]) > 1:
+                batch_id, lead_id = row["members"][0]
+                receipts, evidence_rows = grouped[batch_id]
+                row["receipts"] = sorted((r for r in receipts if r["lead_id"] == lead_id), key=lambda r: r["sent_at"])
+                row["evidence"] = [ev for ev in evidence_rows if ev["lead_id"] == lead_id]
+                row["evidence_count"] = len(row["evidence"])
+        if self.notice_matches:
+            candidates = {}
+            for row in rows:
+                url = row["lead"]["post_url"]
+                if not row["hidden"] and NOTICE.fullmatch(url):
+                    candidates.setdefault(url, []).append(row)
+            for url, record in self.notice_matches(set(candidates), snap).items():
+                if len(candidates[url]) == 1:
+                    row = candidates[url][0]
+                    row["related_records"].append(record)
+                    row["hidden"] = True
+        return rows
+
+    def for_opportunity(self, current: str, snap) -> list[dict]:
+        """主商机只提供原需求入口，不挪用需求的回执、核查或统计。"""
+        try:
+            rows = self._rows(snap)
+        except AdminError as exc:
+            if exc.code != BLOCKED_CODE:
+                raise
+            return []
+        except (sqlite3.Error, OSError, ValueError, KeyError):
+            return []
+        return [{"kind": "demand", "id": entity_id(*row["members"][0]),
+                 "title": admin.sanitize(row["lead"]["title"]), "reason": NOTICE_REASON}
+                for row in rows if any(ref["id"] == current for ref in row["related_records"])]
+
+    def _notes(self, row: dict) -> list[dict]:
+        notes = [note for key in row["members"] for note in self.notes.list(entity_id(*key))]
+        return sorted(notes, key=lambda note: note["recorded_at"], reverse=True)
 
     def _item(self, row: dict) -> dict:
         batch, lead = row["batch"], row["lead"]
@@ -234,14 +311,14 @@ class DemandCenter:
             "buyer_confirmed": any(r["direction"] == "buyer_confirmation" for r in row["receipts"]),
             "validated": any(r["direction"] == "buyer_advance" for r in row["receipts"]),
             "matured": row["matured"], "observation_end_utc": row["observation_end_utc"],
-            "notes_count": len(self.notes.list(entity_id(batch["batch_id"], lead["lead_id"]))),
+            "notes_count": len(self._notes(row)),
             "material": (self.materials.get("demand_lead", f'{batch["batch_id"]}/{lead["lead_id"]}')
                          if self.materials is not None else None),
         }
 
     def list(self) -> dict:
         rows = self._rows()
-        items = [admin.sanitize_config_output(self._item(row)) for row in rows]
+        items = [admin.sanitize_config_output(self._item(row)) for row in rows if not row["hidden"]]
         return {"items": items, "total": len(items)}
 
     def _find(self, wanted: str) -> dict:
@@ -268,6 +345,7 @@ class DemandCenter:
                        else "观察期未满（至 " + row["observation_end_utc"] + "），不给确认率")
         judgment = f"状态「{status_text}」；{contact_text}；{confirm_text}；{period_text}。"
         manifest = Path(batch["file_path"]).name
+        evidence = row["evidence"] if "evidence" in row else self._evidence_rows(batch["batch_id"], lead["lead_id"])
         item = self._item(row)
         return admin.sanitize_config_output({
             **item,
@@ -280,7 +358,8 @@ class DemandCenter:
                       for link in lead.get("related_urls", [])],
             "evidence": [{"part": ev["part"], "channel": admin.sanitize(ev["channel"]), "basis": ev["basis"],
                           "observed_at": ev["observed_at"], "observation": admin.sanitize(ev["observation"]),
-                          "url": ev["url"]} for ev in self._evidence_rows(batch["batch_id"], lead["lead_id"])],
+                          "url": ev["url"]}
+                         for ev in evidence],
             "receipts": [{"receipt_id": r["receipt_id"], "direction": r["direction"],
                           "direction_label": DIRECTION_LABELS.get(r["direction"], r["direction"]),
                           "recipient_role": demand_pilot.RECIPIENT_ROLE_LABELS.get(r["recipient_role"], r["recipient_role"]),
@@ -299,7 +378,8 @@ class DemandCenter:
                 "data_class": batch["data_class"], "imported_at": batch["imported_at"],
                 "scout": None, "run": None,  # 需求线索经文件导入，不经 Scout 运行；字段保留说明缺失
             },
-            "notes": self.notes.list(item["id"]),
+            "notes": self._notes(row),
+            "related_records": row["related_records"],
         })
 
     def _evidence_rows(self, batch_id: str, lead_id: str) -> list[dict]:

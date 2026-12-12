@@ -192,7 +192,21 @@ class ExportTest(unittest.TestCase):
         self.assertLessEqual(set(item), set(detail))
         self.assertEqual(sorted(set(detail) - set(item)),
                          ["actions", "assessment", "decisions", "discoveries", "evidence", "handover", "metrics_reason",
-                          "missing", "notes", "scouts", "tasks", "timeline", "version"])
+                          "missing", "notes", "related_records", "scouts", "tasks", "timeline", "version"])
+        # D2/D6 两个管理详情共用关联记录。列表保持原契约，详情新增字段对旧响应可选。
+        self.assertNotIn("related_records", schemas["DemandLeadItem"]["properties"])
+        for model in ("ManageOpportunityDetail", "DemandLeadDetail"):
+            field = schemas[model]["properties"]["related_records"]
+            self.assertNotIn("related_records", schemas[model]["required"])
+            self.assertEqual(field["type"], "array")
+            self.assertEqual(field["items"], {"$ref": "#/components/schemas/RelatedRecord"})
+        record = schemas["RelatedRecord"]
+        self.assertIs(record["additionalProperties"], False)
+        self.assertEqual(set(record["properties"]), {"id", "title", "kind", "reason"})
+        self.assertEqual(set(record["required"]), set(record["properties"]))
+        for definition in record["properties"].values():
+            self.assertEqual(definition["type"], "string")
+        self.assertEqual(record["properties"]["kind"]["enum"], ["opportunity", "demand", "original", "repost"])
         for name, block in (("evidence", "ManageEvidenceBlock"), ("decisions", "ManageDecisionBlock"),
                             ("assessment", "ManageAssessmentBlock")):
             self.assertEqual(detail[name], {"$ref": f"#/components/schemas/{block}"}, name)

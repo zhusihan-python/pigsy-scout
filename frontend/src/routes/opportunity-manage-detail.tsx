@@ -1,5 +1,6 @@
 // M5 管理商机的详情与动作区：溯源、规则决定、收益假设、验证任务、时间线，以及拖动、键盘入口与详情共用的确认面板。
 // 这里只展示服务端给出的记录与可执行动作，不在界面判定业务规则；提交经 useOpportunityAction。
+import { RelatedRecords } from '@/components/related-records'
 import { useState, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router'
 import {
@@ -259,6 +260,7 @@ export function ManageDetail({ mode, detail, requestId = detail.id }: {
   const assessments = assessment.status === 'ok' ? [assessment.baseline, ...assessment.scenarios].filter(isAssessment) : []
   return (
     <>
+      {mode === 'real' && detail.data_class === 'operational' && <RelatedRecords records={detail.related_records} />}
       {/* I4 复验：有可信业务资料时业务首屏在最前（样稿口径）；技术 ID 与记录区块在其后 */}
       {detail.material && (
         <div className="mb-3">

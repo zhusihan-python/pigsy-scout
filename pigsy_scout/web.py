@@ -47,6 +47,7 @@ DEMAND_DEMO_ROUTES = (
     ("GET", re.compile(r"^/demand-pilot$")),
     ("GET", re.compile(r"^/demand-pilot/([a-z0-9][a-z0-9-]{0,63})$")),
     ("GET", re.compile(r"^/demand-pilot/([a-z0-9][a-z0-9-]{0,63})/([a-z0-9][a-z0-9-]{0,63})$")),
+    ("POST", re.compile(r"^/demand-pilot/repost$")),
     ("POST", re.compile(r"^/demand-pilot/import$")),
     ("POST", re.compile(r"^/demand-pilot/import-evidence$")),
 )

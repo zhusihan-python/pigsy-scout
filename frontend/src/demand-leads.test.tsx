@@ -78,6 +78,20 @@ afterEach(() => {
 })
 
 describe('商机中心 · 采购线首屏（I4）', () => {
+  it('需求详情提供主商机与转载入口，点击转载按其原 ID 读取', async () => {
+    const user = userEvent.setup()
+    const copy = 'dmd-' + '2'.repeat(20)
+    const ref = 'wbop-' + '1'.repeat(20)
+    const hooks = openAt(`&selected=${demandDetail.id}`, { ...demandDetail, related_records: [
+      { id: ref, title: '主商机', kind: 'opportunity', reason: '同一公告' },
+      { id: copy, title: '站点乙', kind: 'repost', reason: '转载注明原帖' },
+    ] })
+    const main = await screen.findByRole('link', { name: '查看采购商机 · 主商机' })
+    expect(main).toHaveAttribute('href', `/app/opportunities?mode=real&selected=${ref}`)
+    await user.click(screen.getByRole('link', { name: '查看转载 · 站点乙' }))
+    expect(hooks.demandDetailFn.mock.calls.some(([id]) => id === copy)).toBe(true)
+  })
+
   it('列表区显示业务标题、来源与下一步；工作台商机列表不包含需求线索', async () => {
     openAt('')
     expect(await screen.findByText('合成标段 · 钻头与切割片供货')).toBeInTheDocument()

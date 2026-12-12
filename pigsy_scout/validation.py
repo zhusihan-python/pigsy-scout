@@ -377,9 +377,18 @@ def dedup_scope_key(conn: sqlite3.Connection, data_class: str, scope_key: str, k
     if parts is None or not _table_exists(conn, "validation_tasks"):
         return scope_key
     platform = opportunity_identity.platform_identity(parts[1])
+    aliases = {}
+    if platform == "youtube":
+        from . import creator_links
+        aliases = creator_links.task_aliases(conn, data_class, scope_key)
+
+    def current(key):
+        key = opportunity_identity.unified_platform_lead_key(key) or key
+        return aliases.get(key, key)
+
     other_spelling = None
     for row in conn.execute(
-        "SELECT scope_key FROM validation_tasks WHERE data_class = ? AND kind = ? ORDER BY task_id",
+        "SELECT scope_key, origin FROM validation_tasks WHERE data_class = ? AND kind = ? ORDER BY task_id",
         (data_class, kind),
     ):
         if row["scope_key"] == scope_key:
@@ -387,6 +396,10 @@ def dedup_scope_key(conn: sqlite3.Connection, data_class: str, scope_key: str, k
         found = opportunity_identity.creator_lead_parts(row["scope_key"] or "")
         same_opportunity = (found is not None and found[2:] == parts[2:]
                             and opportunity_identity.platform_identity(found[1]) == platform)
+        if not same_opportunity and aliases and current(row["scope_key"]) == current(scope_key):
+            if not creator_links.task_source_allowed(conn, row["origin"]):
+                raise ValidationError("跨来源核查未通过授权检查，请先核实来源权限")
+            same_opportunity = True
         if same_opportunity and other_spelling is None:
             other_spelling = row["scope_key"]
     return other_spelling or scope_key

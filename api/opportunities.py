@@ -40,6 +40,7 @@ from pigsy_scout.workbench import WorkbenchError
 from . import admin, demo, real
 from .admin import AdminError
 from .business_materials import BusinessMaterialView
+from .record_links import NOTICE_REASON, RelatedRecord, verified_notice
 from .verification_notes import VerificationNote
 
 OpportunityStatus = Literal["pending", "passed", "rejected", "verified"]
@@ -439,6 +440,7 @@ class ManageHandover(BaseModel):
 
 
 class ManageOpportunityDetail(ManageOpportunity):
+    related_records: list[RelatedRecord] = Field(default_factory=list)
     model_config = ConfigDict(extra="forbid")
 
     handover: ManageHandover | None = Field(
@@ -700,6 +702,7 @@ class OpportunityCenter:
         self.handover_view = None  # M7 项目管理注入：商机行 → 项目定位块（见 ManageHandover）
         # I4 内部核查记录注入：entity_id → 记录列表（最新在前）；由组合根提供，不改变 version 口径
         self.notes_view = None
+        self.demand_view = None
         # I4 复验：可信业务资料注入：(scope, subject) → 资料或 None；组合根提供，缺失时按原字段展示
         self.materials_view = None
         with contextlib.closing(self._connect()) as conn:
@@ -754,6 +757,7 @@ class OpportunityCenter:
         组里别的成员未必在同一轮次、标段上有过商机，按整组枚举会凭空造出从未存在的旧引用。
         仍是某个现行商机引用的旧键不算旧引用：精确命中优先，不重定向。
 
+        D2 对照枚举给出的运营候选原键，同时保留 D8 统一前的实际引用。
         平台名写法只认精确的旧键（D8）：只看运营输入条目自己的发现，旧键须与现行线索键只差平台名一段的大小写，
         博主与候选两段逐字相同。不按大小写去解析任意博主键，路径 B 转入的需求不在其内。
         """
@@ -767,13 +771,14 @@ class OpportunityCenter:
                 and any(d["connector"] == cfg_mod.OPERATOR_CONNECTOR for d in row["discoveries"])
             ):
                 continue
-            keys = set()
+            keys = set(row.get("creator_aliases", ()))
             for discovery in row["discoveries"]:
                 if not merged and discovery["connector"] != cfg_mod.OPERATOR_CONNECTOR:
                     continue
                 run = self._run(snap, discovery["run_id"])
                 key = webfollow.pre_merge_lead_key(run, self._item_of(run, discovery))
-                if key is not None and (merged or opportunity_identity.is_platform_spelling_of(key, row["lead_key"])):
+                if key is not None and (merged or opportunity_identity.is_platform_spelling_of(key, row["lead_key"])
+                                        or opportunity_identity.unified_platform_lead_key(key) in keys):
                     keys.add(key)
             olds = {self.opportunity_id(row["data_class"], key)
                     for key in keys if key is not None and key != row["lead_key"]}
@@ -819,6 +824,7 @@ class OpportunityCenter:
             link_lead = link["lead_key"] if link is not None else None
             if link_lead and link_lead not in keys:
                 keys.insert(0, link_lead)
+            keys = [row["lead_key"] if k in row.get("creator_aliases", ()) else k for k in keys]
             if next((key for key in keys if key in known_leads), None) == row["lead_key"]:
                 bound.append(task["task_id"])
         return bound
@@ -872,6 +878,8 @@ class OpportunityCenter:
         更正公告是新 release，才是新证据。其余线路沿用首次入池那次运行的条目计数。
         """
 
+        if row.get("creator_aliases"):
+            return len(self._evidence(snap, row)["items"])
         if not self._counts_notices(primary):
             return int((item or {}).get("evidence_count") or 0)
         keys: set[tuple] = set()
@@ -1175,6 +1183,46 @@ class OpportunityCenter:
 
     # ------------------------------------------------------------ 读取：详情
 
+    def notice_matches(self, urls: set[str], snap=None) -> dict[str, dict]:
+        """双向一对一。候选有冲突时全部保留，不能靠丢弃证据不足的一方制造唯一匹配。"""
+        if not urls:
+            return {}
+        try:
+            return self._verified_matches(urls, snap or self._snapshot(admin.read_time()))
+        except (WorkbenchError, webfollow.FollowError, sqlite3.Error, OSError, ValueError, KeyError):
+            # 关联是可选视图。证据链中断时不认领任何清单，原表仍然可读。
+            return {}
+
+    def _verified_matches(self, urls: set[str], snap: _Snapshot) -> dict[str, dict]:
+        by_url = {}
+        by_id = {}
+        invalid = set()
+        for row in snap.rows:
+            if row["data_class"] != "operational" or self._path_type(_primary(row)) != "procurement":
+                continue
+            ref = self.opportunity_id(row["data_class"], row["lead_key"])
+            for discovery in row["discoveries"]:
+                run = self._run(snap, discovery["run_id"])
+                item = self._item_of(run, discovery)
+                if not item:
+                    return {}
+                if (url := item.get("notice_url")) not in urls:
+                    continue
+                by_url.setdefault(url, {})[ref] = row["title"]
+                by_id.setdefault(ref, set()).add(url)
+                if (run.get("data_class") not in ("real", "operational") or
+                        not verified_notice(item, self.wb.get_run_evidence(
+                            discovery["run_id"], item_key=discovery["item_key"]))):
+                    invalid.add(url)
+        result = {}
+        for url, candidates in by_url.items():
+            if url in invalid or len(candidates) != 1:
+                continue
+            ref, title = next(iter(candidates.items()))
+            if len(by_id[ref]) == 1:
+                result[url] = {"kind": "opportunity", "id": ref, "title": title, "reason": NOTICE_REASON}
+        return result
+
     def detail(self, opportunity_id: str, *, as_of: str | None = None) -> dict:
         snap = self._snapshot(as_of or admin.read_time())
         row = self._row(snap, opportunity_id)
@@ -1196,6 +1244,8 @@ class OpportunityCenter:
             missing.append({"field": "tasks", "reason": "no_task"})
         return admin.sanitize_config_output({
             **item,
+            "related_records": (self.demand_view(current, snap) if self.demand_view
+                                and item["data_class"] == "operational" and item["path_type"] == "procurement" else []),
             # M7：项目定位块由项目管理提供（组合根注入），商机中心不依赖它的实现
             "handover": self.handover_view(row) if self.handover_view else None,
             # I4：运营内部核查记录（只增不改，不计入 version）；组合根未注入时为空列表
@@ -1248,6 +1298,8 @@ class OpportunityCenter:
 
         primary = _primary(row)
         discoveries = row["discoveries"] if self._counts_notices(primary) else [primary]
+        if row.get("creator_aliases"):
+            discoveries = [d for d in row["discoveries"] if d["connector"] == cfg_mod.OPERATOR_CONNECTOR]
         items: list[dict] = []
         seen: set[tuple] = set()
         readable = False
@@ -1256,8 +1308,16 @@ class OpportunityCenter:
                 continue
             readable = True
             creator_rows = discovery["connector"] == cfg_mod.OPERATOR_CONNECTOR
-            for ev in self.wb.get_run_evidence(discovery["run_id"], item_key=discovery["item_key"]):
+            try:
+                frozen = self.wb.get_run_evidence(discovery["run_id"], item_key=discovery["item_key"])
+            except (WorkbenchError, sqlite3.Error, OSError):
+                return {"status": "missing", "reason": "evidence_unavailable", "items": []}
+            for ev in frozen:
                 key = (ev.get("ocid"), ev.get("release_id"))
+                if creator_rows and row.get("creator_aliases") and ev.get("candidate_sha256"):
+                    key = (ev["candidate_sha256"], ev.get("authorization_sha256"))
+                    if key in seen:
+                        continue
                 if not creator_rows and key in seen:
                     continue  # 同一条公告记录已由更早的发现列出
                 seen.add(key)
@@ -1511,7 +1571,10 @@ class OpportunityCenter:
         canon = prepared["canon"]
         with contextlib.closing(self._connect()) as conn:
             # 与提交同一判定：同一商机另一写法（平台名只差大小写）的任务同样算已有任务
-            lookup = validation.dedup_scope_key(conn, canon["data_class"], canon["scope_key"], prepared["kind"])
+            try:
+                lookup = validation.dedup_scope_key(conn, canon["data_class"], canon["scope_key"], prepared["kind"])
+            except validation.ValidationError as exc:
+                return {**base, "allowed": False, "reason_code": "not_openable", "reason": admin.sanitize(exc)}
             rows = conn.execute(
                 "SELECT task_id, status FROM validation_tasks WHERE data_class = ? AND scope_key = ? AND kind = ? "
                 "ORDER BY task_id", (canon["data_class"], lookup, prepared["kind"])).fetchall() \

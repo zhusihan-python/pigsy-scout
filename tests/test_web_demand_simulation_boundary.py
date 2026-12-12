@@ -176,7 +176,7 @@ class AllowListTests(unittest.TestCase):
         mounted = {(method, pattern.pattern.replace("\\", "")) for method, pattern, handler in self.app.extra_routes
                    if getattr(handler, "__module__", "") == "pigsy_scout.demand_pilot"}
         allowed = {(method, pattern.pattern) for method, pattern in web.DEMAND_DEMO_ROUTES}
-        self.assertEqual(len(mounted), 5)
+        self.assertEqual(len(mounted), 6)
         self.assertEqual(allowed, mounted)
         self.assertEqual(web.DEMAND_STORE_CLASS_TABLE, demand_pilot.CLASS_TABLE)
 
@@ -192,7 +192,7 @@ class AllowListTests(unittest.TestCase):
             "/demand-pilot", "/demand-pilot?format=json", "/demand-pilot/quote-sample",
             "/demand-pilot/quote-sample/ontime-sample", "/demand-pilot/a-b-9", "/static/app.css",
             "/static/app.js", "/static/boar.png")]
-        admitted += [("POST", "/demand-pilot/import"), ("POST", "/demand-pilot/import-evidence?x=1")]
+        admitted += [("POST", "/demand-pilot/repost"), ("POST", "/demand-pilot/import"), ("POST", "/demand-pilot/import-evidence?x=1")]
         for method, path in admitted:
             with self.subTest(method=method, path=path):
                 self.assertIsNone(self._gate(method, path))
