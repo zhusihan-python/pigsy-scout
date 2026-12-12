@@ -1,0 +1,19 @@
+{
+  "batch_id": "quote-sample",
+  "lead_id": "ontime-sample",
+  "events": [
+    {
+      "event_id": "qs-ontime-sample-confirm",
+      "data_class": "operational",
+      "type": "buyer_confirmation",
+      "at": "2026-11-24T10:00:00Z",
+      "by": "合成买家 A 有限公司（虚构）的合成联系人",
+      "role": "buyer",
+      "organization": "合成买家 A 有限公司（虚构）",
+      "spec": "合成规格 SYN-100（虚构）",
+      "quantity": 200,
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-ontime-sample-confirm",
+      "note": "把数量从 100 改成 200：同一事件号不能改内容"
+    }
+  ]
+}

@@ -6,6 +6,9 @@
 边界：
 - 只记录，不推进：付款人未知，导入不建询价任务、不写验证事件、不记买家确认，也不给出粗排 / 精排成绩。
 - 回执是独立记录，标明我方外发、联系角色和实际时间；它不是买家回复，不计确认或通过验证。
+- 买家侧的事实（确认、报价、推进）不走清单，用独立的证据文件追加到已有批次的线索上（import-evidence，
+  规则在 demand_evidence）。确认与推进在回执表里各有一行镜像（方向 buyer_confirmation / buyer_advance），
+  所以下面的计数与页面不改读法就与报价率一致；它们不是外联，外联仍只认 direction=outbound。
 - 去重键是「来源站点 + 原帖」的稳定键 post_key：同帖不同 slug、带片段或追踪参数、DigiKey 楼层链接都归为
   同一帖。批内清单重复或跨批撞键都拒绝，整批回滚。
 - 整批一个事务：清单先全量校验，任何一条不合格即整批回滚。批次元数据冻结清单文件指纹，同一 batch_id
@@ -31,8 +34,11 @@ from urllib import error as urlerror
 from urllib import request as urlrequest
 from urllib.parse import urlencode, urlsplit
 
+from . import demand_evidence
+
 BATCH_ROUTE = "/demand-pilot"
 IMPORT_ROUTE = re.compile(r"^/demand-pilot/import$")
+EVIDENCE_IMPORT_ROUTE = re.compile(r"^/demand-pilot/import-evidence$")
 BATCH_PAGE_ROUTE = re.compile(r"^/demand-pilot/([a-z0-9][a-z0-9-]{0,63})$")
 LEAD_ROUTE = re.compile(r"^/demand-pilot/([a-z0-9][a-z0-9-]{0,63})/([a-z0-9][a-z0-9-]{0,63})$")
 ID_RE = r"[a-z0-9][a-z0-9-]{0,63}"
@@ -49,8 +55,14 @@ STATUS_LABELS = {
     "contacted_relay": "已联系转述人",
 }
 STATUS_BADGE = {"manual": "amber", "contacted_poster": "blue", "contacted_relay": "purple"}
-RECIPIENT_ROLE_LABELS = {"poster": "发帖人", "relay": "转述人"}
+RECIPIENT_ROLE_LABELS = {"poster": "发帖人", "relay": "转述人", "buyer": "买家", "procurement_lead": "采购负责人"}
+# 清单里能写的联系角色只有这两种；买家与采购负责人两种角色只经证据文件进入（demand_evidence）
+MANIFEST_CONTACT_ROLES = ("poster", "relay")
 DIRECTION_LABELS = {"outbound": "我方外发", "buyer_confirmation": "买家来向确认", "buyer_advance": "买家推进"}
+EVENT_TYPE_LABELS = {"buyer_confirmation": "买家确认", "quote": "供应商报价", "advance": "买家推进"}
+QUOTE_KEYS = ("numerator", "denominator", "immature", "late")
+# 报价率对象的唯一写法（合计与 UI 后端复用）：四个非负整数加 0–1 的 rate，零分母为 None
+rate_block = demand_evidence.rate_block
 BASIS_BADGE = {"当日实页": "green", "上周索引快照": "amber", "两周前卖家页索引": "amber", "上月索引": "amber",
                "当日索引": "amber", "原厂文档": "blue", "原厂产品页": "blue", "商品图片": "grey",
                "渠道政策页": "grey", "渠道商品页": "grey"}
@@ -167,7 +179,7 @@ def _validate_receipt(r, where: str) -> None:
     if not isinstance(r, dict):
         raise DemandPilotError(f"{where} 不是对象")
     _text(r.get("receipt_id"), f"{where}.receipt_id")
-    if r.get("direction") != "outbound" or r.get("kind") not in RECIPIENT_ROLE_LABELS:
+    if r.get("direction") != "outbound" or r.get("kind") not in MANIFEST_CONTACT_ROLES:
         raise DemandPilotError(f"{where} 只能记录我方外发（direction=outbound）及联系角色 kind")
     for key in ("sender", "recipient", "body"):
         _text(r.get(key), f"{where}.{key}")
@@ -364,6 +376,32 @@ def import_batch(db_path, data_file=DATA_FILE, *, now: datetime | None = None) -
     return state
 
 
+def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None) -> dict:
+    """把一份证据文件追加到已有批次的线索上（规则见 demand_evidence）。幂等：同一文件重复执行不增加事件
+    或回执。录入时刻取 now（缺省为当前时刻），文件里给不了。整份文件一个事务，失败整份回滚。"""
+
+    db_path = Path(db_path).resolve()
+    evidence = demand_evidence.load_evidence(evidence_file)
+    # 录入时刻、批次读数与合计共用同一个时点
+    moment = now or datetime.now(timezone.utc)
+    recorded_at = _utc(moment)
+    with contextlib.closing(_connect(db_path)) as conn:
+        _guard_workbench_db(db_path, conn)
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            actions = demand_evidence.append_events(conn, evidence, recorded_at=recorded_at)
+            state = summarise(conn, evidence["batch_id"], as_of=moment)
+            all_batches = totals(conn, as_of=moment)
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    state["actions"] = actions
+    state["all_batches"] = all_batches
+    return state
+
+
 def maturity_boundary(first_discovered_at: str) -> datetime:
     """首次发现只有北京时间日期：发现日当天结束（次日 00:00 +08:00）再满 14 × 24 小时的时刻（UTC）。"""
 
@@ -381,18 +419,27 @@ def _as_utc(now: datetime | None) -> datetime:
 def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
     """按批次从库里复算。买家确认只认 buyer_confirmation 记录，通过验证只认 buyer_advance 记录；
     回执表的外发记录两者都不算。两项都按线索去重：同一条线索的多张回执只计一次；跨批的同名线索各批独立。
-    确认率只在观察期（首次发现起 14 天）已满的线索上才有分母。"""
+    确认率只在观察期（首次发现起 14 天）已满的线索上才有分母。
+    买家确认与通过验证只用 as_of 时已发生且已录入的记录：证据导入的镜像回执跟随事件行，旧回执没有录入时刻、
+    按可得的 sent_at 计。quote_rate 是限时有效报价率，由 demand_evidence 复算：分母是报价时限已满的已确认
+    线索；旧的确认回执也留在分母里，但没有可绑定的有效报价，不产生分子；没有已确认线索时为 0/0。"""
 
+    # 一次调用只取一次时点，成熟、计数与报价率共用
+    at = _as_utc(as_of)
     meta = conn.execute("SELECT * FROM demand_batches WHERE batch_id = ?", (batch_id,)).fetchone()
     leads = conn.execute("SELECT lead_id FROM demand_leads WHERE batch_id = ?", (batch_id,)).fetchall()
     receipts = conn.execute(
-        "SELECT lead_id, direction FROM demand_receipts WHERE batch_id = ?", (batch_id,)).fetchall()
+        "SELECT lead_id, direction, receipt_id, sent_at FROM demand_receipts WHERE batch_id = ?", (batch_id,)).fetchall()
     evidence = conn.execute("SELECT count(*) FROM demand_evidence WHERE batch_id = ?", (batch_id,)).fetchone()[0]
+    events = demand_evidence.lead_events(conn, batch_id)
+    flags = demand_evidence.lead_flags(receipts, events, as_of=at)
     outbound = [r["lead_id"] for r in receipts if r["direction"] == "outbound"]
-    confirmed = {r["lead_id"] for r in receipts if r["direction"] == "buyer_confirmation"}
-    advanced = {r["lead_id"] for r in receipts if r["direction"] == "buyer_advance"}
+    confirmed = {lead_id for lead_id, flag in flags.items() if flag["confirmed"]}
+    advanced = {lead_id for lead_id, flag in flags.items() if flag["advanced"]}
     boundary = maturity_boundary(meta["first_discovered_at"])
-    matured = len(leads) if _as_utc(as_of) >= boundary else 0
+    matured = len(leads) if at >= boundary else 0
+    quote = demand_evidence.batch_quote_rate(
+        receipts, events, hours=meta["quote_deadline_hours"], as_of=at)
     return {
         "batch_id": batch_id,
         "title": meta["title"],
@@ -411,17 +458,21 @@ def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
         "contacted_leads": len(set(outbound)),
         "buyer_confirmed": len(confirmed),
         "validated": len(advanced),
+        "quote_rate": quote,
     }
 
 
 def totals(conn, *, as_of: datetime | None = None) -> dict:
-    """全部批次合计。各批次按「批次 + lead_id」独立存放，互不串计；原帖跨批不重复。"""
+    """全部批次合计。各批次按「批次 + lead_id」独立存放，互不串计；原帖跨批不重复。
+    报价率合计按分子、分母相加后再算比率，不对各批比率取平均。各批次共用入口处取定的同一个时点。"""
 
-    states = [summarise(conn, row["batch_id"], as_of=as_of) for row in
+    at = _as_utc(as_of)
+    states = [summarise(conn, row["batch_id"], as_of=at) for row in
               conn.execute("SELECT batch_id FROM demand_batches ORDER BY rowid")]
     keys = ("leads", "evidence", "receipts", "buyer_confirmed", "validated", "contacted_leads",
             "matured", "immatured")
-    return {"batches": len(states), **{key: sum(s[key] for s in states) for key in keys}}
+    quote = rate_block(*(sum(s["quote_rate"][key] for s in states) for key in QUOTE_KEYS))
+    return {"batches": len(states), **{key: sum(s[key] for s in states) for key in keys}, "quote_rate": quote}
 
 
 def list_states(db_path, *, as_of: datetime | None = None) -> list[dict]:
@@ -431,7 +482,8 @@ def list_states(db_path, *, as_of: datetime | None = None) -> list[dict]:
     with contextlib.closing(_connect(db_path)) as conn:
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'demand_batches'").fetchone():
             return []
-        return [summarise(conn, row["batch_id"], as_of=as_of) for row in
+        at = _as_utc(as_of)
+        return [summarise(conn, row["batch_id"], as_of=at) for row in
                 conn.execute("SELECT batch_id FROM demand_batches ORDER BY rowid")]
 
 
@@ -446,17 +498,32 @@ def _confirm_cell(state: dict) -> str:
             f'<br><span class="sub">观察期未满 {state["immatured"]} 条，不给确认率</span>')
 
 
+def _quote_window(state: dict) -> str:
+    """批次页「报价窗」一行。零分母也写出分子、分母与「暂无数据」，并说明原因（V1 对无成熟样本的要求）：
+    尚无买家确认是未起算；已确认但时限都未满是到期后才计入分母。有已满样本时给 1 位小数的百分比。"""
+
+    q, hours = state["quote_rate"], state["quote_deadline_hours"]
+    window = f"自首次买家确认时刻起 {hours} 小时（含边界）"
+    if not q["denominator"] and not q["immature"]:
+        return f"{window}；本批尚无买家确认，未起算。限时有效报价率 0/0 · 暂无数据"
+    text = (f"{window}；时限已满 {q['denominator']} 条，其中按时 {q['numerator']} 条、超期推进 {q['late']} 条；"
+            f"时限未满 {q['immature']} 条，到期后才计入分母")
+    if q["rate"] is None:
+        return text + "。限时有效报价率 0/0 · 暂无数据"
+    return text + f"。限时有效报价率 {q['numerator']}/{q['denominator']}（{q['rate']:.1%}）"
+
+
 def _lead_rows(conn, batch_id: str) -> str:
     rows = []
+    receipts = conn.execute(
+        "SELECT lead_id, direction, receipt_id, sent_at FROM demand_receipts WHERE batch_id = ?", (batch_id,)).fetchall()
+    flags = demand_evidence.lead_flags(
+        receipts, demand_evidence.lead_events(conn, batch_id), as_of=datetime.now(timezone.utc))
     for row in conn.execute(
             "SELECT lead_id, data_json FROM demand_leads WHERE batch_id = ? ORDER BY rowid", (batch_id,)):
         lead = json.loads(row["data_json"])
-        receipts = conn.execute(
-            "SELECT direction FROM demand_receipts WHERE batch_id = ? AND lead_id = ?",
-            (batch_id, row["lead_id"])).fetchall()
-        outbound = sum(1 for r in receipts if r["direction"] == "outbound")
-        confirmed = any(r["direction"] == "buyer_confirmation" for r in receipts)
-        advanced = any(r["direction"] == "buyer_advance" for r in receipts)
+        state = flags.get(row["lead_id"], demand_evidence.NO_FLAGS)
+        outbound, confirmed, advanced = state["outbound"], state["confirmed"], state["advanced"]
         href = f"{BATCH_ROUTE}/{e(batch_id)}/{e(row['lead_id'])}"
         rows.append(
             f'<tr data-demand-lead="{e(batch_id)}/{e(row["lead_id"])}" data-post-key="{e(lead["post_key"])}"><td>'
@@ -534,7 +601,7 @@ def render_batch(db_path, batch_id: str, sourcebar_html: str = "") -> str:
                    f'已满 {state["matured"]} 条，未满 {state["immatured"]} 条'
                    '<br><span class="sub">发现时间只有日期，按北京时间当天结束再满 14 × 24 小时计，不提前判成熟</span>'),
         ("买家确认", _confirm_cell(state)),
-        ("报价窗", f'自需求确认时刻起 {state["quote_deadline_hours"]} 小时；本批尚无确认，未起算'),
+        ("报价窗", _quote_window(state)),
         ("清单指纹 sha256", f'<span class="mono">{e(state["file_sha256"])}</span>'),
         ("数据属性", badge("operational · 真实运营记录", "green")),
         ("计数", f'线索 {state["leads"]} · 供应证据 {state["evidence"]} · 我方外发回执 {state["receipts"]}'
@@ -551,20 +618,63 @@ def render_batch(db_path, batch_id: str, sourcebar_html: str = "") -> str:
     return _shell(batch_id, body, sourcebar_html)
 
 
+def _lead_quote(outcome: dict, hours: int) -> str:
+    """详情页的报价率判定：期限、当前桶或未满说明。"""
+
+    if outcome["status"] == "not_confirmed":
+        return "未确认：没有买家来向确认，不计报价率"
+    first, deadline = e(outcome["first_confirmed_at"]), e(outcome["quote_deadline_at"])
+    window = f'首次买家确认 <span class="mono">{first}</span> + {hours} 小时，截止 <span class="mono">{deadline}</span>（UTC，含边界）'
+    if outcome["status"] == "immature":
+        return f"{window}；报价期未满，到期后才计入分母"
+    return window + "；" + e(demand_evidence.OUTCOME_LABELS[outcome["bucket"]])
+
+
+def _buyer_evidence(receipts, events) -> str:
+    """详情页「买家来向证据」：结构化事件逐条列出（事件号、发生时刻、录入时刻、凭证）。没有同号事件的
+    买家来向回执是旧记录，只写「录入时间未记录」，不补造。按发生时刻排列。"""
+
+    event_ids = {event["event_id"] for event in events}
+    items = []
+    for event in events:
+        event_id, occurred, recorded = e(event["event_id"]), e(event["occurred_at"]), e(event["recorded_at"])
+        items.append((event["occurred_at"], 0,
+                      f'<li data-demand-event="{event_id}">{badge(EVENT_TYPE_LABELS[event["type"]], "blue")}'
+                      f'<div class="wrap">{e(demand_evidence.describe(event))}</div>'
+                      f'<div class="sub">{e(demand_evidence.party(event))} · 发生时刻 <span class="mono">{occurred}</span>'
+                      f' · 录入时刻 <span class="mono">{recorded}</span> · 事件 <span class="mono">{event_id}</span></div>'
+                      f'<div class="sub">凭证：{_link(event["evidence_ref"], event["evidence_ref"])}</div></li>'))
+    for r in receipts:
+        if r["direction"] == "outbound" or r["receipt_id"] in event_ids:
+            continue                                  # 外联在上一张卡片；镜像行只经事件行显示一次
+        role = RECIPIENT_ROLE_LABELS.get(r["recipient_role"], r["recipient_role"])
+        items.append((r["sent_at"], 1,
+                      f'<li data-demand-receipt="{e(r["receipt_id"])}">'
+                      f'{badge(DIRECTION_LABELS.get(r["direction"], r["direction"]), "blue")}'
+                      f'{badge("联系角色 · " + role, "grey")}<div class="wrap">{e(r["body"])}</div>'
+                      f'<div class="sub">{e(r["sender"])} → {e(r["recipient"])} · 实际时间 <span class="mono">{e(r["sent_at"])}</span>'
+                      ' · 录入时间未记录</div>'
+                      f'<div class="sub">回帖链接：{_link(r["url"], r["url"])}</div></li>'))
+    if not items:
+        return "<li class=sub>尚无买家来向证据。</li>"
+    return "".join(html for _, _, html in sorted(items, key=lambda item: item[:2]))
+
+
 def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = "") -> str:
     db_path = Path(db_path)
-    row, receipts = None, []
+    row, receipts, events = None, [], []
     if db_path.is_file():
         with contextlib.closing(_connect(db_path)) as conn:
             if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'demand_leads'").fetchone():
                 row = conn.execute(
-                    "SELECT b.first_discovered_at FROM demand_batches b"
+                    "SELECT b.first_discovered_at, b.quote_deadline_hours FROM demand_batches b"
                     " JOIN demand_leads l ON l.batch_id = b.batch_id WHERE l.batch_id = ? AND l.lead_id = ?",
                     (batch_id, lead_id)).fetchone()
                 if row is not None:
                     receipts = conn.execute(
                         "SELECT * FROM demand_receipts WHERE batch_id = ? AND lead_id = ? ORDER BY sent_at",
                         (batch_id, lead_id)).fetchall()
+                    events = demand_evidence.lead_events(conn, batch_id, lead_id)
                     data = json.loads(conn.execute(
                         "SELECT data_json FROM demand_leads WHERE batch_id = ? AND lead_id = ?",
                         (batch_id, lead_id)).fetchone()[0])
@@ -572,8 +682,13 @@ def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = ""
         return ""
     lead = data
     observation_end = maturity_boundary(row["first_discovered_at"]).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M%z")
-    confirmed = any(r["direction"] == "buyer_confirmation" for r in receipts)
-    advanced = any(r["direction"] == "buyer_advance" for r in receipts)
+    state = demand_evidence.lead_flags(
+        receipts, events, as_of=datetime.now(timezone.utc)).get(lead_id, demand_evidence.NO_FLAGS)
+    confirmed, advanced = state["confirmed"], state["advanced"]
+    outbound = [r for r in receipts if r["direction"] == "outbound"]
+    outcome = demand_evidence.lead_outcome(
+        [r for r in receipts if r["direction"] == "buyer_confirmation"], events,
+        hours=row["quote_deadline_hours"], as_of=datetime.now(timezone.utc))
     post_links = "".join(f"<li>{_link(item['label'], item['url'])}</li>" for item in lead.get("related_urls", []))
     evidence_rows = "".join(
         f'<tr data-demand-evidence="{e(lead_id)}-{no}"><td class="mono">{e(item["part"])}</td>'
@@ -588,7 +703,7 @@ def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = ""
         f'<div class="wrap">{e(r["body"])}</div>'
         f'<div class="sub">{e(r["sender"])} → {e(r["recipient"])} · 实际时间 <span class="mono">{e(r["sent_at"])}</span>'
         f'{" · " + e(r["result"]) if r["result"] else ""}</div><div class="sub">回帖链接：{_link(r["url"], r["url"])}</div></li>'
-        for r in receipts)
+        for r in outbound)
     part_items = "".join(
         f"<li><span class=\"mono\">{e(p['part'])}</span> · {e(p['manufacturer'])} · {e(p['role'])}</li>"
         for p in lead["parts"])
@@ -604,6 +719,7 @@ def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = ""
         ("观察期止（北京时间，保守）", f'<span class="mono">{e(observation_end)}</span>（{OBSERVATION_DAYS} 天，未满不给确认率）'),
         ("买家确认", badge("已确认" if confirmed else "未确认（无买家来向确认）", "green" if confirmed else "grey")),
         ("通过验证", badge("通过" if advanced else "未通过", "green" if advanced else "grey")),
+        ("限时有效报价", _lead_quote(outcome, row["quote_deadline_hours"])),
         ("付款方", "未知；未建询价任务，未做粗排 / 精排"),
     )
     body = (
@@ -620,8 +736,12 @@ def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = ""
         '<table><thead><tr><th>料号</th><th>渠道</th><th>依据</th><th>观察日（北京时间）</th>'
         f'<th>观察到的数量 / 交期</th><th>链接</th></tr></thead><tbody>{evidence_rows}</tbody></table></div>'
         '<div class="card" id="receipts"><div class="card-head"><h2>我方外发回执</h2>'
-        f'<span class="sub">共 {len(receipts)} 条；是我方发出的联系，不是买家回复，不计确认 / 推进</span></div>'
+        f'<span class="sub">共 {len(outbound)} 条；是我方发出的联系，不是买家回复，不计确认 / 推进</span></div>'
         f'<ul style="margin:0;padding-left:18px">{receipt_items or "<li class=sub>尚未联系。</li>"}</ul></div>'
+        '<div class="card" id="buyer-evidence"><div class="card-head"><h2>买家来向证据</h2>'
+        '<span class="sub">确认与推进来自买家或采购负责人，报价由供应商提供或运营录入；都不是外联。'
+        '报价率自首次买家确认起算，推进只认针对有效报价的记录</span></div>'
+        f'<ul style="margin:0;padding-left:18px">{_buyer_evidence(receipts, events)}</ul></div>'
         '<div class="card" id="next"><div class="card-head"><h2>下一项确认</h2></div>'
         f'<p class="wrap">{e(lead["next_check"])}</p></div>')
     return _shell(lead["title"], body, sourcebar_html)
@@ -656,16 +776,25 @@ def _replay_notice(sourcebar_html: str) -> tuple:
 # ---------------------------------------------------------------- 挂载、导入接口与命令行
 
 
-def import_on_workbench(wb, data_file) -> dict:
-    """由持有工作台的进程执行导入。显式 --replay 的工作台一律拒绝，不看库文件名。"""
+def _importable(wb, file, what: str) -> Path:
+    """导入只由持有工作台的进程执行。显式 --replay 的工作台一律拒绝，不看库文件名；文件须在项目目录或
+    工作台登记的额外根目录内。"""
 
     if getattr(wb, "replay_only", False):
         raise DemandPilotError("本服务以 --replay 显式启动，是回放隔离库，不导入真实运营记录")
-    path = Path(data_file).resolve()
+    path = Path(file).resolve()
     roots = [wb.project_dir, *getattr(wb, "extra_roots", ())]
     if not any(_inside(path, Path(root).resolve()) for root in roots):
-        raise DemandPilotError(f"清单必须位于项目目录内：{path}")
-    return import_batch(wb.db_path, path)
+        raise DemandPilotError(f"{what}必须位于项目目录内：{path}")
+    return path
+
+
+def import_on_workbench(wb, data_file) -> dict:
+    return import_batch(wb.db_path, _importable(wb, data_file, "清单"))
+
+
+def import_evidence_on_workbench(wb, evidence_file) -> dict:
+    return import_lead_evidence(wb.db_path, _importable(wb, evidence_file, "证据文件"))
 
 
 def _inside(path: Path, root: Path) -> bool:
@@ -718,10 +847,23 @@ def _mount(app) -> None:
         except (DemandPilotError, OSError, ValueError, sqlite3.Error) as exc:
             return _json(409, {"ok": False, "error": str(exc)})
 
+    def do_import_evidence(app_, args, query, form):
+        files = (form or {}).get("evidence_file") or []
+        try:
+            if replay:
+                raise DemandPilotError("本服务以 --replay 显式启动，是回放隔离库，不导入真实运营记录")
+            if len(files) != 1 or not files[0].strip():
+                raise DemandPilotError("需要且只需要一个 evidence_file")
+            return _json(200, import_evidence_on_workbench(wb, files[0]))
+        except (DemandPilotError, demand_evidence.DemandEvidenceError, OSError, ValueError,
+                sqlite3.Error) as exc:
+            return _json(409, {"ok": False, "error": str(exc)})
+
     app.add_route("GET", f"^{re.escape(BATCH_ROUTE)}$", guarded(index))
     app.add_route("GET", BATCH_PAGE_ROUTE, guarded(batch))
     app.add_route("GET", LEAD_ROUTE, guarded(detail))
     app.add_route("POST", IMPORT_ROUTE, do_import)
+    app.add_route("POST", EVIDENCE_IMPORT_ROUTE, do_import_evidence)
 
 
 def register() -> None:
@@ -738,11 +880,14 @@ def _loopback_url(url: str) -> str:
     return f"http://{parts.netloc}"
 
 
-def _call(url: str, command: str, data_file: str | None) -> dict:
+def _call(url: str, command: str, data_file: str | None, evidence_file: str | None = None) -> dict:
     base = _loopback_url(url)
     if command == "import":
         body = urlencode({"data_file": str(Path(data_file).resolve())}).encode("utf-8")
         request = urlrequest.Request(base + "/demand-pilot/import", data=body, method="POST")
+    elif command == "import-evidence":
+        body = urlencode({"evidence_file": str(Path(evidence_file).resolve())}).encode("utf-8")
+        request = urlrequest.Request(base + "/demand-pilot/import-evidence", data=body, method="POST")
     else:
         request = urlrequest.Request(base + "/demand-pilot" + "?format=json")
     try:
@@ -756,12 +901,15 @@ def _call(url: str, command: str, data_file: str | None) -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python3 -m pigsy_scout.demand_pilot", description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("import", "status"))
+    parser.add_argument("command", choices=("import", "import-evidence", "status"))
     parser.add_argument("--url", required=True, help="运行中的普通工作台，如 http://127.0.0.1:8893")
     parser.add_argument("--data-file", default=str(DATA_FILE), help="批次清单 JSON（项目目录内）")
+    parser.add_argument("--evidence-file", help="买家证据 JSON（项目目录内；import-evidence 必填）")
     args = parser.parse_args(argv)
+    if args.command == "import-evidence" and not args.evidence_file:
+        parser.error("import-evidence 需要 --evidence-file")
     try:
-        result = _call(args.url, args.command, args.data_file)
+        result = _call(args.url, args.command, args.data_file, args.evidence_file)
     except (DemandPilotError, OSError, ValueError) as exc:
         print(f"错误：{exc}", file=sys.stderr, flush=True)
         return 2

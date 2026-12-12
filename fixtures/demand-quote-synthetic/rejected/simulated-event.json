@@ -1,0 +1,22 @@
+{
+  "batch_id": "quote-sample",
+  "lead_id": "no-quote",
+  "events": [
+    {
+      "event_id": "qs-simulated-quote",
+      "data_class": "simulated",
+      "type": "quote",
+      "at": "2026-11-25T09:00:00Z",
+      "by": "合成供应商甲（虚构）的合成销售",
+      "role": "supplier",
+      "supplier": "合成供应商甲（虚构）",
+      "spec": "合成规格 SYN-100（虚构）",
+      "quantity": 100,
+      "unit_price": 12.5,
+      "currency": "USD",
+      "delivery_terms": "CIF 合成港，下单后 21 天（虚构）",
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-simulated-quote",
+      "note": "模拟事件想进运营批次：被拒"
+    }
+  ]
+}

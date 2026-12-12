@@ -1,0 +1,19 @@
+{
+  "batch_id": "quote-sample",
+  "lead_id": "quote-only",
+  "events": [
+    {
+      "event_id": "qs-quote-only-advance-wrong-quote",
+      "data_class": "operational",
+      "type": "advance",
+      "at": "2026-11-26T09:00:00Z",
+      "by": "合成买家 A 有限公司（虚构）的合成联系人",
+      "role": "buyer",
+      "organization": "合成买家 A 有限公司（虚构）",
+      "quote_event_id": "qs-ontime-sample-quote",
+      "action": "sample",
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-quote-only-advance-wrong-quote",
+      "note": "合成示例事件，非真实"
+    }
+  ]
+}

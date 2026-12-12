@@ -1,0 +1,19 @@
+{
+  "batch_id": "quote-sample",
+  "lead_id": "not-in-batch",
+  "events": [
+    {
+      "event_id": "qs-not-in-batch-confirm",
+      "data_class": "operational",
+      "type": "buyer_confirmation",
+      "at": "2026-11-24T10:00:00Z",
+      "by": "合成买家 A 有限公司（虚构）的合成联系人",
+      "role": "buyer",
+      "organization": "合成买家 A 有限公司（虚构）",
+      "spec": "合成规格 SYN-100（虚构）",
+      "quantity": 100,
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-not-in-batch-confirm",
+      "note": "合成示例事件，非真实"
+    }
+  ]
+}

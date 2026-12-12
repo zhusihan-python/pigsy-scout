@@ -118,8 +118,11 @@ class CountByLeadTests(unittest.TestCase):
         self.assertEqual((first["receipts"], first["contacted_leads"]), (3, 2))
         self.assertEqual((second["receipts"], second["contacted_leads"]), (0, 0))
         # 跨批同名的 lead-a 各算一次：确认 1 + 1 + 0，推进 2 + 0 + 0；乙批（发现日 11-05）此时还没满
+        # 报价率与观察期无关：两批各有一条只留确认回执的 lead-a，首次确认 11-05 + 72 小时早已到期，各进 1 个分母；
+        # 旧推进回执绑不到有效报价，不产生分子
+        legacy_only = {"numerator": 0, "denominator": 2, "immature": 0, "late": 0, "rate": 0.0}
         expected = {"batches": 3, "leads": 6, "evidence": 6, "receipts": 3, "buyer_confirmed": 2, "validated": 2,
-                    "contacted_leads": 2, "matured": 4, "immatured": 2}
+                    "contacted_leads": 2, "matured": 4, "immatured": 2, "quote_rate": legacy_only}
         self.assertEqual(self._totals(BOUNDARY), expected)
         self.assertEqual(self._totals(AFTER), {**expected, "matured": 6, "immatured": 0})
         self.assertEqual(self.imported["all_batches"]["buyer_confirmed"], 0)  # 导入时不写买家来向回执
@@ -129,6 +132,9 @@ class CountByLeadTests(unittest.TestCase):
         keys = ("leads", "evidence", "receipts", "buyer_confirmed", "validated", "contacted_leads", "matured",
                 "immatured")
         self.assertEqual(self._totals(AFTER), {"batches": len(states),
+                                               "quote_rate": demand_pilot.rate_block(
+                                                   *(sum(state["quote_rate"][key] for state in states)
+                                                     for key in demand_pilot.QUOTE_KEYS)),
                                                **{key: sum(state[key] for state in states) for key in keys}})
 
     def test_fixed_points_around_maturity_and_timezone_equivalence(self):

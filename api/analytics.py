@@ -796,8 +796,24 @@ class AnalyticsCenter:
             vtag = str(all_versions[vid].get("version_tag") or "")
         return vid or "(unversioned)", vtag or vid or "未记录版本"
 
+    @staticmethod
+    def _validation_state(visible: list[tuple[dict, list[dict], dict]]) -> str:
+        """读取时点可见的验证状态。选任务的规则与商机中心的 _validation 相同：优先第一条此刻仍 open 的
+        任务，否则最后一条；open 与状态都取还原到读取时点的结果。没有任务是 no_task。"""
+
+        if not visible:
+            return "no_task"
+        opened = [derived for task, _, derived in visible if task["status"] == "open"]
+        return (opened[0] if opened else visible[-1][2])["state"]
+
     def _build_opportunity_entries(self, snap, runs_by_id: dict[str, dict],
                                    all_versions: dict[str, dict]) -> list[dict]:
+        """每个去重商机一条。buyer_confirmed_live 与 validation_state 走同一条领域层可见性规则
+        （webfollow._derive_task_at，与商机中心的状态、逐条进度相同）：事件的发生时刻与记录时刻都不晚于
+        快照读取时点（含边界）才纳入，晚录的事件到之后的时点才出现，读取时点尚不可见的确认不会让商机
+        提前进入已确认各态。每个任务只还原一次，两处读数共用。buyer_confirmed_live 是实时读数，不看
+        观察期是否成熟。
+        """
         entries = []
         for row in snap.rows:
             primary = next(
@@ -805,10 +821,10 @@ class AnalyticsCenter:
                 if d["run_id"] == row["primary_run_id"] and d["item_key"] == row["primary_item_key"]
             )
             tasks = self.opp._tasks_of(snap, row)
-            val_view = self.opp._validation(snap, tasks)
+            visible = [webfollow._derive_task_at(t, snap.events.get(t["task_id"], []), snap.as_of)
+                       for t in tasks]
             buyer_confirmed_live = any(
-                validation.confirmation_of(snap.events.get(t["task_id"], [])) is not None
-                for t in tasks
+                validation.confirmation_of(vis_events) is not None for _, vis_events, _ in visible
             )
             p_vid, p_vtag = self._resolve_disc_version(primary, runs_by_id, all_versions)
             touched_scouts = sorted({d["scout_id"] for d in row["discoveries"] if d.get("scout_id")})
@@ -828,7 +844,7 @@ class AnalyticsCenter:
                 "touched_scouts": touched_scouts,
                 "touched_versions": touched_versions,
                 "shared_across_scouts": len(touched_scouts) > 1,
-                "validation_state": val_view["state"],
+                "validation_state": self._validation_state(visible),
                 "buyer_confirmed_live": buyer_confirmed_live,
             })
         return entries

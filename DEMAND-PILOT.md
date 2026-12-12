@@ -113,3 +113,202 @@
 ## 英国印刷采购
 
 本轮优先跟踪 Bromley 居民杂志，每期约 145,000 册。采购人正征询市场意见，设计印刷和入户投递可能分标。HS2 同期征询出版、仓储和履约服务能力，独立印刷范围仍待明确。两条均作早期线索；后续若发布正式招标，可用相同采购流程标识关联。详细规格、日期、去重依据与排除项见[本轮公告核对表](data/ops-print-20261203/REPORT.md)。
+
+## 买家证据与限时有效报价率
+
+对应[第一版范围与验收](V1-ACCEPTANCE.md)的指标二（A2、A5、A6）。实现、测试与复核记录见 [G2/QUOTE.md](data/governance-20261212/G2/QUOTE.md)，本节只讲怎么用。
+
+### 入口
+
+清单导入（`import`）只记录我方外发回执，批次元数据又冻结了清单指纹，所以买家侧的事实不进清单。它们走独立入口：一份 JSON 绑定**已有批次的一条线索**，追加若干事件。
+
+```bash
+python3 -m pigsy_scout.demand_pilot import-evidence --url http://127.0.0.1:<端口> --evidence-file <证据文件>
+```
+
+- 由持有该工作台的普通服务执行，与清单导入同构：显式 `--replay` 的服务拒绝导入；文件须在项目目录内；`--url` 只接受本机回环地址；除访问本机服务外不向任何站点发请求，链接只作凭证保存。
+- 顶层只有 `batch_id`、`lead_id`、`events` 三个键，`events` 非空。多写、少写都整份拒绝。
+- 录入时刻不写在文件里，取导入时的真实时钟。发生时刻晚于录入时刻的事件被拒；补录过去发生的事可以，但它只从录入那一刻起计入读数。
+- `status` 是只读命令，列出各批次的计数与 `quote_rate`；导入命令打印同一份读数，另带 `actions` 和合计 `all_batches`。
+
+| 事件类型 | 类型专属字段 | 谁提供（`role`） |
+|---|---|---|
+| `buyer_confirmation` | `organization`、`spec`、`quantity` | `buyer` 或 `procurement_lead` |
+| `quote` | `supplier`、`spec`；可选 `quantity`（或 `quantity_low` 加 `quantity_high`）、`unit_price`、`currency`、`delivery_terms`、`moq`、`valid_until` | `supplier` 或 `operator` |
+| `advance` | `organization`、`quote_event_id`、`action`（`sample`、`trial_order`、`contract`） | `buyer` 或 `procurement_lead` |
+
+公共字段：`event_id`、`data_class`、`type`、`at`（发生时刻，带时区）、`by`、`role`、`evidence_ref`（http(s) 链接），可选 `note`。出现未知字段整份拒绝。
+
+报价缺价格、币种或交付条款时照实不写：报价照样入库，但不算有效报价。粉丝兴趣、供应商转述、运营代填都不算买家确认或推进。
+
+### 合成示例（可直接执行）
+
+`fixtures/demand-quote-synthetic/` 全部虚构，复现 V1 样例里报价率的部分。它只有 5 条已确认线索，不是「100 条线索、联系 10 条」的确认率样例。时间线（UTC）：发现日 2026-11-20，首次买家确认 2026-11-24T10:00:00Z，时限 72 小时，截止 2026-11-27T10:00:00Z。
+
+| 文件 | 内容 | 落点 |
+|---|---|---|
+| `batch-quote-sample.json` | 5 条线索、2 条我方外发回执 | — |
+| `evidence/ontime-sample.json` | 确认 → 报价 → 截止时刻索样 | 按时成功（截止含边界） |
+| `evidence/ontime-trial.json` | 确认 → 两家各报一次 → 按时要试单 | 按时成功（一条线索只计一次） |
+| `evidence/quote-only.json` | 确认 → 有效报价，买家没有推进 | 仅报价 |
+| `evidence/late-advance-1-confirm-quote.json`、`evidence/late-advance-2-advance.json` | 确认与报价；截止后的合同讨论另起一份 | 先是仅报价，追加后变超期推进 |
+| `evidence/no-quote.json` | 只有确认 | 无有效报价 |
+| `batch-quote-legacy.json`、`evidence/legacy-lead.json` | 旧回执场景 | 见「已有批次与旧回执」 |
+| `rejected/`（7 份） | 应当被拒绝 | 见下表 |
+
+```bash
+# 在项目根目录执行。① 起一次性的隔离工作台：仓库外的空库、自动挑空闲端口、历史批次用演示样本。
+#    演示不要指向 8881（试用）或 8893（运营）上的服务。
+PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+DEMO_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pigsy-quote-demo.XXXXXX")
+python3 -m pigsy_scout web --port "$PORT" --root fixtures/web-demo --workbench-db "$DEMO_DIR/workbench.sqlite" > "$DEMO_DIR/server.log" 2>&1 &
+SERVER_PID=$!
+BASE=http://127.0.0.1:$PORT
+F=fixtures/demand-quote-synthetic
+quote() { python3 -m pigsy_scout.demand_pilot status --url "$BASE" | python3 -c 'import json, sys
+for b in json.load(sys.stdin)["batches"]:
+    print(b["batch_id"], "确认", b["buyer_confirmed"], "通过", b["validated"], b["quote_rate"])'; }
+show() { python3 -c 'import json, sys
+for name in sys.argv[1:]:
+    d = json.load(open(name))
+    print(name.rsplit("/", 1)[-1], d["actions"], d["quote_rate"])' "$@"; }
+for i in $(seq 1 40); do python3 -m pigsy_scout.demand_pilot status --url "$BASE" > "$DEMO_DIR/00-status-empty.json" 2>/dev/null && break; sleep 0.5; done
+cat "$DEMO_DIR/server.log" "$DEMO_DIR/00-status-empty.json"    # 先确认服务用的是 DEMO_DIR 下的独立库，库里还没有批次
+
+# ② 清单：5 条线索、2 条我方外发回执。外发不是买家确认，报价窗未起算；复导不增加任何计数。
+python3 -m pigsy_scout.demand_pilot import --url "$BASE" --data-file "$F/batch-quote-sample.json" > "$DEMO_DIR/01-import-batch.json"
+python3 -m pigsy_scout.demand_pilot import --url "$BASE" --data-file "$F/batch-quote-sample.json" > "$DEMO_DIR/02-import-batch-again.json"
+show "$DEMO_DIR/01-import-batch.json" "$DEMO_DIR/02-import-batch-again.json"
+quote
+curl -s "$BASE/demand-pilot/quote-sample" > "$DEMO_DIR/02b-page-batch.html"; grep -o "限时有效报价率 0/0 · 暂无数据" "$DEMO_DIR/02b-page-batch.html"    # 批次页：零分母也写分子、分母与「暂无数据」
+
+# ③ 买家证据：一份文件一条线索，只能追加到已有批次。先导入 4 条的前半段。
+for f in ontime-sample ontime-trial quote-only late-advance-1-confirm-quote; do
+  python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE" --evidence-file "$F/evidence/$f.json" > "$DEMO_DIR/03-$f.json"
+done
+show "$DEMO_DIR"/03-*.json
+quote    # 确认 4、通过 2、2/4；late-advance 此刻只有报价，算「仅报价」
+
+# ④ 应当被拒绝的 6 份（理由见下表）：每份 exit 2，库内读数不变。
+quote > "$DEMO_DIR/04-before-reject.txt"
+for f in wrong-lead changed-content other-leads-quote simulated-event audience-confirmation partial-rollback; do
+  python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE" --evidence-file "$F/rejected/$f.json" > "$DEMO_DIR/05-$f.out" 2> "$DEMO_DIR/05-$f.err"; echo "$f exit $?"
+done
+cat "$DEMO_DIR"/05-*.err
+quote > "$DEMO_DIR/06-after-reject.txt"; cmp "$DEMO_DIR/04-before-reject.txt" "$DEMO_DIR/06-after-reject.txt" && echo "拒绝前后读数相同"
+
+# ⑤ 剩下两份。无报价的进分母；超期推进追加进来后分子不变、late 加 1：一条线索只计一次。
+python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE" --evidence-file "$F/evidence/no-quote.json" > "$DEMO_DIR/07-no-quote.json"
+quote    # 2/5，late 0
+python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE" --evidence-file "$F/evidence/late-advance-2-advance.json" > "$DEMO_DIR/08-late-advance-2.json"
+quote > "$DEMO_DIR/09-status-final.txt"; cat "$DEMO_DIR/09-status-final.txt"    # 2/5，late 1，rate 0.4
+
+# ⑥ 复导清单与全部证据：events_added 0，读数不变。复导清单不会清掉已导入的买家证据。
+python3 -m pigsy_scout.demand_pilot import --url "$BASE" --data-file "$F/batch-quote-sample.json" > "$DEMO_DIR/10-again-batch.json"
+for f in ontime-sample ontime-trial quote-only late-advance-1-confirm-quote late-advance-2-advance no-quote; do
+  python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE" --evidence-file "$F/evidence/$f.json" > "$DEMO_DIR/10-again-$f.json"
+done
+show "$DEMO_DIR"/10-again-*.json
+quote > "$DEMO_DIR/11-status-reimport.txt"; cmp "$DEMO_DIR/09-status-final.txt" "$DEMO_DIR/11-status-reimport.txt" && echo "复导前后读数相同"
+
+# ⑦ 已有批次与旧回执。旧回执是过去直接写库的买家来向记录，现在的入口产生不了；下面两条 INSERT 只在
+#    含合成批次的库里生效（WHERE EXISTS），用来复现旧库的样子。
+python3 -m pigsy_scout.demand_pilot import --url "$BASE" --data-file "$F/batch-quote-legacy.json" > "$DEMO_DIR/12-import-legacy.json"
+sqlite3 "$DEMO_DIR/workbench.sqlite" <<'SQL'
+PRAGMA foreign_keys = ON;
+INSERT INTO demand_receipts (batch_id, lead_id, receipt_id, direction, recipient_role, recipient, sent_at, sender, url, body, result)
+SELECT 'quote-legacy', 'legacy-lead', 'rc-legacy-confirm', 'buyer_confirmation', 'poster', '合成发帖人（虚构）',
+       '2026-11-24T10:00:00Z', '合成买家 A 有限公司（虚构）', 'https://quote-sample.example.invalid/t/6/3',
+       '旧版本直接写库的买家确认（合成）', ''
+WHERE EXISTS (SELECT 1 FROM demand_batches WHERE batch_id = 'quote-legacy' AND title LIKE '【合成示例·非真实】%');
+INSERT INTO demand_receipts (batch_id, lead_id, receipt_id, direction, recipient_role, recipient, sent_at, sender, url, body, result)
+SELECT 'quote-legacy', 'legacy-lead', 'rc-legacy-advance', 'buyer_advance', 'poster', '合成发帖人（虚构）',
+       '2026-11-26T08:00:00Z', '合成买家 A 有限公司（虚构）', 'https://quote-sample.example.invalid/t/6/4',
+       '旧版本直接写库的买家推进（合成）', ''
+WHERE EXISTS (SELECT 1 FROM demand_batches WHERE batch_id = 'quote-legacy' AND title LIKE '【合成示例·非真实】%');
+SQL
+quote > "$DEMO_DIR/13-legacy-before.txt"; cat "$DEMO_DIR/13-legacy-before.txt"    # quote-legacy 确认 1、通过 1、0/1
+python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE" --evidence-file "$F/rejected/legacy-same-id.json" 2> "$DEMO_DIR/14-legacy-same-id.err"; echo "沿用旧回执号 exit $?"; cat "$DEMO_DIR/14-legacy-same-id.err"
+python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE" --evidence-file "$F/evidence/legacy-lead.json" > "$DEMO_DIR/15-legacy-lead.json"; show "$DEMO_DIR/15-legacy-lead.json"
+quote > "$DEMO_DIR/16-legacy-after.txt"; cat "$DEMO_DIR/16-legacy-after.txt"      # 1/1；确认仍是 1，同一条线索不重复计
+curl -s "$BASE/demand-pilot/quote-legacy/legacy-lead" > "$DEMO_DIR/17-page-legacy.html"; grep -o "录入时间未记录" "$DEMO_DIR/17-page-legacy.html" | wc -l    # 旧回执不补造录入时间：两张旧回执各一处
+
+# ⑧ 页面：批次页「报价窗」，线索详情「买家来向证据」「限时有效报价」。
+curl -s "$BASE/demand-pilot/quote-sample" > "$DEMO_DIR/18-page-batch.html"; grep -o "限时有效报价率 [0-9]*/[0-9]*（[^<]*" "$DEMO_DIR/18-page-batch.html"
+curl -s "$BASE/demand-pilot/quote-sample/ontime-sample" > "$DEMO_DIR/19-page-ontime-sample.html"; grep -o "按时成功：[^<]*" "$DEMO_DIR/19-page-ontime-sample.html"
+curl -s "$BASE/demand-pilot/quote-sample/late-advance" > "$DEMO_DIR/20-page-late-advance.html"; grep -o "超期推进：[^<]*" "$DEMO_DIR/20-page-late-advance.html"
+
+# ⑨ 停服务：只结束自己记下的 PID，不要按进程名批量结束。一次性库在 DEMO_DIR，确认不用后可整目录删除。
+kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null; echo "已停 $SERVER_PID，库在 $DEMO_DIR"
+```
+
+读数对照：
+
+| 看到什么 | 含义 |
+|---|---|
+| ② 导入清单后 `quote_rate` 四个数全为 0，`rate` 为 `null` | 本批尚无买家确认，未起算；批次页照样写「限时有效报价率 0/0 · 暂无数据」并说明原因 |
+| ③ 之后 2/4 | 两条按时成功；`late-advance` 此刻只有报价，算仅报价 |
+| ④ 之后仍是 2/4 | 六份被拒，库内没有变化 |
+| ⑤ 之后 2/5、`late` 1、`rate` 0.4 | V1 样例 |
+| ⑥ 之后不变 | 复导不加计数，也不清掉买家证据 |
+| ⑦ 从 0/1 变 1/1，「确认」始终是 1 | 旧回执留在分母；补结构化证据后成立，同一条线索不重复计 |
+
+被拒绝的 7 份：
+
+| 文件 | 错在哪里 | 服务的回答里有 |
+|---|---|---|
+| `wrong-lead.json` | 线索不在该批次 | 线索 … 不存在 |
+| `changed-content.json` | 事件号已存在，内容不同 | 只能重导同一内容，更正请使用新的 event_id |
+| `other-leads-quote.json` | 推进绑到别的线索的报价 | 不是线索 … 的报价 |
+| `simulated-event.json` | 模拟事件想进运营批次 | 模拟与运营数据不得混用 |
+| `audience-confirmation.json` | 粉丝兴趣当买家确认 | 须由买家或采购负责人提供 |
+| `partial-rollback.json` | 一条合格、一条模拟 | 整份回滚，合格那条也不留 |
+| `legacy-same-id.json` | 沿用旧回执号 | 同一回执号不能改写 |
+
+### 运营数据与合成数据
+
+合成示例是**模拟数据**，只许导入上面那种一次性的隔离工作台，用完删除。不要导入试用（8881）或运营（8893，`data/demand-pilot/workbench.sqlite`）的服务。
+
+清单入口只收 `data_class: operational`，事件的数据类别必须与批次一致。所以合成示例进库后，库内类别也是 `operational`，批次页照样显示「真实运营记录」。**入口不会替你拦住合成数据**，区分只能靠三处标记：批次标题的「【合成示例·非真实】」、`record_source`、链接域名 `quote-sample.example.invalid`（保留域名，永不解析）。真实批次的证据文件不要用 `qs-` 事件号前缀，也不要用这个域名。
+
+### 安全操作
+
+| 做法 | 原因 |
+|---|---|
+| 先 `status`，再导入 | 确认端口背后是哪个库、有哪些批次；`status` 不写库。再核对服务启动时打印的独立库路径 |
+| 事件号全库唯一，带上批次或线索前缀 | 同号同内容是重复，不写，保留首次的录入时刻；同号异内容拒绝；事件号已属于别的线索也拒绝 |
+| 更正用新事件号 | 没有修改或删除事件的入口，改过内容的同一事件号会被拒 |
+| 一份文件只写一条线索，不合格就整份重写 | 任一条不合格整份回滚，不留部分结果 |
+| 停服务只结束自己记下的 PID | 按进程名批量结束会误伤 8881、8893 和其他会话的实例 |
+| 演示服务不带 `--replay` | 显式 `--replay` 的服务拒绝导入 |
+| 一次性库用完删掉 | 隔离库里的合成记录与运营记录在库内无法按类别区分 |
+
+### 已有批次与旧回执
+
+已有批次不需要迁移，也不需要重导清单。
+
+- 还没有买家确认的批次照常显示，`quote_rate` 为 0/0，批次页写「本批尚无买家确认，未起算。限时有效报价率 0/0 · 暂无数据」。已确认但时限都未满的批次写「时限未满 N 条」和同样的「0/0 · 暂无数据」。读取不写库，只有第一次导入证据时才建事件表。
+- 买家确认来了，就为那条线索写一份证据文件，`batch_id` 与 `lead_id` 用已有批次的。批次页列出全部线索，链接末段就是 `lead_id`。报价时限从首次确认起算，小时数取批次清单里的 `quote_deadline_hours`（缺省 72）。
+- 复导同一份清单不清掉已导入的买家证据（上面第 ⑥ 步）。清单内容不能改，买家侧的事实只经证据文件进入。
+- 旧回执指过去直接写进回执表的买家来向记录（方向 `buyer_confirmation` 或 `buyer_advance`，没有录入时刻）。现在的入口产生不了它们，读取时原样保留：
+  - 旧确认按可得的 `sent_at` 留在分母里；详情页写「录入时间未记录」，不补造录入时间。
+  - 旧推进让线索继续算「通过验证」，但绑不到有效报价，不能据此判成功。报价率里这条线索算无有效报价，即上面第 ⑦ 步的 0/1。
+  - 要让它成立，补一份结构化证据（确认、报价、推进）。确认的 `at` 照实写首次确认的发生时刻；期限取旧回执的 `sent_at` 与结构化确认里最早的一个。成立后同一条线索仍只计一次。
+  - 事件号不要沿用旧回执号，同号回执已存在且内容不同会被拒。
+
+这套读取口径由 `tests/test_demand_evidence.py` 的 `LegacyTests` 和 `LegacyAdoptionTests` 钉住；服务上的演示是上面第 ⑦ 步。那两条 `INSERT` 只用来复现旧库的样子，并且只在含合成批次的库里生效，不要对别的库执行。
+
+### 报价率怎么读
+
+- 分子：时限内（含截止时刻）既有有效报价、买家又在时限内推进的需求数。分母：报价时限已满的已确认需求数。`immature` 是已确认但时限未满的条数，到期后才计入分母。`late` 是超期才推进且没有按时成功的条数。分母为 0 时 `rate` 为 `null`，页面写「0/0 · 暂无数据」；有比率时百分比保留 1 位小数。
+- 有效报价覆盖已确认的规格与数量（固定单量须相等，范围须覆盖），含价格、币种、交付条款，不早于确认，起订量不高于确认数量；给了 `valid_until` 的，在推进时刻未过期。
+- 推进引用同一条线索的一张报价，不早于确认和报价；推进方与确认方是同一买家（按 `organization` 比较，去空白、不区分大小写）。
+- 一条线索有多张报价、多次推进只计一次，取最好的一桶。多批合计按分子、分母相加后再算比率。
+- 确认率里的「观察期已满 / 未满」是另一回事（首次发现起 14 天），与报价时限无关。
+
+### 已知边界
+
+- `evidence_ref` 只收 http(s) 链接，比验证闭环的事件规则严。一份证据文件只绑一条线索。
+- 发生时刻不得晚于录入时刻，没有时钟容差。
+- 已有确认之后，补录一份更早、且规格、数量或买家不同的确认会被拒，即使还没有推进。如确属另一项需求，另建线索。
+- 合成数据与运营数据在入口处无法按类别区分，见「运营数据与合成数据」。

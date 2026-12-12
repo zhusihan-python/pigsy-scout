@@ -20,6 +20,7 @@ import {
   usesWorkbenchOverview,
   TRANSPORT,
   isRealOverview,
+  quoteRateText,
   type DataMode,
   type OverviewData,
   type OverviewTask,
@@ -358,11 +359,14 @@ const DEMAND_STATE_NOTE: Record<Exclude<DemandLeads['state'], 'ok'>, string> = {
   none: '工作台库没有需求线索批次',
   unavailable: '需求线索当前不可读',
 }
+// 需求批次没给报价率（上一版服务或缺字段）时原样标明，不补成 0/0
+const QUOTE_RATE_MISSING = '限时有效报价率 未提供 · 需求批次未给出，不补算'
 
 /**
  * 工作台来源的工作概览：能力明确「工作台已配置、未配置冻结报告」时选用。
  * 数字全部来自 GET /api/v1/admin/overview（服务端复用 scouts / opportunities / analytics 的同一统计），
  * 这里只展示与下钻，不折算比率；需求线索另列，不计入商机统计。
+ * 需求批次的限时有效报价率取服务端 quote_rate，独立于冻结报告；未给出时标明未提供。
  */
 function WorkbenchOverviewView({ data, asOf }: { data: WorkbenchOverviewData; asOf: string }) {
   const opp = data.opportunities
@@ -455,6 +459,9 @@ function WorkbenchOverviewView({ data, asOf }: { data: WorkbenchOverviewData; as
                       线索 {batch.leads} · 证据 {batch.evidence} · 观察期已满 {batch.matured} / 未满 {batch.immatured} · 买家确认 {batch.buyer_confirmed} · 通过验证 {batch.validated}
                       {' · '}期满 {formatBeijing(batch.observation_end_utc)} 北京时间
                     </span>
+                    <span className="block text-xs text-ink-3">
+                      {batch.quote_rate ? quoteRateText(batch.quote_rate) : QUOTE_RATE_MISSING}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -464,7 +471,7 @@ function WorkbenchOverviewView({ data, asOf }: { data: WorkbenchOverviewData; as
           <section className="rounded-lg border border-border bg-white px-4 py-3.5" aria-labelledby="wov-metrics">
             <h2 id="wov-metrics" className="text-base font-semibold">核心指标</h2>
             <p className="mt-2 text-sm">暂无数据</p>
-            <p className="mt-1 text-xs text-ink-2">本实例未配置冻结报告：买家需求确认率与限时有效报价率只按冻结批次复算，不用工作台条目或需求线索折算。</p>
+            <p className="mt-1 text-xs text-ink-2">本实例未配置冻结报告：买家需求确认率只按冻结批次复算，不用工作台条目折算；需求线索的限时有效报价率按需求批次列在「需求线索来源」内。</p>
             <p className="mt-1 text-xs text-ink-2">
               观察期：工作台条目已满 {opp.matured} 条、未满 {opp.immatured} 条
               {demand.state === 'ok' ? `；需求线索已满 ${demand.matured} 条、未满 ${demand.immatured} 条` : ''}。

@@ -5,6 +5,10 @@
 - 能力字段：未配置冻结报告时 frozen_report=false，配置后为 true；配置了冻结报告的实例 /api/v1/overview?mode=real 行为不变；
 - 数字复用：探测、商机分组与运行计数与 /api/v1/admin/scouts、/opportunities、/analytics 一致，按来源合计等于去重商机数；
 - 需求线索另列：经产品导入入口入池的需求线索可实查、不计入商机；读不了只报原因码且不泄露路径；
+- 需求批次报价率：每批次与合计透传核心 list_states 的 quote_rate（2/5、0/0、缺字段、部分缺、不可读、
+  契约），全部用合成读数模拟核心，不依赖核心是否已提供该字段；
+- 读取时点：本次概览读取的 as_of 转成带时区的 datetime 传给核心 list_states，需求线索读数随之变化；
+  没给时点时保持原调用，时点解析不了按读取失败处理；
 - 只读：调用前后库指纹不变。
 """
 
@@ -15,8 +19,10 @@ import sqlite3
 import tempfile
 import unittest
 import unittest.mock
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from api import export_openapi
 from api import workbench_overview as wbo
 from api.app import create_app
 from api.tests import replay_seed as seed
@@ -24,9 +30,24 @@ from api.tests import synthetic
 from api.tests.support import Server
 from api.tests.test_admin import AdminServer, make_admin_config
 from api.tests.test_analytics import _db_fingerprint
-from pigsy_scout import demand_pilot
+from pigsy_scout import demand_evidence, demand_pilot
 
 OVERVIEW = "/api/v1/admin/overview"
+# 合成的需求批次报价率，与 V1 指标样例同形。QUOTE_2_5：报价期已满的 5 条已确认需求里 2 条限时成功、1 条超期才推进，
+# 另有 1 条报价期未满；QUOTE_1_4：4 条已满里 1 条成功，另有 2 条未满
+QUOTE_2_5 = {"numerator": 2, "denominator": 5, "immature": 1, "late": 1, "rate": 0.4}
+QUOTE_1_4 = {"numerator": 1, "denominator": 4, "immature": 2, "late": 0, "rate": 0.25}
+QUOTE_0_0 = {"numerator": 0, "denominator": 0, "immature": 1, "late": 0, "rate": None}
+
+
+def lead_state(batch_id: str, **patch) -> dict:
+    """合成的需求批次读数（字段与核心 list_states 同形），默认与 QUOTE_2_5 自洽；quote_rate 只在调用方显式给出时才存在"""
+
+    return {
+        "batch_id": batch_id, "title": f"合成需求批次 {batch_id}", "leads": 6, "evidence": 12,
+        "matured": 6, "immatured": 0, "buyer_confirmed": 6, "validated": 3,
+        "observation_end_utc": "2026-12-26T16:00:00Z", **patch,
+    }
 
 
 class WorkbenchOverviewGuardTest(unittest.TestCase):
@@ -146,6 +167,15 @@ class WorkbenchOverviewSeededTest(unittest.TestCase):
         self.assertEqual(after["opportunities"], before["opportunities"])
         self.assertEqual(after["scouts"], before["scouts"])
 
+    def test_quote_rate_passes_through_what_core_gives(self):
+        # 不模拟核心：批次 quote_rate 与核心 list_states 逐字段一致；核心未给该字段时为 null
+        batch = self.srv.req("GET", OVERVIEW)[1]["data"]["demand_leads"]["batches"][0]
+        core = demand_pilot.list_states(self.db)[0]
+        if core.get("quote_rate") is None:
+            self.assertIsNone(batch["quote_rate"])
+        else:
+            self.assertEqual(batch["quote_rate"], {key: core["quote_rate"][key] for key in wbo.QUOTE_RATE_KEYS})
+
     def test_read_only_and_unavailable_demand_leads_hide_paths(self):
         before = _db_fingerprint(self.db)
         status, body = self.srv.req("GET", OVERVIEW)
@@ -191,6 +221,146 @@ class WorkbenchOverviewSeededTest(unittest.TestCase):
                 self.assertEqual(json.loads(raw_workbench)["data"]["opportunities"]["total"], 0)
             finally:
                 server.stop()
+
+
+class WorkbenchOverviewQuoteRateTest(unittest.TestCase):
+    """需求批次报价率透传：核心 list_states 一律用合成读数模拟，结论不依赖核心是否已提供 quote_rate。"""
+
+    def demand(self, **list_states) -> dict:
+        with tempfile.TemporaryDirectory(prefix="pigsy-wbo-quote-") as raw:
+            srv = AdminServer(Path(raw), make_admin_config(Path(raw)))
+            try:
+                with unittest.mock.patch.object(wbo.demand_pilot, "list_states", **list_states):
+                    status, body = srv.req("GET", OVERVIEW)
+                self.assertEqual(status, 200, body)
+                return body["data"]["demand_leads"]
+            finally:
+                srv.stop()
+
+    def test_passed_through_per_batch_and_summed_by_numerator_and_denominator(self):
+        demand = self.demand(return_value=[lead_state("q-1", quote_rate=QUOTE_2_5), lead_state("q-2", quote_rate=QUOTE_1_4)])
+        self.assertEqual([batch["quote_rate"] for batch in demand["batches"]], [QUOTE_2_5, QUOTE_1_4])
+        # 合计按分子、分母相加后再算比率（3/9），不平均各批比率（(0.4 + 0.25) / 2 = 0.325）；
+        # 比率出核心同一个 rate_block，不在此另写精度
+        total = demand["quote_rate"]
+        self.assertEqual(total, demand_evidence.rate_block(3, 9, 3, 1))
+        self.assertEqual({key: total[key] for key in wbo.QUOTE_COUNT_KEYS},
+                         {"numerator": 3, "denominator": 9, "immature": 3, "late": 1})
+        self.assertAlmostEqual(total["rate"], 3 / 9, places=6)
+        self.assertNotEqual(total["rate"], (QUOTE_2_5["rate"] + QUOTE_1_4["rate"]) / 2)
+
+    def test_zero_denominator_has_no_rate(self):
+        demand = self.demand(return_value=[lead_state(
+            "q-0", matured=0, immatured=6, buyer_confirmed=1, validated=0, quote_rate=QUOTE_0_0)])
+        self.assertEqual(demand["batches"][0]["quote_rate"], QUOTE_0_0)
+        self.assertEqual(demand["quote_rate"], QUOTE_0_0)
+        self.assertIsNone(demand["quote_rate"]["rate"])
+
+    def test_missing_field_is_null_and_never_filled_in(self):
+        # 旧接口缺字段，或核心对旧批次给 None：批次与合计都是 null，不补成 0/0
+        demand = self.demand(return_value=[lead_state("q-old"), lead_state("q-none", quote_rate=None)])
+        self.assertEqual([batch["quote_rate"] for batch in demand["batches"]], [None, None])
+        self.assertIsNone(demand["quote_rate"])
+        self.assertNotIn("numerator", json.dumps(demand))
+
+    def test_totals_withhold_when_any_batch_lacks_quote_rate(self):
+        demand = self.demand(return_value=[lead_state("q-1", quote_rate=QUOTE_2_5), lead_state("q-old")])
+        self.assertEqual([batch["quote_rate"] for batch in demand["batches"]], [QUOTE_2_5, None])
+        self.assertIsNone(demand["quote_rate"])
+
+    def test_unavailable_demand_leads_have_no_quote_rate(self):
+        demand = self.demand(side_effect=sqlite3.OperationalError("unable to open /private/secret/wb.sqlite"))
+        self.assertEqual((demand["state"], demand["reason_code"], demand["quote_rate"]),
+                         ("unavailable", "demand_leads_unavailable", None))
+
+    def test_no_batches_sum_to_zero_denominator(self):
+        demand = self.demand(return_value=[])
+        self.assertEqual((demand["state"], demand["quote_rate"]),
+                         ("none", {"numerator": 0, "denominator": 0, "immature": 0, "late": 0, "rate": None}))
+
+    def test_incomplete_quote_rate_reports_reason_code_without_partial_numbers(self):
+        # 核心给了 quote_rate 但缺约定字段：按读取失败处理，不拿残缺对象或 0 充数
+        broken = {key: value for key, value in QUOTE_2_5.items() if key != "late"}
+        demand = self.demand(return_value=[lead_state("q-1", quote_rate=broken)])
+        self.assertEqual((demand["state"], demand["reason_code"], demand["batches"], demand["quote_rate"]),
+                         ("unavailable", "demand_leads_unavailable", [], None))
+
+    def test_contract_declares_quote_rate(self):
+        schemas = json.loads(export_openapi.render())["components"]["schemas"]
+        quote = schemas["QuoteRate"]
+        self.assertEqual(sorted(quote["properties"]), sorted(wbo.QUOTE_RATE_KEYS))
+        self.assertEqual(sorted(quote["required"]), sorted(wbo.QUOTE_RATE_KEYS))
+        for key in wbo.QUOTE_COUNT_KEYS:
+            self.assertEqual((quote["properties"][key]["type"], quote["properties"][key]["minimum"]), ("integer", 0))
+        rate = quote["properties"]["rate"]["anyOf"]
+        self.assertEqual([(branch.get("type"), branch.get("minimum"), branch.get("maximum")) for branch in rate],
+                         [("number", 0, 1), ("null", None, None)])
+        for name in ("DemandLeadBatch", "DemandLeads"):
+            self.assertEqual(schemas[name]["properties"]["quote_rate"]["anyOf"],
+                             [{"$ref": "#/components/schemas/QuoteRate"}, {"type": "null"}])
+
+
+class WorkbenchOverviewReadTimeTest(unittest.TestCase):
+    """需求线索与本次概览读取共用 as_of：admin.read_time() 的 UTC 字符串转成带时区的 datetime 再交核心。
+    独立隔离库，随库清单经产品导入入口入池；不模拟核心。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory(prefix="pigsy-wbo-asof-")
+        cls.tmp = Path(cls._tmp.name).resolve()
+        cls.db = cls.tmp / "wb.sqlite"
+        cls.srv = AdminServer(cls.tmp, make_admin_config(cls.tmp))
+        demand_pilot.import_batch(cls.db)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.stop()
+        cls._tmp.cleanup()
+
+    def test_read_time_reaches_core_as_aware_datetime(self):
+        seen: dict = {}
+        core = demand_pilot.list_states
+
+        def spy(db_path, **kwargs):
+            seen.update(kwargs)
+            return core(db_path, **kwargs)
+
+        with unittest.mock.patch.object(wbo.admin, "read_time", return_value="2026-12-12T09:00:00Z"), \
+                unittest.mock.patch.object(wbo.demand_pilot, "list_states", side_effect=spy):
+            status, body = self.srv.req("GET", OVERVIEW)
+        self.assertEqual(status, 200, body)
+        # 传给核心的是 admin.read_time() 那个时点，已转成带 UTC 时区的 datetime：不是原字符串，也不是 naive 时间
+        self.assertEqual(body["meta"]["as_of"], "2026-12-12T09:00:00Z")
+        self.assertEqual(seen, {"as_of": datetime(2026, 12, 12, 9, 0, tzinfo=timezone.utc)})
+        self.assertEqual(seen["as_of"].utcoffset(), timedelta(0))
+
+    def test_demand_counts_follow_this_read_time(self):
+        # 观察期是否已满按本次读取的 as_of 判定：期满之前全部未满，期满之后全部已满
+        leads = demand_pilot.list_states(self.db)[0]["leads"]
+        for read_time, expected in (("2000-01-01T00:00:00Z", (0, leads)), ("2100-01-01T00:00:00Z", (leads, 0))):
+            with unittest.mock.patch.object(wbo.admin, "read_time", return_value=read_time):
+                status, body = self.srv.req("GET", OVERVIEW)
+            demand = body["data"]["demand_leads"]
+            self.assertEqual((status, demand["state"]), (200, "ok"), read_time)
+            self.assertEqual((demand["matured"], demand["immatured"]), expected, read_time)
+
+    def test_without_read_time_core_is_called_as_before(self):
+        calls: list = []
+        core = demand_pilot.list_states
+
+        def spy(db_path, **kwargs):
+            calls.append((db_path, kwargs))
+            return core(db_path, **kwargs)
+
+        with unittest.mock.patch.object(wbo.demand_pilot, "list_states", side_effect=spy):
+            result = wbo.demand_leads(self.db)
+        self.assertEqual(calls, [(self.db, {})])
+        self.assertEqual(result["state"], "ok")
+
+    def test_unreadable_read_time_reports_reason_code(self):
+        result = wbo.demand_leads(self.db, "昨天")
+        self.assertEqual((result["state"], result["reason_code"], result["batches"], result["quote_rate"]),
+                         ("unavailable", "demand_leads_unavailable", [], None))
 
 
 if __name__ == "__main__":

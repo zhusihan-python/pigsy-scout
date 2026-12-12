@@ -1,7 +1,7 @@
 // 工作台概览（GET /api/v1/admin/overview）：已配置管理工作台、未配置冻结报告的实例，首页的工作概览取这里。
 // 只有能力发现明确 write_enabled=true 且 frozen_report=false 时才由首页选用；冻结报告一经配置，
 // 首页仍读 /api/v1/overview?mode=real，两种来源互不回退。信封 {"data", "meta":{mode:"admin", as_of}}，只读。
-import { PATH_TYPES, shape, str, type Check } from './contract'
+import { PATH_TYPES, shape, str, isRecord, type Check } from './contract'
 import type { Capability, Envelope } from './manage'
 import type { components } from './schema.d.ts'
 
@@ -15,6 +15,7 @@ export type WorkbenchOpportunities = W['WorkbenchOpportunities']
 export type WorkbenchRuns = W['WorkbenchRuns']
 export type DemandLeadBatch = W['DemandLeadBatch']
 export type DemandLeads = W['DemandLeads']
+export type QuoteRate = W['QuoteRate']
 export type WorkbenchOverviewData = W['WorkbenchOverviewData']
 
 export interface WorkbenchOverviewApi {
@@ -30,10 +31,25 @@ export function usesWorkbenchOverview(capability: Capability | undefined): boole
 
 const int: Check = (v, p) => (typeof v === 'number' && Number.isInteger(v) ? null : `${p} 应为整数`)
 const bool: Check = (v, p) => (typeof v === 'boolean' ? null : `${p} 应为布尔值`)
+const num: Check = (v, p) => (typeof v === 'number' && Number.isFinite(v) ? null : `${p} 应为有限数字`)
 const nullable =
   (check: Check): Check =>
   (v, p) =>
     v === null ? null : check(v, p)
+/** 同 shape，另校验后加的字段：上一版服务的响应里没有时不校验，由展示层标明未给出 */
+const withAddedFields =
+  (fields: Record<string, Check>, added: Record<string, Check>): Check =>
+  (v, p) => {
+    const problem = shape(fields)(v, p)
+    if (problem || !isRecord(v)) return problem
+    for (const [key, check] of Object.entries(added)) {
+      if (key in v) {
+        const issue = check(v[key], `${p}.${key}`)
+        if (issue) return issue
+      }
+    }
+    return null
+  }
 const oneOf =
   (values: readonly string[]): Check =>
   (v, p) =>
@@ -52,6 +68,18 @@ const list =
 const PATH_TYPE = oneOf(PATH_TYPES)
 const GROUP = shape({ key: str, label: str, total: int })
 const DEMAND_TOTALS = { leads: int, evidence: int, matured: int, immatured: int, buyer_confirmed: int, validated: int }
+const QUOTE_RATE = shape({ numerator: int, denominator: int, immature: int, late: int, rate: nullable(num) })
+const DEMAND_BATCH = withAddedFields(
+  { batch_id: str, title: str, observation_end_utc: str, ...DEMAND_TOTALS },
+  { quote_rate: nullable(QUOTE_RATE) },
+)
+
+/** 批次报价率的一行文字：百分比只取服务端 rate；分母为 0 只写分子/分母与「暂无数据」，绝不输出 % */
+export function quoteRateText(rate: QuoteRate): string {
+  const ratio = `限时有效报价率 ${rate.numerator}/${rate.denominator}`
+  const head = rate.rate === null ? `${ratio} · 暂无数据` : `${ratio} = ${(rate.rate * 100).toFixed(1)}%`
+  return `${head} · 报价期未满 ${rate.immature} · 超期推进 ${rate.late}`
+}
 
 export const WORKBENCH_OVERVIEW_CHECK = shape({
   source_kind: oneOf(['workbench']),
@@ -82,10 +110,13 @@ export const WORKBENCH_OVERVIEW_CHECK = shape({
     immatured: int,
   }),
   runs: shape({ total: int, succeeded: int, failed: int, in_progress: int }),
-  demand_leads: shape({
-    state: oneOf(['ok', 'none', 'unavailable']),
-    reason_code: nullable(str),
-    batches: list(shape({ batch_id: str, title: str, observation_end_utc: str, ...DEMAND_TOTALS })),
-    ...DEMAND_TOTALS,
-  }),
+  demand_leads: withAddedFields(
+    {
+      state: oneOf(['ok', 'none', 'unavailable']),
+      reason_code: nullable(str),
+      batches: list(DEMAND_BATCH),
+      ...DEMAND_TOTALS,
+    },
+    { quote_rate: nullable(QUOTE_RATE) },
+  ),
 })

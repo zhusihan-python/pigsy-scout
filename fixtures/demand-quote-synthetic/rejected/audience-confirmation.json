@@ -1,0 +1,19 @@
+{
+  "batch_id": "quote-sample",
+  "lead_id": "no-quote",
+  "events": [
+    {
+      "event_id": "qs-audience-reply",
+      "data_class": "operational",
+      "type": "buyer_confirmation",
+      "at": "2026-11-24T10:00:00Z",
+      "by": "合成粉丝（虚构）",
+      "role": "audience",
+      "organization": "合成粉丝（虚构）",
+      "spec": "合成规格 SYN-100（虚构）",
+      "quantity": 100,
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-audience-reply",
+      "note": "粉丝说也想要一个：不是买家确认"
+    }
+  ]
+}

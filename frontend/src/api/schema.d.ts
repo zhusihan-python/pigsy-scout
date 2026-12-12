@@ -2335,6 +2335,8 @@ export interface components {
             matured: number;
             /** Observation End Utc */
             observation_end_utc: string;
+            /** @description 该需求批次的限时有效报价率；需求批次未给出时为 null，不补算 */
+            quote_rate?: components["schemas"]["QuoteRate"] | null;
             /** Title */
             title: string;
             /** Validated */
@@ -2555,6 +2557,8 @@ export interface components {
             leads: number;
             /** Matured */
             matured: number;
+            /** @description 各需求批次按分子、分母相加后的合计，不平均各批比率；有批次未给出或读取失败时为 null */
+            quote_rate?: components["schemas"]["QuoteRate"] | null;
             /** Reason Code */
             reason_code: string | null;
             /**
@@ -4801,6 +4805,37 @@ export interface components {
              * @enum {string}
              */
             state: "ok" | "no_data";
+        };
+        /**
+         * QuoteRate
+         * @description 需求批次的限时有效报价率：取 demand_pilot 的同一份复算，这里只透传，不另算。
+         */
+        QuoteRate: {
+            /**
+             * Denominator
+             * @description 报价时限已满的已确认需求数
+             */
+            denominator: number;
+            /**
+             * Immature
+             * @description 报价期未满的需求数
+             */
+            immature: number;
+            /**
+             * Late
+             * @description 超期才取得有效报价关联推进且未成功的成熟需求数
+             */
+            late: number;
+            /**
+             * Numerator
+             * @description 报价时限内同时取得有效报价与买家推进的需求数
+             */
+            numerator: number;
+            /**
+             * Rate
+             * @description numerator ÷ denominator；分母为 0 时为 null
+             */
+            rate: number | null;
         };
         /** QuoteState */
         QuoteState: {
