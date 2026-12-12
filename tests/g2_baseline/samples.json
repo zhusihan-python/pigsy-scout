@@ -1,0 +1,943 @@
+{
+  "format": "pigsy-scout-g2-samples/2",
+  "title": "G2 商机身份与计数 · 机器可读样例（全部合成）",
+  "data_nature": "simulated",
+  "basis": [
+    "V1-ACCEPTANCE.md A2 A5 A6",
+    "G2-METRIC-REVIEW.md"
+  ],
+  "conventions": {
+    "clock": "2026-12-13T00:00:00Z",
+    "data": "仅临时库合成样例，operational 仅用于隔离测试。"
+  },
+  "defaults": {
+    "buyer": "合成采购单位甲（G2 样本）",
+    "release_date": "2026-10-30T09:00:00Z",
+    "deadline": "2027-06-30T12:00:00Z"
+  },
+  "time": {
+    "pooled": "2026-11-01T00:00:00Z",
+    "pooled_window_end": "2026-11-15T00:00:00Z",
+    "evaluated": "2026-11-02T00:00:00Z",
+    "as_of": "2030-01-01T00:00:00Z"
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "title": "跨来源同需求",
+      "acceptance": [
+        "A2",
+        "A6"
+      ],
+      "cases": [
+        {
+          "id": "S1-w1",
+          "line": "workbench",
+          "title": "同一公告编号被两个来源登记各采到一次",
+          "rule": "V1 入池：同一潜在需求关联多条证据，重复采集不增加独立商机；首次入池取最早一次。",
+          "input": {
+            "ocid": "ocds-g2-w1",
+            "release_id": "rel-g2-w1",
+            "round": "round-g2-w1",
+            "lots": [
+              "LOT-1"
+            ],
+            "sources": [
+              "g2-s1-portal-a",
+              "g2-s1-portal-b"
+            ],
+            "observed_at": [
+              "2026-11-01T00:00:00Z",
+              "2026-11-02T00:00:00Z"
+            ]
+          },
+          "expect": {
+            "opportunities": 1,
+            "discovery_count": 2,
+            "evidence_count": 1,
+            "first_pooled_at": "2026-11-01T00:00:00Z",
+            "id": {
+              "$wbop": {
+                "data_class": "simulated",
+                "lead_key": [
+                  "ocds-g2-w1",
+                  "round-g2-w1",
+                  "LOT-1"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "S1-w2",
+          "line": "workbench",
+          "title": "同一需求在两个门户各有公告编号，未配置归并",
+          "rule": "不同公告未核实归并时保持独立。",
+          "input": {
+            "round": "round-g2-w2",
+            "lots": [
+              "LOT-1"
+            ],
+            "a": {
+              "ocid": "ocds-g2-w2-a"
+            },
+            "b": {
+              "ocid": "ocds-g2-w2-b"
+            }
+          },
+          "expect": {
+            "opportunities": 2
+          }
+        },
+        {
+          "id": "S1-w3",
+          "line": "workbench",
+          "title": "同上，已配置归并组，轮次与标段编号一致",
+          "rule": "旧链接须可解析到现行商机，保留两条核查。",
+          "input": {
+            "round": "round-g2-w3",
+            "lots": [
+              "LOT-1"
+            ],
+            "a": {
+              "ocid": "ocds-g2-w3-a"
+            },
+            "b": {
+              "ocid": "ocds-g2-w3-b"
+            },
+            "merge_group": [
+              "find_tender:ocds-g2-w3-a",
+              "find_tender:ocds-g2-w3-b"
+            ]
+          },
+          "expect": {
+            "opportunities": 1,
+            "old_ids_resolve": true,
+            "notes_attached_after_merge": 2
+          }
+        },
+        {
+          "id": "S1-w4",
+          "line": "workbench",
+          "title": "已配置归并组，但两个门户的标段编号不同",
+          "rule": "标段不同保持独立。",
+          "input": {
+            "round": "round-g2-w4",
+            "a": {
+              "ocid": "ocds-g2-w4-a",
+              "lots": [
+                "LOT-A"
+              ]
+            },
+            "b": {
+              "ocid": "ocds-g2-w4-b",
+              "lots": [
+                "LOT-B"
+              ]
+            },
+            "merge_group": [
+              "find_tender:ocds-g2-w4-a",
+              "find_tender:ocds-g2-w4-b"
+            ]
+          },
+          "expect": {
+            "opportunities": 2
+          }
+        },
+        {
+          "id": "S1-w5",
+          "line": "workbench",
+          "title": "归并前已在商机上开的验证任务和提交的动作，归并后是否还挂在该需求上",
+          "rule": "V1 流程：验证任务与买家事件按需求归属；归并只是把两条合成一条，已有的跟进记录应留在合并后的商机上。",
+          "input": {
+            "task_opened_at": "2026-11-03T00:00:00Z",
+            "action_at": "2026-11-04T00:00:00Z"
+          },
+          "expect": {
+            "task_still_bound": true,
+            "action_still_attached": true
+          }
+        },
+        {
+          "id": "S1-d1",
+          "line": "demand",
+          "title": "需求线索线：同一帖子原文与外站转载各导入一个批次",
+          "rule": "无原帖声明保持独立。",
+          "input": {
+            "first_discovered_at": "2026-11-01",
+            "as_of": "2026-11-20T00:00:00Z",
+            "a": {
+              "batch_id": "g2-s1-d1-a",
+              "lead_id": "lead-origin",
+              "post_url": "https://forum-a.example.test/t/73354"
+            },
+            "b": {
+              "batch_id": "g2-s1-d1-b",
+              "lead_id": "lead-repost",
+              "post_url": "https://forum-b.example.test/t/90001"
+            }
+          },
+          "expect": {
+            "demand_leads": 2,
+            "matured_denominator": 2
+          }
+        },
+        {
+          "id": "S1-d2",
+          "line": "demand",
+          "title": "需求线索线：新批次里有一条新帖和一条已入池的帖子",
+          "rule": "重复原帖导致整批回滚。",
+          "input": {
+            "first_discovered_at": "2026-11-01",
+            "first": {
+              "batch_id": "g2-s1-d2-a",
+              "lead_id": "lead-orig",
+              "post_url": "https://forum.example.test/t/555001"
+            },
+            "second": {
+              "batch_id": "g2-s1-d2-b",
+              "new": {
+                "lead_id": "lead-new",
+                "post_url": "https://forum.example.test/t/555002"
+              },
+              "dup": {
+                "lead_id": "lead-dup",
+                "post_url": "https://forum.example.test/t/555001"
+              }
+            }
+          },
+          "expect": {
+            "duplicate_imported": false,
+            "new_lead_imported": false,
+            "rejected": true
+          }
+        },
+        {
+          "id": "S1-x1",
+          "line": "cross",
+          "title": "同一公告既是工作台商机（Scout 采到），又被当作需求线索文件导入",
+          "rule": "回放商机不关联运营线索。年度相同的公告分别保留完整编号。",
+          "input": {
+            "ocid": "ocds-g2-x1",
+            "release_id": "109999-2026",
+            "round": "round-g2-x1",
+            "lots": [
+              "LOT-1"
+            ],
+            "demand": {
+              "batch_id": "g2-s1-x1",
+              "lead_id": "lead-x1",
+              "first_discovered_at": "2026-12-10"
+            }
+          },
+          "expect": {
+            "references": 2,
+            "linked": false,
+            "id_formula_holds": true,
+            "post_key_formula_holds": true,
+            "distinct_notices": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "title": "同公告不同标段",
+      "acceptance": [
+        "A2",
+        "A6"
+      ],
+      "cases": [
+        {
+          "id": "S2-w1",
+          "line": "workbench",
+          "title": "一份公告两个标段，一条公告记录",
+          "rule": "V1 两个核心指标：一个买家的一项需求计一条；两个标段是两项需求。",
+          "input": {
+            "ocid": "ocds-g2-m1",
+            "release_ids": [
+              "rel-g2-m1-1"
+            ],
+            "round": "round-g2-m1",
+            "lots": [
+              "LOT-1",
+              "LOT-2"
+            ]
+          },
+          "expect": {
+            "opportunities": 2,
+            "evidence_count_each": 1,
+            "ids": [
+              {
+                "$wbop": {
+                  "data_class": "simulated",
+                  "lead_key": [
+                    "ocds-g2-m1",
+                    "round-g2-m1",
+                    "LOT-1"
+                  ]
+                }
+              },
+              {
+                "$wbop": {
+                  "data_class": "simulated",
+                  "lead_key": [
+                    "ocds-g2-m1",
+                    "round-g2-m1",
+                    "LOT-2"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "S2-w2",
+          "line": "workbench",
+          "title": "一份公告两个标段，两条公告记录（原公告 + 更正）",
+          "rule": "每条公告记录覆盖整份公告，两个标段各自都能引用这两条证据。",
+          "input": {
+            "ocid": "ocds-g2-m2",
+            "release_ids": [
+              "rel-g2-m2-1",
+              "rel-g2-m2-2"
+            ],
+            "round": "round-g2-m2",
+            "lots": [
+              "LOT-1",
+              "LOT-2"
+            ]
+          },
+          "expect": {
+            "opportunities": 2,
+            "evidence_count_each": 2
+          }
+        },
+        {
+          "id": "S2-w3",
+          "line": "workbench",
+          "title": "同一公告：一个 Scout 按标段识别，另一个 Scout 关闭了截止规则、只按整份公告识别",
+          "rule": "V1 两个核心指标：重跑和配置变化不增加去重后的需求数；整份公告的那条与两个标段是同一批需求。",
+          "input": {
+            "ocid": "ocds-g2-m3",
+            "release_ids": [
+              "rel-g2-m3-1"
+            ],
+            "round": "round-g2-m3",
+            "lots": [
+              "LOT-1",
+              "LOT-2"
+            ]
+          },
+          "expect": {
+            "opportunities": 2,
+            "evidence_count_each": 1
+          }
+        },
+        {
+          "id": "S2-d1",
+          "line": "demand",
+          "title": "需求线索线：同一公告的两个标段",
+          "rule": "普通论坛片段不能区分标段，独立路径可分别入池。",
+          "input": {
+            "first_discovered_at": "2026-12-10",
+            "fragment": {
+              "batch_id": "g2-s2-d1a",
+              "leads": [
+                {
+                  "lead_id": "lot-1",
+                  "post_url": "https://portal.example.test/Notice/109342-2026#lot-1"
+                },
+                {
+                  "lead_id": "lot-2",
+                  "post_url": "https://portal.example.test/Notice/109342-2026?lot=2"
+                }
+              ]
+            },
+            "path": {
+              "batch_id": "g2-s2-d1b",
+              "leads": [
+                {
+                  "lead_id": "lot-1",
+                  "post_url": "https://portal.example.test/Notice/109342-2026/OCDS/ReleasePackage/lot-1"
+                },
+                {
+                  "lead_id": "lot-2",
+                  "post_url": "https://portal.example.test/Notice/109342-2026/OCDS/ReleasePackage/lot-2"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "fragment_batch_accepted": false,
+            "leads_imported": 2,
+            "path_accepted": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "title": "同博主不同需求",
+      "acceptance": [
+        "A2",
+        "A6"
+      ],
+      "cases": [
+        {
+          "id": "S3-w1",
+          "line": "workbench",
+          "title": "运营输入文件：同一博主的两个候选（两项需求）",
+          "rule": "V1 两个核心指标：一个潜在买家的一项需求计一条。键里的博主位置取输入文件的显示名（handle），不是 creator_id——这是现行实现的写法，规范如实登记。",
+          "input": {
+            "platform": "sim-platform",
+            "creator_id": "g2-cr-01",
+            "handle": "@g2_creator_01",
+            "candidates": [
+              "g2-demand-01",
+              "g2-demand-02"
+            ],
+            "signal_counts": [
+              3,
+              4
+            ]
+          },
+          "expect": {
+            "opportunities": 2,
+            "evidence_count_each": 7,
+            "ids": [
+              {
+                "$wbop": {
+                  "data_class": "simulated",
+                  "lead_key": [
+                    "creator",
+                    "sim-platform",
+                    "@g2_creator_01",
+                    "g2-demand-01"
+                  ]
+                }
+              },
+              {
+                "$wbop": {
+                  "data_class": "simulated",
+                  "lead_key": [
+                    "creator",
+                    "sim-platform",
+                    "@g2_creator_01",
+                    "g2-demand-02"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "S3-w2",
+          "line": "workbench",
+          "title": "同一份输入被另一个 Scout 再采一次",
+          "rule": "两次采集各发现两次，第三次仅命中第一个候选。",
+          "input": {
+            "same_as": "S3-w1"
+          },
+          "expect": {
+            "opportunities": 2,
+            "discovery_count_each": 2,
+            "evidence_count_each": 7,
+            "after_variant": [
+              3,
+              2
+            ]
+          }
+        },
+        {
+          "id": "S3-w3",
+          "line": "workbench",
+          "title": "同一博主同一需求，另一份输入把平台名写法改了大小写",
+          "rule": "V1 入池：标识的书写差异不应把同一需求拆成两条。",
+          "input": {
+            "platform_variant": "Sim-Platform",
+            "candidate": "g2-demand-01"
+          },
+          "expect": {
+            "opportunities": 1
+          }
+        },
+        {
+          "id": "S3-p1",
+          "line": "youtube",
+          "title": "YouTube 单条需求：同一博主的两个视频各建一条需求",
+          "rule": "V1 两个核心指标：一个潜在买家的一项需求计一条；同一博主的不同需求是不同候选。",
+          "input": {
+            "query": "DIY jig",
+            "item_key": "youtube:UC-HIT-01",
+            "title": "G2 合成需求甲",
+            "second_title": "G2 合成需求乙",
+            "video_id": "vid-hit-1",
+            "second_video_id": "vid-hit-2"
+          },
+          "expect": {
+            "demands": 2,
+            "opportunities_before_forward": 0
+          }
+        },
+        {
+          "id": "S3-p2",
+          "line": "youtube",
+          "title": "同一条需求重复提交建需求",
+          "rule": "A2：相同输入连续触发不产生重复需求。",
+          "input": {
+            "same_as": "S3-p1",
+            "title": "G2 合成需求甲",
+            "video_id": "vid-hit-1"
+          },
+          "expect": {
+            "created": false,
+            "demands": 2
+          }
+        },
+        {
+          "id": "S3-p3",
+          "line": "youtube",
+          "title": "同一博主同一条需求，由另一个 Scout 采到后再建需求",
+          "rule": "V1 入池：重复采集不增加独立需求数。",
+          "input": {
+            "title": "G2 合成需求甲",
+            "video_id": "vid-hit-1"
+          },
+          "expect": {
+            "demands_for_same_demand": 1
+          }
+        },
+        {
+          "id": "S3-p4",
+          "line": "youtube",
+          "title": "需求转入验证后才成为商机",
+          "rule": "V1 流程：待核实需求不计入商机；转入验证后计一条，稳定引用可由规范公式复算。",
+          "input": {
+            "demand": "S3-p1 的『G2 合成需求甲』"
+          },
+          "expect": {
+            "opportunities": 1,
+            "id": {
+              "$wbop": {
+                "data_class": "simulated",
+                "lead_key": [
+                  "creator",
+                  "youtube",
+                  "youtube:UC-HIT-01",
+                  {
+                    "$dem": {
+                      "scout_id": {
+                        "$ref": "scout_id"
+                      },
+                      "item_key": "youtube:UC-HIT-01",
+                      "video_id": "vid-hit-1",
+                      "data_class": "simulated",
+                      "title": "G2 合成需求甲"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "S3-p5",
+          "line": "youtube",
+          "title": "同一博主的同一条需求：YouTube 线已转入验证，运营输入文件里也有一份",
+          "rule": "V1 入池：同一潜在需求跨来源归并后只计一条。",
+          "input": {
+            "operator_candidate": "vid-hit-1",
+            "operator_platform": "youtube",
+            "operator_creator_id": "UC-HIT-01"
+          },
+          "expect": {
+            "opportunities": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "title": "中断重试",
+      "acceptance": [
+        "A2"
+      ],
+      "cases": [
+        {
+          "id": "S4-w1",
+          "line": "workbench",
+          "title": "相同输入连续触发两次运行",
+          "rule": "A2：不产生重复商机、证据计数或验证任务。",
+          "input": {
+            "ocid": "ocds-g2-n1",
+            "release_id": "rel-g2-n1",
+            "round": "round-g2-n1",
+            "lots": [
+              "LOT-1"
+            ],
+            "observed_at": [
+              "2026-11-01T00:00:00Z",
+              "2026-11-03T00:00:00Z"
+            ]
+          },
+          "expect": {
+            "opportunities": 1,
+            "discovery_count": 2,
+            "evidence_count": 1,
+            "first_pooled_at": "2026-11-01T00:00:00Z",
+            "id": {
+              "$wbop": {
+                "data_class": "simulated",
+                "lead_key": [
+                  "ocds-g2-n1",
+                  "round-g2-n1",
+                  "LOT-1"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "S4-w2",
+          "line": "workbench",
+          "title": "入池提交后进程中途中断，再点重试",
+          "rule": "A2：中断后重试不产生重复商机、证据计数或验证任务；重试复用原窗口与输入。",
+          "input": {
+            "crash_observed_at": "2026-11-04T00:00:00Z",
+            "task_opened_at": "2026-11-03T00:00:00Z"
+          },
+          "expect": {
+            "failed_run_status": "failed",
+            "retry_status": "succeeded",
+            "retry_points_to_failed": true,
+            "evidence_inserted_on_retry": 0,
+            "opportunities": 1,
+            "evidence_count": 1,
+            "tasks_after_retry": 1,
+            "task_ids_unchanged": true
+          }
+        },
+        {
+          "id": "S4-w3",
+          "line": "workbench",
+          "title": "中断恢复后来了新的独立证据（一条更正公告）",
+          "rule": "更正发布日期前一份证据，采集更正后两份。",
+          "input": {
+            "new_release_id": "rel-g2-n1-fix",
+            "new_observed_at": "2026-11-06T00:00:00Z"
+          },
+          "expect": {
+            "id_stable": true,
+            "discovery_count": 4,
+            "evidence_count": 2,
+            "before_correction": 1
+          }
+        },
+        {
+          "id": "S4-a1",
+          "line": "workbench",
+          "title": "商机动作提交：同键重放、同键不同内容",
+          "rule": "A2：相同输入连续触发不重复写入。",
+          "input": {
+            "at": "2026-11-05T00:00:00Z"
+          },
+          "expect": {
+            "replayed": true,
+            "events_added_by_replay": 0,
+            "mismatch_status": 409
+          }
+        },
+        {
+          "id": "S4-n1",
+          "line": "workbench",
+          "title": "内部核查记录：同键重放、同键不同内容",
+          "rule": "核查记录只增不改；同键重放返回原记录；不计入商机 version。",
+          "input": {},
+          "expect": {
+            "replayed": true,
+            "rows": 1,
+            "mismatch_status": 409,
+            "version_unchanged": true
+          }
+        },
+        {
+          "id": "S4-d1",
+          "line": "demand",
+          "title": "需求线索线：同一清单连续导入两次",
+          "rule": "A2：不产生重复批次、线索、证据或回执。",
+          "input": {
+            "batch_id": "g2-s4-d1",
+            "lead_id": "lead-a",
+            "post_url": "https://forum.example.test/t/600001",
+            "first_discovered_at": "2026-12-10"
+          },
+          "expect": {
+            "batch_created_second": 0,
+            "leads_added_second": 0
+          }
+        },
+        {
+          "id": "S4-d2",
+          "line": "demand",
+          "title": "需求线索线：导入写到一半中断，再重试",
+          "rule": "A2：中断后重试不留半条记录，也不重复。",
+          "input": {
+            "batch_id": "g2-s4-d2",
+            "lead_id": "lead-a",
+            "post_url": "https://forum.example.test/t/600002",
+            "first_discovered_at": "2026-12-10"
+          },
+          "expect": {
+            "batches_after_crash": 0,
+            "leads_after_crash": 0,
+            "batches_after_retry": 1,
+            "leads_after_retry": 1
+          }
+        },
+        {
+          "id": "S4-d3",
+          "line": "demand",
+          "title": "需求线索线：给已入池的线索补一条外联回执 / 换批次再导入同一帖",
+          "rule": "只可独立补录外发，不可更改冻结清单或跨批重复导入。",
+          "input": {
+            "batch_id": "g2-s4-d3",
+            "lead_id": "lead-a",
+            "post_url": "https://forum.example.test/t/600003",
+            "first_discovered_at": "2026-12-10",
+            "other_batch_id": "g2-s4-d3-b"
+          },
+          "expect": {
+            "append_to_existing_accepted": true,
+            "duplicate_in_new_batch_imported": false,
+            "changed_manifest": false,
+            "duplicate_batch": false,
+            "confirmations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "title": "未成熟",
+      "acceptance": [
+        "A6"
+      ],
+      "cases": [
+        {
+          "id": "S5-w1",
+          "line": "workbench",
+          "title": "工作台线索观察期未满，但已取得买家确认",
+          "rule": "V1 两个核心指标：分母只含观察期已满的入池线索；无成熟样本时展示分子、分母及『暂无数据』。",
+          "input": {
+            "ocid": "ocds-g2-u1",
+            "release_id": "rel-g2-u1",
+            "round": "round-g2-u1",
+            "lots": [
+              "LOT-1"
+            ],
+            "pooled_at": {
+              "$now": "-2h"
+            },
+            "task_opened_at": {
+              "$now": "-1h"
+            },
+            "confirmed_at": {
+              "$now": "-30m"
+            },
+            "as_of_early": {
+              "$now": "+1h"
+            },
+            "as_of_late": {
+              "$now": "+334h1s"
+            }
+          },
+          "expect": {
+            "matured_early": false,
+            "confirmed_early": true,
+            "confirmation_denominator_early": 0,
+            "confirmation_rate_early": null,
+            "quote_denominator_early": 0,
+            "matured_late": true,
+            "confirmation_denominator_late": 1,
+            "confirmed_late": 1
+          }
+        },
+        {
+          "id": "S5-d1",
+          "line": "demand",
+          "title": "需求线索批次：观察期边界前后各读一次",
+          "rule": "V1 两个核心指标：按入池批次冻结观察期；期满才计入分母；两项指标都要能按批次复算。",
+          "input": {
+            "batch_id": "g2-s5-d1",
+            "lead_id": "lead-a",
+            "post_url": "https://forum.example.test/t/700001",
+            "first_discovered_at": "2026-12-10",
+            "as_of_before": "2026-12-24T15:59:59Z",
+            "as_of_at_boundary": "2026-12-24T16:00:00Z",
+            "boundary_expected": "2026-12-24T16:00:00Z"
+          },
+          "expect": {
+            "matured_before": 0,
+            "immatured_before": 1,
+            "matured_at_boundary": 1,
+            "observation_end_utc": "2026-12-24T16:00:00Z",
+            "quote_rate_computed": true
+          }
+        },
+        {
+          "id": "S5-f1",
+          "line": "frozen",
+          "title": "冻结批次路径：V1 指标验收样例（合成 100 条）与未到期零分母",
+          "rule": "V1 指标验收样例：确认率 5/100、已联系确认率 5/10、限时有效报价率 2/5，超期推进单列 1；未到期 0/0。",
+          "input": {},
+          "expect": {
+            "confirmation": "5/100",
+            "contacted_confirmation": "5/10",
+            "quote": "2/5",
+            "late_advance": 1,
+            "zero_denominator_confirmation": "0/0",
+            "zero_denominator_quote": "0/0"
+          }
+        },
+        {
+          "id": "S5-x1",
+          "line": "frozen",
+          "title": "两条线的观察期边界定义（用试用台账登记的时点做合成对照）",
+          "rule": "GOVERNANCE / TRIAL 登记：B 线（工作台）首次入池 2026-12-09T04:28:37Z，观察期 336 小时；A 线（需求线索）发现日 2026-12-09，观察期 14 天。",
+          "input": {
+            "workbench_first_pooled_at": "2026-12-09T04:28:37Z",
+            "demand_first_discovered_at": "2026-12-09"
+          },
+          "expect": {
+            "workbench_window_end": "2026-12-23T04:28:37Z",
+            "demand_boundary_utc": "2026-12-23T16:00:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "S6",
+      "title": "多次报价",
+      "acceptance": [
+        "A6"
+      ],
+      "cases": [
+        {
+          "id": "S6-w1",
+          "line": "workbench",
+          "title": "一家确认、两家各报一次价、买家对其中一家推进",
+          "rule": "V1 两个核心指标：重跑、转派和多次报价都只计一次。",
+          "input": {
+            "ocid": "ocds-g2-q1",
+            "release_id": "rel-g2-q1",
+            "round": "round-g2-q1",
+            "lots": [
+              "LOT-1"
+            ],
+            "task_opened_at": "2026-11-02T00:00:00Z",
+            "confirmed_at": "2026-11-05T00:00:00Z",
+            "quotes_at": [
+              "2026-11-06T00:00:00Z",
+              "2026-11-06T12:00:00Z"
+            ],
+            "advanced_at": "2026-11-07T00:00:00Z",
+            "second": {
+              "ocid": "ocds-g2-q2",
+              "release_id": "rel-g2-q2",
+              "round": "round-g2-q2",
+              "lots": [
+                "LOT-1"
+              ]
+            }
+          },
+          "expect": {
+            "quote_denominator": 1,
+            "bucket": "success",
+            "quotes_recorded": 2
+          }
+        },
+        {
+          "id": "S6-w2",
+          "line": "workbench",
+          "title": "另一条需求：两家各报一次价，再补一份内容相同的报价（新事件号）",
+          "rule": "A6：重复报价样例不重计。报价率分母按需求计，不按报价条数计。",
+          "input": {
+            "at": "2026-11-06T18:00:00Z"
+          },
+          "expect": {
+            "quote_denominator": 1,
+            "bucket": "only_quote",
+            "quotes_recorded": 3
+          }
+        },
+        {
+          "id": "S6-w3",
+          "line": "workbench",
+          "title": "再经商机动作提交一份报价，同键重放",
+          "rule": "A6：重复报价样例不重计；A2：相同输入连续触发不重复写入。",
+          "input": {
+            "at": "2026-11-06T20:00:00Z"
+          },
+          "expect": {
+            "replayed": true,
+            "quotes_recorded": 4,
+            "quote_denominator": 1,
+            "bucket": "only_quote"
+          }
+        },
+        {
+          "id": "S6-w4",
+          "line": "workbench",
+          "title": "用早于事件录入时刻的历史截止时点复算",
+          "rule": "补录前不可见确认。",
+          "input": {
+            "note": "合成事件录入前一秒读取，历史事件尚未录入。"
+          },
+          "expect": {
+            "consistent": true,
+            "center_progress_confirmed": false,
+            "batch_review_confirmed": false,
+            "center_status": "passed"
+          }
+        },
+        {
+          "id": "S6-d1",
+          "line": "demand",
+          "title": "需求线索线：同一条线索有两张买家来向确认回执",
+          "rule": "V1 两个核心指标：计数单位是去重后的『一个潜在买家的一项需求』。",
+          "input": {
+            "batch_id": "g2-s6-d1",
+            "lead_id": "lead-a",
+            "post_url": "https://forum.example.test/t/800001",
+            "first_discovered_at": "2026-11-01",
+            "receipts": [
+              "rc-confirm-1",
+              "rc-confirm-2"
+            ]
+          },
+          "expect": {
+            "buyer_confirmed": 1,
+            "confirmed_leads": 1
+          }
+        },
+        {
+          "id": "S6-d2",
+          "line": "demand",
+          "title": "需求线索线：想通过清单导入记录一张买家来向确认",
+          "rule": "禁止清单伪造买家回执。独立证据入口可追加确认。",
+          "input": {
+            "batch_id": "g2-s6-d2",
+            "lead_id": "lead-a",
+            "post_url": "https://forum.example.test/t/800002",
+            "first_discovered_at": "2026-12-10"
+          },
+          "expect": {
+            "buyer_receipt_accepted": false,
+            "via_evidence": 1
+          }
+        }
+      ]
+    }
+  ]
+}
