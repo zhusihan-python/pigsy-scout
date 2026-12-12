@@ -408,8 +408,14 @@ class WebViewsUnitTests(unittest.TestCase):
 
         import hashlib
         import shutil
+        from unittest import mock
 
-        wb = self._store_with_roots()
+        # 来源下拉未选来源时默认选中创建最早的采购来源（list_sources 按 created_at、source_id 排序，created_at 是秒级时钟）。
+        # 建库与新建 A/B 之间若跨过秒边界，内置的 find-tender-api 会排到 A 之前；把这两步的时钟固定在同一秒，
+        # 顺序只由 source_id 决定，不取决于真实时间。
+        fixed_second = "2026-01-01T00:00:00Z"
+        with mock.patch.object(workbench, "utc_now", return_value=fixed_second):
+            wb = self._store_with_roots()
         src_dir = self.tmp_dir / "inputs"
         src_dir.mkdir()
         # 来源 A / B：两个不同的本机 OCDS 回放包
@@ -431,8 +437,9 @@ class WebViewsUnitTests(unittest.TestCase):
                 source_id=sid,
             )
 
-        src_a = make_source("custom-a", "自定义来源 A", file_a)
-        src_b = make_source("custom-b", "自定义来源 B", file_b)
+        with mock.patch.object(workbench, "utc_now", return_value=fixed_second):
+            src_a = make_source("custom-a", "自定义来源 A", file_a)
+            src_b = make_source("custom-b", "自定义来源 B", file_b)
         # 来源 B 的端点含中文与空格，用于核对 URL 编码后仍能正确解析
         self.assertIn(" ", src_b["endpoint_or_path"])
 

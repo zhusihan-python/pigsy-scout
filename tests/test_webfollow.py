@@ -673,6 +673,9 @@ class W4ValidationAndMetricsTests(unittest.TestCase):
     # ---------------------------------------------------------------- HTTP / UI 端到端闭环
 
     def test_w4_http_ui_full_flow_and_concurrency(self):
+        # as_of 写死为 2026-12-10T00:00:00Z；不固定时钟的话 UTC 过该时刻后两次运行的记录会落在 as_of 之后，
+        # 首页窗口读不到它们（下钻与并发读取仍走原路径）
+        self._fix_clock()
         _, run = self._create_and_run_procurement("HTTP 采购 Scout")
         passed_item = next(it for it in run["items"] if it["final_outcome"] == "pass")
         _, cr_run = self._create_and_run_creator("HTTP 博主 Scout")

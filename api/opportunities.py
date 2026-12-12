@@ -34,11 +34,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from pigsy_scout import config as cfg_mod
 from pigsy_scout import creator as creator_mod
-from pigsy_scout import metrics, validation, webassess, webfollow
+from pigsy_scout import metrics, opportunity_identity, validation, webassess, webfollow
 from pigsy_scout.workbench import WorkbenchError
 
 from . import admin, demo, real
 from .admin import AdminError
+from .business_materials import BusinessMaterialView
+from .verification_notes import VerificationNote
 
 OpportunityStatus = Literal["pending", "passed", "rejected", "verified"]
 OpportunityPathType = Literal["procurement", "creator"]
@@ -135,6 +137,11 @@ class ManageOpportunity(BaseModel):
     thumbnail: str | None = Field(
         description="安全可用的缩略图：同站路径（以 /api/ 开头）或 data:image 位图；没有为 null。"
                     "工作台目前没有商机的图片来源，本轮恒为 null，字段保留供界面绑定")
+    material: BusinessMaterialView | None = Field(
+        default=None,
+        description="可信业务资料（I4 复验）：有出处的业务标题、平台与发布者、人读原文、已知事实与"
+                    "当前核查问题，按业务键（data_class + lead_key）关联；未装载时为 null，界面按"
+                    "记录原字段展示。关联不改变任何业务口径")
 
 
 class ManageGroup(BaseModel):
@@ -436,6 +443,9 @@ class ManageOpportunityDetail(ManageOpportunity):
 
     handover: ManageHandover | None = Field(
         default=None, description="项目定位块；本服务未装配项目管理时为 null")
+    notes: list[VerificationNote] = Field(
+        default_factory=list,
+        description="运营内部核查记录（I4）：只增不改的独立备注，保存不改变 version、阶段、确认与任何统计")
     version: int = Field(description="当前版本：累计的验证任务数、验证事件数与动作登记数之和；动作提交须带")
     metrics_reason: str | None = Field(description="两项核心指标的逐条归因（当前参考口径）")
     scouts: list[ManageScoutRef]
@@ -612,6 +622,8 @@ class _Snapshot:
     demos: dict = field(default_factory=dict)
     log: dict = field(default_factory=dict)
     merge_groups: list = field(default_factory=list)
+    # 归并前的商机引用 → 认领它的规范商机引用（D1）；被两个现行商机同时认领的旧引用不在其中
+    aliases: dict = field(default_factory=dict)
 
 
 class _Replay(Exception):
@@ -661,7 +673,7 @@ def _why(*pairs) -> tuple[str | None, str | None]:
 class OpportunityCenter:
     """一个管理工作台的商机中心：读模型、详情投影与动作写入。"""
 
-    ID_PREFIX = "wbop-"
+    ID_PREFIX = opportunity_identity.WORKBENCH_OPPORTUNITY_PREFIX  # 稳定引用的推导见 pigsy_scout.opportunity_identity
     WINDOW_DAYS = 3650
     OBSERVATION_HOURS = 336
     DEFAULT_QUOTE_HOURS = 72
@@ -682,6 +694,10 @@ class OpportunityCenter:
                                         assessment_store=webassess.AssessmentStore(wb.db_path))
         self.assessments = self.fs.assessment_store
         self.handover_view = None  # M7 项目管理注入：商机行 → 项目定位块（见 ManageHandover）
+        # I4 内部核查记录注入：entity_id → 记录列表（最新在前）；由组合根提供，不改变 version 口径
+        self.notes_view = None
+        # I4 复验：可信业务资料注入：(scope, subject) → 资料或 None；组合根提供，缺失时按原字段展示
+        self.materials_view = None
         with contextlib.closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(self.ACTIONS_SQL)
@@ -694,7 +710,7 @@ class OpportunityCenter:
 
     @classmethod
     def opportunity_id(cls, data_class: str, lead_key: str) -> str:
-        return cls.ID_PREFIX + hashlib.sha256(f"{data_class}\n{lead_key}".encode("utf-8")).hexdigest()[:20]
+        return opportunity_identity.workbench_opportunity_id(data_class, lead_key, prefix=cls.ID_PREFIX)
 
     @staticmethod
     def _scope(opportunity_id: str) -> str:
@@ -712,6 +728,7 @@ class OpportunityCenter:
         kept = [row for row in snap.rows if path_types.get(_primary(row)["scout_id"]) in PATH_ORDER]
         snap.excluded_other_path_type = len(snap.rows) - len(kept)
         snap.rows = kept
+        snap.aliases = self._aliases(snap)
 
         wanted = {tid for row in snap.rows for tid in self._task_ids(row)}
         with contextlib.closing(self._connect()) as conn:
@@ -719,11 +736,40 @@ class OpportunityCenter:
             snap.tasks = {tid: self.fs._enrich_task(tasks_by_id[tid]) for tid in wanted if tid in tasks_by_id}
             for tid in snap.tasks:
                 snap.events[tid] = [dict(event, _task_id=tid) for event in validation.task_events(conn, tid)]
-            snap.log = self._log_map(conn)
+            snap.log = self._log_map(conn, snap.aliases)
         for tid in snap.tasks:
             if any(event["type"] == "demo" for event in snap.events[tid]):
                 snap.demos[tid] = self.fs.get_task_detail(tid)["demos"]
         return snap
+
+    def _aliases(self, snap: _Snapshot) -> dict[str, str]:
+        """归并前的商机引用 → 规范商机引用（D1）。只解析，不改写任何既有记录。
+
+        旧引用只从这条商机自己的发现还原：每项发现在不加归并组时的线索键。不看整个归并组——组里别的成员
+        未必在同一轮次、标段上有过商机，按整组枚举会凭空造出从未存在的旧引用。
+        仍是某个现行商机引用的旧键不算旧引用：精确命中优先，不重定向。
+        """
+
+        current_of = {self.opportunity_id(row["data_class"], row["lead_key"]): row for row in snap.rows}
+        earlier = {}
+        for current, row in current_of.items():
+            if not opportunity_identity.has_merged_position(row["lead_key"], snap.merge_groups):
+                continue
+            keys = set()
+            for discovery in row["discoveries"]:
+                run = self._run(snap, discovery["run_id"])
+                keys.add(webfollow.pre_merge_lead_key(run, self._item_of(run, discovery)))
+            olds = {self.opportunity_id(row["data_class"], key)
+                    for key in keys if key is not None and key != row["lead_key"]}
+            olds -= current_of.keys()
+            if olds:
+                earlier[current] = sorted(olds)
+        return opportunity_identity.alias_index(earlier)
+
+    def _family(self, snap: _Snapshot, current: str) -> list[str]:
+        """规范商机引用在前，认领到它的归并前引用在后（字典序）。"""
+
+        return [current, *sorted(old for old, owner in snap.aliases.items() if owner == current)]
 
     @staticmethod
     def _task_ids(row: dict) -> list[int]:
@@ -731,10 +777,13 @@ class OpportunityCenter:
 
         return list(row.get("task_ids") or [])
 
-    def _log_map(self, conn) -> dict:
+    def _log_map(self, conn, aliases: dict[str, str]) -> dict:
+        """动作登记按所属商机归组：挂在归并前引用上的登记归到认领它的规范商机。"""
+
         out: dict = {}
         for entry in conn.execute("SELECT * FROM admin_opportunity_actions ORDER BY rowid"):
-            out.setdefault(entry["opportunity_id"], []).append(dict(entry))
+            owner = aliases.get(entry["opportunity_id"], entry["opportunity_id"])
+            out.setdefault(owner, []).append(dict(entry))
         return out
 
     def _bound_task_ids(self, conn, row: dict, merge_groups: list, known_leads: set) -> list[int]:
@@ -782,6 +831,11 @@ class OpportunityCenter:
         for row in snap.rows:
             if self.opportunity_id(row["data_class"], row["lead_key"]) == opportunity_id:
                 return row
+        # 归并前的引用（D1）：现行商机精确命中之后才按别名找，落到唯一认领它的规范商机
+        current = snap.aliases.get(opportunity_id)
+        if current is not None:
+            return next(row for row in snap.rows
+                        if self.opportunity_id(row["data_class"], row["lead_key"]) == current)
         raise AdminError(404, "not_found", "商机不存在")
 
     @staticmethod
@@ -888,6 +942,7 @@ class OpportunityCenter:
         progress, metrics_reason = self._progress(snap, row, discovery, tasks, evidence_count)
         return {
             "id": self.opportunity_id(row["data_class"], row["lead_key"]),
+            "material": self._material_for(row),
             "title": row["title"],
             "path_type": self._path_type(discovery),
             "status": self._status(screening, bool(row["effective"]), validation_view),
@@ -911,6 +966,13 @@ class OpportunityCenter:
             "_row": row,
             "_metrics_reason": metrics_reason,
         }
+
+    def _material_for(self, row: dict) -> dict | None:
+        """可信业务资料按业务键关联（I4 复验）；组合根未注入或未装载时为 None。"""
+
+        if self.materials_view is None:
+            return None
+        return self.materials_view("workbench_opportunity", f'{row["data_class"]}/{row["lead_key"]}')
 
     # ------------------------------------------------------------ 读取：列表
 
@@ -1008,6 +1070,7 @@ class OpportunityCenter:
         snap = self._snapshot(as_of or admin.read_time())
         row = self._row(snap, opportunity_id)
         item = self._item(snap, row)
+        current = item["id"]  # 经归并前的引用进来时，这是它现在的规范商机引用
         discovery = _primary(row)
         run_item = self._item_of(self._run(snap, discovery["run_id"]), discovery)
         tasks = self._tasks_of(snap, row)
@@ -1026,7 +1089,9 @@ class OpportunityCenter:
             **item,
             # M7：项目定位块由项目管理提供（组合根注入），商机中心不依赖它的实现
             "handover": self.handover_view(row) if self.handover_view else None,
-            "version": self._version(snap, opportunity_id, tasks),
+            # I4：运营内部核查记录（只增不改，不计入 version）；组合根未注入时为空列表
+            "notes": self._notes(snap, current),
+            "version": self._version(snap, current, tasks),
             "metrics_reason": metrics_reason,
             "scouts": [{"scout_id": sid, "scout_name": row["scout_names"].get(sid, sid)}
                        for sid in sorted(row["scout_ids"])],
@@ -1035,10 +1100,19 @@ class OpportunityCenter:
             "decisions": decisions,
             "assessment": assessment,
             "tasks": task_views,
-            "timeline": self._timeline(snap, opportunity_id, task_views),
+            "timeline": self._timeline(snap, current, task_views),
             "actions": self._actions(snap, discovery, run_item, tasks),
             "missing": missing,
         })
+
+    def _notes(self, snap: _Snapshot, current: str) -> list[dict]:
+        """规范商机及其归并前引用上的核查记录，最新在前。记录本身不改写：entity_id 仍是记下时的商机引用。"""
+
+        if self.notes_view is None:
+            return []
+        notes = [note for ref in self._family(snap, current) for note in self.notes_view(ref)]
+        notes.sort(key=lambda note: note["recorded_at"], reverse=True)
+        return notes
 
     def _version(self, snap: _Snapshot, opportunity_id: str, tasks: list[dict]) -> int:
         return (len(tasks) + sum(len(snap.events.get(task["task_id"], [])) for task in tasks)
@@ -1325,24 +1399,38 @@ class OpportunityCenter:
     # ------------------------------------------------------------ 写入：动作
 
     def submit(self, opportunity_id: str, body: dict, *, digest: str) -> dict:
-        """校验并执行一个动作。归属与版本核对、业务写入与动作登记在同一事务内；同键重放返回原记录。"""
+        """校验并执行一个动作。归属与版本核对、业务写入与动作登记在同一事务内；同键重放返回原记录。
+
+        经归并前的引用提交时（D1），请求落在它现在的规范商机上：新登记记在规范商机下，同键重放仍能查到
+        归并前记在旧引用下的原记录。
+        """
 
         key = body["idempotency_key"]
-        scope = self._scope(opportunity_id)
-        prior = self._lookup(scope, key)
+        prior = self._lookup(self._scope(opportunity_id), key)
         if prior is not None:
             return self._replay(prior, digest)
         snap = self._snapshot(admin.read_time())
         row = self._row(snap, opportunity_id)  # 不存在的商机 404，且不做任何准备
+        canonical, earlier = self.references(snap, opportunity_id, row)
+        refs = [*earlier, canonical] if opportunity_id in earlier else [canonical, *earlier]
+        scopes = [self._scope(ref) for ref in refs]
+        # 归并带来的其他引用下同键的既有登记：同一请求换引用重送时查到原记录，不再执行一遍
+        prior = self._prefer([hit for ref in refs if ref != opportunity_id
+                              and (hit := self._lookup(self._scope(ref), key)) is not None], digest)
+        if prior is not None:
+            return self._replay(prior, digest)
+        scope = self._scope(canonical)
         plan = self._plan(snap, row, body, key, scope)
         recorded_at = webfollow.utc_now()
         with contextlib.closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
             try:
-                found = conn.execute("SELECT * FROM admin_opportunity_actions WHERE scope = ? AND idem_key = ?",
-                                     (scope, key)).fetchone()
+                found = self._prefer([dict(hit) for s in scopes
+                                      if (hit := conn.execute(
+                                          "SELECT * FROM admin_opportunity_actions WHERE scope = ? AND idem_key = ?",
+                                          (s, key)).fetchone()) is not None], digest)
                 if found is not None:
-                    raise _Replay(dict(found))
+                    raise _Replay(found)
                 bound = self._bound_now(conn, row, snap)
                 if plan["kind"] == "feedback":
                     self._check_binding(plan["task"], row["data_class"], bound)  # 快照之后绑定可能已变
@@ -1359,7 +1447,7 @@ class OpportunityCenter:
                     "INSERT INTO admin_opportunity_actions (scope, idem_key, digest, opportunity_id, action_id, "
                     "action, task_id, event_id, operator, reason, recorded_at, result_json) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (scope, key, digest, opportunity_id, record["action_id"], record["action"], record["task_id"],
+                    (scope, key, digest, canonical, record["action_id"], record["action"], record["task_id"],
                      record["event_id"], record["operator"], record["reason"], recorded_at,
                      json.dumps(record, ensure_ascii=False, sort_keys=True)))
                 conn.commit()
@@ -1378,6 +1466,25 @@ class OpportunityCenter:
             row = conn.execute("SELECT * FROM admin_opportunity_actions WHERE scope = ? AND idem_key = ?",
                                (scope, key)).fetchone()
         return dict(row) if row else None
+
+    @staticmethod
+    def _prefer(hits: list[dict], digest: str) -> dict | None:
+        """同键的几条既有登记里取哪一条：先取与本次请求内容一致的那条（换引用后的重送），否则取最先
+        查到的那条——重放路径按 digest 判定，内容不同就是 409。"""
+
+        return next((hit for hit in hits if hit["digest"] == digest), hits[0] if hits else None)
+
+    def references(self, snap: _Snapshot, opportunity_id: str, row: dict) -> tuple[str, list[str]]:
+        """规范商机引用，以及这次请求要一并查重的归并前引用。
+
+        请求经归并前的引用进来时只带它自己：两条旧商机各自用过的同名幂等键互不相干，各查各的。
+        经规范引用进来时带全部归并前引用：归并前发出、归并后换到规范链接重送的请求仍能查到原记录。
+        """
+
+        canonical = self.opportunity_id(row["data_class"], row["lead_key"])
+        if opportunity_id != canonical:
+            return canonical, [opportunity_id]
+        return canonical, self._family(snap, canonical)[1:]
 
     def _replay(self, prior: dict, digest: str) -> dict:
         if prior["digest"] != digest:
@@ -1406,8 +1513,10 @@ class OpportunityCenter:
         if task_ids is None:
             task_ids = self._bound_now(conn, row, snap)
         events = sum(len(validation.task_events(conn, task_id)) for task_id in task_ids)
-        logged = conn.execute("SELECT COUNT(*) FROM admin_opportunity_actions WHERE opportunity_id = ?",
-                              (self.opportunity_id(row["data_class"], row["lead_key"]),)).fetchone()[0]
+        # 归并前记在旧引用下的登记也算在内（读取不改写它们），与详情的版本同一口径
+        canonical = self.opportunity_id(row["data_class"], row["lead_key"])
+        logged = sum(conn.execute("SELECT COUNT(*) FROM admin_opportunity_actions WHERE opportunity_id = ?",
+                                  (ref,)).fetchone()[0] for ref in self._family(snap, canonical))
         return len(task_ids) + events + logged
 
     def _plan(self, snap: _Snapshot, row: dict, body: dict, key: str, scope: str) -> dict:
@@ -1536,7 +1645,10 @@ class OpportunityCenter:
     # ------------------------------------------------------------ 供其他管理组件引用（M6 资源中心）
 
     def locate(self, opportunity_id: str, *, as_of: str | None = None) -> tuple[_Snapshot, dict]:
-        """当前快照与该商机的行；商机不存在时 404，不做任何准备。"""
+        """当前快照与该商机的行；商机不存在时 404，不做任何准备。
+
+        归并前的引用（D1）同样定位到认领它的规范商机，行与 brief 都是规范商机这一条。
+        """
 
         snap = self._snapshot(as_of or admin.read_time())
         return snap, self._row(snap, opportunity_id)

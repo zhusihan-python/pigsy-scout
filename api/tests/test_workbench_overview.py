@@ -1,0 +1,197 @@
+"""工作台概览（GET /api/v1/admin/overview）与能力字段 frozen_report 的后端测试。
+
+全部在临时隔离目录与随库样本上运行，零外联、不动运营库与现有服务。覆盖：
+- 访问边界：未配置管理 503、非回环 Host 403、写方法 405、空工作台显式零值；
+- 能力字段：未配置冻结报告时 frozen_report=false，配置后为 true；配置了冻结报告的实例 /api/v1/overview?mode=real 行为不变；
+- 数字复用：探测、商机分组与运行计数与 /api/v1/admin/scouts、/opportunities、/analytics 一致，按来源合计等于去重商机数；
+- 需求线索另列：经产品导入入口入池的需求线索可实查、不计入商机；读不了只报原因码且不泄露路径；
+- 只读：调用前后库指纹不变。
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+
+from api import workbench_overview as wbo
+from api.app import create_app
+from api.tests import replay_seed as seed
+from api.tests import synthetic
+from api.tests.support import Server
+from api.tests.test_admin import AdminServer, make_admin_config
+from api.tests.test_analytics import _db_fingerprint
+from pigsy_scout import demand_pilot
+
+OVERVIEW = "/api/v1/admin/overview"
+
+
+class WorkbenchOverviewGuardTest(unittest.TestCase):
+    def test_without_admin_config_503_and_frozen_report_false(self):
+        with tempfile.TemporaryDirectory(prefix="pigsy-wbo-no-admin-") as raw:
+            srv = AdminServer(Path(raw), admin_config=None)
+            try:
+                status, body = srv.req("GET", OVERVIEW)
+                self.assertEqual((status, body["error"]["code"]), (503, "admin_not_configured"))
+                status, cap = srv.req("GET", "/api/v1/admin/capability")
+                self.assertEqual(status, 200)
+                self.assertEqual((cap["data"]["write_enabled"], cap["data"]["frozen_report"]), (False, False))
+                # 未配置冻结报告的真实概览与指标照原样报错，不退回工作台
+                for path in ("/api/v1/overview?mode=real", "/api/v1/metrics?mode=real"):
+                    status, body = srv.req("GET", path)
+                    self.assertEqual((status, body["error"]["code"]), (503, "real_not_configured"), path)
+            finally:
+                srv.stop()
+
+    def test_host_405_and_empty_workbench(self):
+        with tempfile.TemporaryDirectory(prefix="pigsy-wbo-empty-") as raw:
+            srv = AdminServer(Path(raw), make_admin_config(Path(raw)))
+            try:
+                status, body = srv.req("GET", OVERVIEW, host="evil.example:8801")
+                self.assertEqual((status, body["error"]["code"]), (403, "host_not_allowed"))
+                srv.token = srv.req("GET", "/api/v1/admin/capability")[1]["data"]["csrf_token"]
+                for method in ("POST", "PUT", "DELETE"):
+                    status, body = srv.req(method, OVERVIEW, {})
+                    self.assertEqual((status, body["error"]["code"]), (405, "method_not_allowed"), method)
+
+                status, cap = srv.req("GET", "/api/v1/admin/capability")
+                self.assertEqual((cap["data"]["write_enabled"], cap["data"]["frozen_report"]), (True, False))
+                status, body = srv.req("GET", OVERVIEW)
+                self.assertEqual(status, 200, body)
+                self.assertEqual(body["meta"]["mode"], "admin")
+                data = body["data"]
+                self.assertEqual(data["source_kind"], "workbench")
+                self.assertIn("只覆盖工作台条目", data["notice"])
+                self.assertIn("暂无数据", data["notice"])
+                self.assertEqual((data["scouts"]["total"], data["scouts"]["enabled"], data["scouts"]["items"]), (0, 0, []))
+                opp = data["opportunities"]
+                self.assertEqual((opp["total"], opp["active"], opp["by_source"], opp["matured"], opp["immatured"]),
+                                 (0, 0, [], 0, 0))
+                # 状态与路径固定列出全部取值（含 0 条），与商机中心同一分组
+                self.assertEqual([group["key"] for group in opp["by_status"]], ["pending", "passed", "rejected", "verified"])
+                self.assertEqual([group["key"] for group in opp["by_path_type"]], ["procurement", "creator"])
+                self.assertTrue(all(group["total"] == 0 for group in opp["by_status"] + opp["by_path_type"]))
+                self.assertEqual(data["demand_leads"]["state"], "none")
+                self.assertEqual(data["demand_leads"]["batches"], [])
+                self.assertEqual(data["runs"], {"total": 0, "succeeded": 0, "failed": 0, "in_progress": 0})
+            finally:
+                srv.stop()
+
+
+class WorkbenchOverviewSeededTest(unittest.TestCase):
+    """一个隔离工作台：路径 A、B 各一个模拟来源的探测，需求线索经产品导入入口入池。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory(prefix="pigsy-wbo-seeded-")
+        cls.tmp = Path(cls._tmp.name).resolve()
+        cls.db = cls.tmp / "wb.sqlite"
+        cls.srv = AdminServer(cls.tmp, make_admin_config(cls.tmp))
+        wb = cls.srv.app.state.admin.wb
+        wb.extra_roots = (*wb.extra_roots, cls.tmp)
+        paths = seed.write_simulated_inputs(cls.tmp / "sim", procurement=3, creator=2)
+        seed.register_simulated_sources(wb, paths)
+        seed.run_scout(wb, name="概览测试 A 模拟", path_type="procurement", source_id=seed.SIM_PROCUREMENT_SOURCE)
+        seed.run_scout(wb, name="概览测试 B 模拟", path_type="creator", source_id=seed.SIM_CREATOR_SOURCE)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.stop()
+        cls._tmp.cleanup()
+
+    def test_counts_match_accepted_endpoints(self):
+        status, body = self.srv.req("GET", OVERVIEW)
+        self.assertEqual(status, 200, body)
+        data = body["data"]
+        self.assertEqual(data["source_kind"], "workbench")
+        scouts = self.srv.req("GET", "/api/v1/admin/scouts")[1]["data"]
+        self.assertEqual((data["scouts"]["total"], data["scouts"]["enabled"]), (scouts["total"], scouts["enabled"]))
+        self.assertEqual([item["scout_id"] for item in data["scouts"]["items"]],
+                         [item["scout_id"] for item in scouts["items"]])
+        opp = data["opportunities"]
+        for group_by, key in (("status", "by_status"), ("path_type", "by_path_type")):
+            accepted = self.srv.req("GET", f"/api/v1/admin/opportunities?group_by={group_by}")[1]["data"]
+            self.assertEqual(opp[key], accepted["groups"])
+            self.assertEqual(sum(group["total"] for group in accepted["groups"]), opp["total"])
+        self.assertGreater(opp["total"], 0)
+        self.assertEqual(opp["total"], self.srv.req("GET", "/api/v1/admin/opportunities")[1]["data"]["total"])
+        # 入池计数按原始来源：去重后每条只归一组，合计等于去重商机数
+        self.assertEqual(sum(row["leads"] for row in opp["by_source"]), opp["total"])
+        self.assertEqual(opp["matured"] + opp["immatured"], opp["total"])
+        self.assertEqual(opp["active"] + sum(group["total"] for group in opp["by_status"] if group["key"] == "rejected"),
+                         opp["total"])
+        runs = self.srv.req("GET", "/api/v1/admin/analytics")[1]["data"]["scouts"]["summary"]["runs"]
+        self.assertEqual(data["runs"], {key: runs[key] for key in ("total", "succeeded", "failed", "in_progress")})
+        self.assertEqual(data["runs"]["total"], 2)
+
+    def test_demand_leads_listed_separately_and_not_counted_as_opportunities(self):
+        before = self.srv.req("GET", OVERVIEW)[1]["data"]
+        self.assertEqual(before["demand_leads"]["state"], "none")
+        imported = demand_pilot.import_batch(self.db)  # 随库清单，经产品导入入口
+        self.assertEqual((imported["actions"]["batch_created"], imported["actions"]["leads_added"]), (1, 3))
+        after = self.srv.req("GET", OVERVIEW)[1]["data"]
+        demand = after["demand_leads"]
+        self.assertEqual((demand["state"], demand["reason_code"], demand["leads"], len(demand["batches"])),
+                         ("ok", None, 3, 1))
+        states = demand_pilot.list_states(self.db)
+        batch = demand["batches"][0]
+        self.assertEqual(batch["batch_id"], states[0]["batch_id"])
+        for key in ("leads", "evidence", "matured", "immatured", "buyer_confirmed", "validated", "observation_end_utc"):
+            self.assertEqual(batch[key], states[0][key], key)
+        self.assertEqual(demand["matured"] + demand["immatured"], demand["leads"])
+        # 需求线索与工作台商机分表存放：另列，不计入商机统计
+        self.assertEqual(after["opportunities"], before["opportunities"])
+        self.assertEqual(after["scouts"], before["scouts"])
+
+    def test_read_only_and_unavailable_demand_leads_hide_paths(self):
+        before = _db_fingerprint(self.db)
+        status, body = self.srv.req("GET", OVERVIEW)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(_db_fingerprint(self.db), before)
+        with unittest.mock.patch.object(wbo.demand_pilot, "list_states",
+                                        side_effect=sqlite3.OperationalError("unable to open /private/secret/wb.sqlite")):
+            status, body = self.srv.req("GET", OVERVIEW)
+        self.assertEqual(status, 200, body)
+        demand = body["data"]["demand_leads"]
+        self.assertEqual((demand["state"], demand["reason_code"], demand["batches"], demand["leads"]),
+                         ("unavailable", "demand_leads_unavailable", [], 0))
+        self.assertNotIn("/private/secret", json.dumps(body, ensure_ascii=False))
+
+    def test_frozen_report_instance_keeps_original_overview(self):
+        with tempfile.TemporaryDirectory(prefix="pigsy-wbo-frozen-") as raw:
+            tmp = Path(raw)
+            real_dir = tmp / "real"
+            real_dir.mkdir()
+            snap, batch_db = synthetic.build_batch(
+                real_dir, "wbop", cutoff=synthetic.MATURE_CUTOFF, count=5, with_tasks=True
+            )
+            real_cfg = real_dir / "real.json"
+            real_cfg.write_text(json.dumps({
+                "batches": [{"id": "wbop", "label": "概览冻结批", "snapshot": snap.name, "db": batch_db.name}],
+            }, ensure_ascii=False), encoding="utf-8")
+            admin_dir = tmp / "admin"
+            admin_dir.mkdir()
+            app = create_app(dist_dir=tmp / "dist", real_config=real_cfg,
+                             admin_config=make_admin_config(admin_dir))
+            server = Server(dist=tmp / "dist", app=app).start()
+            try:
+                status, _, raw_cap = server.raw("/api/v1/admin/capability")
+                cap = json.loads(raw_cap)["data"]
+                self.assertEqual((cap["write_enabled"], cap["frozen_report"]), (True, True))
+                # 配置了冻结报告：真实概览照旧读冻结批次
+                status, _, raw_overview = server.raw("/api/v1/overview?mode=real")
+                self.assertEqual(status, 200)
+                self.assertEqual([b["batch_id"] for b in json.loads(raw_overview)["data"]["batches"]], ["wbop"])
+                # 工作台概览只读工作台，不含冻结批
+                status, _, raw_workbench = server.raw(OVERVIEW)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(raw_workbench)["data"]["opportunities"]["total"], 0)
+            finally:
+                server.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()

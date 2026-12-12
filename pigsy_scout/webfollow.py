@@ -330,6 +330,18 @@ def canonical_opportunity(
     }
 
 
+def pre_merge_lead_key(run_row: dict | None, item: dict | None) -> str | None:
+    """这项发现在加归并组之前的线索键（D1）：按不加归并组的同一规则规范化，公告位置是裸键。
+
+    只对这一项发现求值，不看它所在的整个归并组：组里别的成员未必在同一轮次、标段上有过商机，
+    按整组枚举会凭空造出从未存在的旧引用。运行条目读不到时无从还原，返回 None。
+    """
+
+    if run_row is None or item is None:
+        return None
+    return canonical_opportunity(run_row, item, merge_groups=[])["lead_key"]
+
+
 def _lead_keys_for_task(task: dict, merge_groups: list[list[str]]) -> list[str]:
     keys = metrics._task_lead_keys(task, merge_groups)
     return list(keys) if keys else []

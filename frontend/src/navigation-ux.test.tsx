@@ -313,6 +313,7 @@ describe('焦点保护：筛选、抽屉、表单输入与移动菜单', () => {
       reason: null,
       csrf_token: 'tk-nav-ux',
       replay_only: true,
+      frozen_report: true,
       scheduler: { automatic: false, interval_seconds: 30, state: 'running', last_tick_at: null, last_error: null },
       scouts: 0,
     }

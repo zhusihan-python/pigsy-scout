@@ -28,6 +28,7 @@ export function settingsCapability(overrides: Partial<Capability> = {}): Capabil
     reason: null,
     csrf_token: 'csrf-m9-test',
     replay_only: true,
+    frozen_report: true,
     scouts: 2,
     scheduler: {
       automatic: true,

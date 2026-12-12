@@ -4,10 +4,12 @@
 import type { components } from './schema.d.ts'
 import type { AdminApi } from './manage'
 import type { OpportunityCenterApi } from './opportunity-center'
+import type { DemandLeadsApi, OpportunityNotesApi } from './demand-leads'
 import type { SupplierCenterApi } from './suppliers'
 import type { ProjectCenterApi } from './projects'
 import type { AnalyticsCenterApi, FrozenFilters, FrozenReportView } from './analytics'
 import type { SettingsApi } from './settings'
+import type { WorkbenchOverviewApi } from './workbench-overview'
 
 export type Health = components['schemas']['Health']
 export type Meta = components['schemas']['Meta']
@@ -164,6 +166,10 @@ export interface Api {
   readonly manage?: AdminApi
   /** 仅真实模式提供（api/opportunity-center.ts）；能否使用由运行时的 capability.write_enabled 决定，未开放时页面保持只读 */
   readonly opportunityCenter?: OpportunityCenterApi
+  /** 仅真实模式提供（api/demand-leads.ts，I4 采购线）：需求线索只读投影与内部核查记录；可用性同上 */
+  readonly demandLeads?: DemandLeadsApi
+  /** 仅真实模式提供：商机侧（博主线）内部核查记录的写入口，与采购线共用存储；可用性同上 */
+  readonly opportunityNotes?: OpportunityNotesApi
   /** 演示样例（mock 传输）与真实模式提供（api/suppliers.ts，契约 v1；真实模式的 live 绑定在 live.ts） */
   readonly suppliers?: SupplierCenterApi
   /** 仅真实模式提供（api/projects.ts，M7 契约；live 绑定在 live.ts）；未开放管理的实例服务端一律 503，页面保持不读取 */
@@ -172,6 +178,8 @@ export interface Api {
   readonly analytics?: AnalyticsCenterApi
   /** 仅真实模式提供（api/settings.ts，M9 系统设置与数据源配置契约；A 发布 OpenAPI 后在 live.ts 接线） */
   readonly settings?: SettingsApi
+  /** 仅真实模式提供（api/workbench-overview.ts）；首页只在能力明确「工作台已配置、未配置冻结报告」时读取 */
+  readonly workbenchOverview?: WorkbenchOverviewApi
 }
 
 export const isRealOverview = (data: OverviewData | RealOverviewData): data is RealOverviewData => 'data_origin' in data

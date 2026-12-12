@@ -22,8 +22,17 @@ import type {
   ManageOpportunityDetail,
   OpportunityCenterApi,
 } from './opportunity-center'
+import type {
+  DemandLeadsApi,
+  DemandLeadDetail,
+  DemandLeadsData,
+  DemandNoteSaveResult,
+  OpportunityNotesApi,
+  OpportunityNoteSaveResult,
+} from './demand-leads'
 import type { components } from './schema.d.ts'
 import { ANALYTICS_CHECKS, type AdminAnalyticsData, type AnalyticsCenterApi } from './analytics'
+import { WORKBENCH_OVERVIEW_CHECK, type WorkbenchOverviewApi, type WorkbenchOverviewData } from './workbench-overview'
 import { PROJECT_CHECKS, type AdminProjectsData, type ProjectCenterApi, type ProjectDetail, type ProjectWriteResult } from './projects'
 import {
   SETTINGS_CHECKS,
@@ -106,10 +115,15 @@ type AdminEnvelopeData =
   | ProjectDetail
   | ProjectWriteResult
   | AdminAnalyticsData
+  | WorkbenchOverviewData
   | AdminSettingsData
   | AdminSourcesData
   | AdminSourceDetail
   | AdminSourceWriteResult
+  | DemandLeadsData
+  | DemandLeadDetail
+  | DemandNoteSaveResult
+  | OpportunityNoteSaveResult
 
 /** 写守卫要求的 CSRF token：能力发现时取得；M4 与 M5 的写请求共用，未返回 token 时写方法本地即拒绝 */
 let adminCsrf: string | null = null
@@ -224,6 +238,34 @@ export function opportunityCenterApi(): OpportunityCenterApi {
   }
 }
 
+// ===== I4 内部核查记录客户端：商机侧（博主线）的核查记录写入口，与采购线共用存储；写守卫与 M5 相同 =====
+export function opportunityNotesApi(): OpportunityNotesApi {
+  const withCsrf = async (): Promise<string> => {
+    const token = adminCsrf ? adminCsrf : (await fetchCapability()).csrf_token
+    if (!token) throw new ApiError('admin_not_configured', ADMIN_NOT_CONFIGURED)
+    return token
+  }
+  return {
+    saveNote: async (id, body) =>
+      adminRequest<OpportunityNoteSaveResult>('POST', `/admin/opportunities/${encodeURIComponent(id)}/notes`, { body, csrf: await withCsrf() }),
+  }
+}
+
+// ===== I4 采购线客户端：需求线索（demand_* 表）的只读投影 + 内部核查记录，写守卫与 M5 相同 =====
+export function demandLeadsApi(): DemandLeadsApi {
+  const base = (id: string) => `/admin/demand-leads/${encodeURIComponent(id)}`
+  const withCsrf = async (): Promise<string> => {
+    const token = adminCsrf ? adminCsrf : (await fetchCapability()).csrf_token
+    if (!token) throw new ApiError('admin_not_configured', ADMIN_NOT_CONFIGURED)
+    return token
+  }
+  return {
+    list: (signal) => adminRequest<DemandLeadsData>('GET', '/admin/demand-leads', { signal }),
+    detail: (id) => adminRequest<DemandLeadDetail>('GET', base(id)),
+    saveNote: async (id, body) => adminRequest<DemandNoteSaveResult>('POST', `${base(id)}/notes`, { body, csrf: await withCsrf() }),
+  }
+}
+
 // ===== M6 供应商客户端：同一信封与写守卫；幂等键在请求体里；读取与写入的 data 都按契约逐字段校验 =====
 export function supplierApi(): SupplierCenterApi {
   const base = (id: string) => `/admin/suppliers/${encodeURIComponent(id)}`
@@ -287,6 +329,14 @@ export function analyticsApi(): AnalyticsCenterApi {
         dataCheck: ANALYTICS_CHECKS.workbench,
       })
     },
+  }
+}
+
+// ===== 工作台概览客户端（GET /api/v1/admin/overview；同一信封、只读、按契约逐字段校验）=====
+export function workbenchOverviewApi(): WorkbenchOverviewApi {
+  return {
+    getOverview: (signal) =>
+      adminRequest<WorkbenchOverviewData>('GET', '/admin/overview', { signal, dataCheck: WORKBENCH_OVERVIEW_CHECK }),
   }
 }
 
@@ -383,10 +433,13 @@ export function liveApi(real: boolean): Api {
       ? {
           manage: adminApi(),
           opportunityCenter: opportunityCenterApi(),
+          opportunityNotes: opportunityNotesApi(),
+          demandLeads: demandLeadsApi(),
           suppliers: supplierApi(),
           projects: projectApi(),
           analytics: analyticsApi(),
           settings: settingsApi(),
+          workbenchOverview: workbenchOverviewApi(),
         }
       : {}),
   }

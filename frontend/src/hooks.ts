@@ -29,6 +29,11 @@ import {
   type ScoutDraft,
 } from '@/api'
 import {
+  type DemandNoteSaveResult,
+  type NoteDraft,
+  type OpportunityNoteSaveResult,
+} from '@/api/demand-leads'
+import {
   SUPPLIER_READONLY_NOTE,
   SUPPLIER_UNWIRED_NOTE,
   contactBody,
@@ -244,6 +249,17 @@ export function useMetrics(mode: DataMode, query?: FrozenFilters) {
     queryFn: ({ signal }) => apiFor(mode).getMetrics!(signal, active),
     enabled: apiFor(mode).getMetrics !== undefined,
     placeholderData: (previous, previousQuery) => sameMode(mode, previous, previousQuery),
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** 工作台概览：只在能力明确「工作台已配置、未配置冻结报告」时读取；查询键与冻结概览（overview）分开，互不覆盖 */
+export function useWorkbenchOverview(mode: DataMode, enabled: boolean) {
+  return useQuery({
+    queryKey: ['workbench-overview', mode],
+    queryFn: ({ signal }) => apiFor(mode).workbenchOverview!.getOverview(signal),
+    enabled: enabled && apiFor(mode).workbenchOverview !== undefined,
     retry: 1,
     refetchOnWindowFocus: false,
   })
@@ -1016,6 +1032,55 @@ export function useEditSettingsSource(mode: DataMode, sourceId: string) {
         data: result.data.source,
         meta: result.meta,
       })
+    },
+  )
+}
+
+// ===== I4 采购线与内部核查记录（/api/v1/admin/demand-leads/* 与两条线共用的 notes）=====
+
+/** 采购线列表：需求线索（demand_* 表）的只读投影；仅在开放管理的真实模式读取 */
+export function useDemandLeads(mode: DataMode, enabled: boolean) {
+  return useQuery({
+    queryKey: ['demand-leads', mode],
+    queryFn: () => apiFor(mode).demandLeads!.list(),
+    enabled: enabled && apiFor(mode).demandLeads !== undefined,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** 采购线详情：来源、当前判断、依据、当前核查问题与核查记录。enabled 由调用方按模式与管理能力给出 */
+export function useDemandLeadDetail(mode: DataMode, id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['demand-lead', mode, id],
+    queryFn: () => apiFor(mode).demandLeads!.detail(id!),
+    enabled: !!id && enabled && apiFor(mode).demandLeads !== undefined,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/**
+ * 保存内部核查记录（两条线共用一个存储）。成功后把响应里刷新过的详情写回缓存，并让采购线列表回到服务状态。
+ * 幂等键按意图分配，与 useOpportunityAction 同一规则：同一份载荷的重送复用上次的键，载荷变了换新键。
+ */
+export function useSaveVerificationNote(mode: DataMode, kind: 'demand' | 'opportunity', id: string) {
+  const client = useQueryClient()
+  const intent = useRef<{ digest: string; key: string } | null>(null)
+  const detailKey = kind === 'demand' ? ['demand-lead', mode, id] : ['opportunity-manage', mode, id]
+  return useAdminMutation<Envelope<DemandNoteSaveResult | OpportunityNoteSaveResult>, NoteDraft>(
+    (draft) => {
+      const digest = JSON.stringify(draft)
+      if (intent.current?.digest !== digest) intent.current = { digest, key: newIdempotencyKey() }
+      const body = { ...draft, idempotency_key: intent.current.key }
+      return kind === 'demand'
+        ? apiFor(mode).demandLeads!.saveNote(id, body)
+        : apiFor(mode).opportunityNotes!.saveNote(id, body)
+    },
+    [detailKey, ['demand-leads', mode]],
+    (result) => {
+      const refreshed = 'lead' in result.data ? result.data.lead : result.data.opportunity
+      client.setQueryData(detailKey, { data: refreshed, meta: result.meta })
     },
   )
 }

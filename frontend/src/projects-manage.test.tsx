@@ -104,6 +104,7 @@ const capabilityOk: Capability = {
   reason: null,
   csrf_token: 'tk-1',
   replay_only: true,
+  frozen_report: true,
   scheduler: { automatic: true, interval_seconds: 30, state: 'running', last_tick_at: '2026-12-08T02:59:30Z', last_error: null },
   scouts: 1,
 }

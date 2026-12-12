@@ -18,6 +18,7 @@ import {
   type Status,
 } from '@/api'
 import { quoteStatusLabel, validationLabel } from '@/api/real-view'
+import { displayTitle, materialSourceLine } from '@/api'
 import { formatBeijing } from '@/lib/utils'
 import { PathBadge, StatusBadge } from '@/components/badges'
 import { EmptyCard, ErrorCard } from '@/components/data-state'
@@ -228,9 +229,11 @@ export function OpportunityDrawer({
   const [params, setParams] = useSearchParams()
   const selected = params.get('selected')
   const manageId = manage && selected !== null && isManageId(selected) ? selected : null
+  // 演示模式下地址里是管理工作台的真实商机（如归并前的旧深链）：演示数据没有它，也没有可读的详情接口
+  const realRefInDemo = mode === 'demo' && selected !== null && isManageId(selected)
   const manageDetail = useManageOpportunityDetail(mode, manageId ?? undefined)
   // 管理商机的详情只走管理接口，不再向只读详情发一次必然落空的请求
-  const detail = useOpportunityDetail(mode, manageId ? undefined : selected ?? undefined)
+  const detail = useOpportunityDetail(mode, manageId || realRefInDemo ? undefined : selected ?? undefined)
   const close = () => setParams((prev) => { prev.delete('selected'); return prev }, { preventScrollReset: true })
 
   // 选中的动作与成功提示只按商机 id 归属，换一条商机不再沿用。
@@ -267,9 +270,11 @@ export function OpportunityDrawer({
   if (manageId) {
     body = manageDetail.isError ? (
       <ErrorCard error={manageDetail.error} onRetry={() => void manageDetail.refetch()} title="商机详情加载失败" />
-    ) : current ? (
-      <>
-        <ManageDetail mode={mode} detail={current} />
+      ) : current ? (
+        <>
+        {/* D1：地址里可能是归并前的旧引用。详情按它读取（服务端解析到规范商机，详情里的 id 是规范引用），
+            动作与核查也按它提交：响应刷新的是正在读的同一份缓存，保存后抽屉原地更新、版本保持同步 */}
+        <ManageDetail mode={mode} detail={current} requestId={manageId} />
         <div className="mt-2">
           <ManageActions
             detail={current}
@@ -285,6 +290,7 @@ export function OpportunityDrawer({
               key={`${entry.action}-${entry.task_id}`}
               mode={mode}
               detail={current}
+              requestId={manageId}
               entry={entry}
               target={target}
               onClose={() => {
@@ -307,6 +313,13 @@ export function OpportunityDrawer({
       </>
     ) : (
       <p className="text-[13px] text-ink-2" aria-busy="true">正在读取详情…</p>
+    )
+  } else if (realRefInDemo) {
+    // 演示客户端没有按 ID 读详情的接口，等着它只会一直停在「读取中」
+    body = (
+      <EmptyCard title="真实商机在演示模式下不可用">
+        演示数据只有内置样例，不读取管理工作台的商机。请切换到管理工作台后打开这条链接。
+      </EmptyCard>
     )
   } else if (real) {
     body = <RealDetail detail={real} />
@@ -356,7 +369,12 @@ export function OpportunityDrawer({
     )
   }
 
-  const title = current?.title ?? real?.title ?? item?.title ?? demo?.buyer ?? '商机详情'
+  // I4 复验：有可信业务资料的商机，标题与来源行按业务口径（业务标题、平台 · 发布者），
+  // 技术 ID 不进标题区（在业务块的追溯信息里）
+  const material = current?.material ?? null
+  const businessSource = material ? materialSourceLine(material.source) : null
+  const title = (manageId && material ? displayTitle({ material, title: current?.title }) : null)
+    ?? current?.title ?? real?.title ?? item?.title ?? demo?.buyer ?? '商机详情'
   const badges = current ?? item ?? real
   const source = manageId ? `${adminBadgeName(origin) ?? '管理工作台'}${current ? ` · ${current.data_class === 'simulated' ? '模拟数据' : '运营数据'}` : ''}` : SOURCE[mode]
   return (
@@ -371,7 +389,11 @@ export function OpportunityDrawer({
           <>
             <SheetHeader className="pr-10">
               <SheetTitle className="text-lg leading-snug">{title}</SheetTitle>
-              <SheetDescription>{badges ? `${badges.id} · ${source}` : source}</SheetDescription>
+              <SheetDescription>
+                {businessSource
+                  ? `${businessSource.platform}${businessSource.publisher ? ` · ${businessSource.publisher}` : ''} · ${source}`
+                  : badges ? `${badges.id} · ${source}` : source}
+              </SheetDescription>
             </SheetHeader>
             {manageId ? (
               <>

@@ -98,7 +98,7 @@ afterEach(() => {
 // ===== 合成数据：形状取自契约 v2 的管理商机模型，取值均为本文件编造 =====
 
 const capabilityOk: Capability = {
-  write_enabled: true, reason_code: null, reason: null, csrf_token: 'tk-1', replay_only: true,
+  write_enabled: true, reason_code: null, reason: null, csrf_token: 'tk-1', replay_only: true, frozen_report: true,
   scheduler: { automatic: true, interval_seconds: 30, state: 'running', last_tick_at: '2026-12-07T05:59:30Z', last_error: null },
   scouts: 1,
 }
@@ -425,6 +425,83 @@ describe('提交动作', () => {
     expect(screen.getByRole('region', { name: /可执行动作/ })).toHaveTextContent('第 4 版')
     await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(before))
     expect(anyPanel()).toBeNull()
+  })
+
+  it('归并前的旧引用（D1）：详情与动作都按地址里的引用；详情返回的是规范商机时，响应仍写回正在看的那份', async () => {
+    const user = userEvent.setup()
+    // 归并前的引用：列表里已没有它，服务端把它解析到规范商机，详情里的 id 是规范引用
+    const OLD = `wbop-${'0'.repeat(19)}9`
+    const { state, detail: detailRead, submitAction, center } = fakeCenter([itemA()], { [OLD]: detailA() })
+    submitAction.mockImplementation(async (id, body) => {
+      const next = { ...state.details[id]!, version: state.details[id]!.version + 1 }
+      state.details[id] = next
+      return env({ action: record(body), opportunity: next })
+    })
+    real.opportunityCenter = center
+    install(async () => capabilityOk)
+    const { at } = open(`/app/opportunities?mode=real&selected=${OLD}`)
+    await screen.findAllByText('第 3 版') // 详情与动作区各一处
+    expect(detailRead).toHaveBeenCalledWith(OLD)
+    await pick(user, '供应商报价', 'quote')
+    fillQuote()
+    await user.click(screen.getByRole('button', { name: '确认提交' }))
+    await screen.findByText(/已登记：供应商报价。列表、计数与详情已按服务端结果刷新。/)
+    expect(submitAction.mock.calls[0]![0]).toBe(OLD)
+    await screen.findAllByText('第 4 版') // 保存后抽屉原地更新到响应里的版本，不必刷新页面
+    expect(screen.getByRole('region', { name: /可执行动作/ })).toHaveTextContent('第 4 版')
+    expect(at()).toContain(`selected=${OLD}`) // 地址不改写
+  })
+
+  it('归并前的旧引用（D1）：经它保存核查后抽屉原地更新、请求仍指向旧引用，买家确认不变', async () => {
+    const user = userEvent.setup()
+    // 核查按地址里的引用提交，响应才写回正在看的那份详情；ManageDetail 不传 requestId 时会按详情里的规范引用提交
+    const OLD = `wbop-${'0'.repeat(19)}9`
+    const { state, detail: detailRead, center } = fakeCenter([itemA()], { [OLD]: detailA() })
+    const question = '合成规格与数量是否已核实？'
+    const saveNote = vi.fn(async (id: string, body: { question: string; result?: string }) => {
+      const current = state.details[id] ?? Object.values(state.details)[0]!
+      const note = {
+        note_id: 'vn-1', entity_id: id, entity_type: 'workbench_opportunity' as const, question: body.question, result: 'partial' as const,
+        result_label: '部分核实', note: '规格已核对，数量待确认', evidence_ref: '邮件 #7', follow_up: null, operator: '测试运营', recorded_at: meta.as_of,
+      }
+      const next = { ...current, notes: [...(current.notes ?? []), note] } // 内部核查：不改版本，也不产生买家确认
+      state.details[id] = next
+      return env({ note, opportunity: next, replayed: false })
+    })
+    const notesApi = real as unknown as { opportunityNotes?: unknown }
+    notesApi.opportunityNotes = { saveNote }
+    try {
+      real.opportunityCenter = center
+      install(async () => capabilityOk)
+      const { at } = open(`/app/opportunities?mode=real&selected=${OLD}`)
+      await screen.findAllByText('第 3 版')
+      expect(detailRead).toHaveBeenCalledWith(OLD)
+      const section = () => document.querySelector<HTMLElement>('[aria-labelledby="vn-notes"]')!
+      const fieldValue = (label: string) => [...document.querySelectorAll('dt')].find((dt) => dt.textContent === label)?.nextElementSibling?.textContent
+      const confirmedBefore = fieldValue('买家确认')
+      expect(confirmedBefore).not.toBe('是')
+      expect(section().querySelector('h3')?.textContent).toBe('运营核查记录 共 0 条')
+
+      await user.click(screen.getByRole('button', { name: '记录核查结果' }))
+      type(/^核查问题/, question)
+      type(/^证据出处/, '邮件 #7')
+      type(/^操作人/, '测试运营')
+      await user.click(screen.getByRole('button', { name: '保存核查记录' }))
+
+      await waitFor(() => expect(saveNote).toHaveBeenCalledTimes(1))
+      expect(saveNote.mock.calls[0]![0]).toBe(OLD) // 请求仍指向地址里的旧引用
+      expect(saveNote.mock.calls[0]![1].result).toBe('partial')
+      // 保存后抽屉原地更新，不必刷新页面
+      expect(await within(section()).findByText(question)).toBeInTheDocument()
+      expect(section().querySelector('h3')?.textContent).toBe('运营核查记录 共 1 条')
+      expect(at()).toContain(`selected=${OLD}`) // 地址不改写
+      // 内部核查不升级为买家确认：买家确认的显示与商机版本都没变
+      expect(fieldValue('买家确认')).toBe(confirmedBefore)
+      expect(state.details[OLD]?.version).toBe(3)
+      expect(screen.getAllByText('第 3 版').length).toBeGreaterThan(0)
+    } finally {
+      delete notesApi.opportunityNotes
+    }
   })
 
   it('必填项留空时不提交，逐项提示', async () => {
@@ -888,5 +965,71 @@ describe('关闭抽屉后不残留', () => {
     await screen.findAllByText('第 4 版')
     expect(screen.queryByText(/已登记：/)).not.toBeInTheDocument()
     expect(anyPanel()).toBeNull()
+  })
+})
+
+describe('博主线业务首屏（I4 复验 · 可信业务资料）', () => {
+  const MAT = {
+    scope: 'workbench_opportunity' as const,
+    subject: 'simulated/["creator","syn","@syncreator","syn-1"]',
+    title: '合成夹具 · 观众追问制作方法',
+    source: { platform: 'SynTube', publisher: '@syncreator' },
+    primary_link: { label: '查看视频及代表性追问', url: 'https://video.example.test/watch?v=syn1' },
+    judgment: '已观察到学习需求，购买套件的意愿未知。',
+    facts: [{ text: '同一条视频下有 5 位观众追问夹具的制作或调节。', url: null },
+            { text: '视频简介只介绍原理，未提供图纸或尺寸。', url: null }],
+    question: {
+      text: '同款夹具的制作和调节问题是否已经得到解答？',
+      links: [{ label: '打开博主频道', url: 'https://video.example.test/@syncreator' }],
+    },
+    basis: '合成核查记录（测试）',
+    recorded_at: '2026-12-09',
+    operator: '合成运营',
+    manifest_file: 'syn-materials.json',
+    manifest_sha256: 'c'.repeat(64),
+  }
+
+  it('列表行与抽屉按业务口径：业务标题、平台 · 发布者、已知事实与当前核查问题；技术 ID 折叠，核查按钮在首屏', async () => {
+    const user = userEvent.setup()
+    const withMaterial = { ...item(A, 'pending', '@syncreator · 信号 5 条 · 阶段 verify', { path_type: 'creator' as const, buyer: '@syncreator' }), material: MAT }
+    const { center } = fakeCenter([withMaterial], {
+      [A]: detail(withMaterial, { notes: [] }),
+    })
+    real.opportunityCenter = center
+    install(async () => capabilityOk)
+    open('/app/opportunities?mode=real')
+    // 列表行：业务标题、来源行与下一步问题；记录标题与连接器名不出现
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('合成夹具 · 观众追问制作方法')).toBeInTheDocument()
+    expect(within(table).getByText('SynTube · @syncreator')).toBeInTheDocument()
+    expect(within(table).getByText('下一步：同款夹具的制作和调节问题是否已经得到解答？')).toBeInTheDocument()
+    expect(within(table).queryByText('@syncreator · 信号 5 条 · 阶段 verify')).not.toBeInTheDocument()
+    expect(within(table).queryByText(new RegExp(A))).not.toBeInTheDocument()
+
+    await user.click(within(table).getByRole('link', { name: '查看商机 合成夹具 · 观众追问制作方法' }))
+    // 抽屉：标题与来源行按业务口径；业务首屏块含判断、依据、下一步与核查按钮
+    expect(await screen.findByRole('heading', { name: '合成夹具 · 观众追问制作方法' })).toBeInTheDocument()
+    const block = document.querySelector<HTMLElement>('[data-business-block]')!
+    expect(block).not.toBeNull()
+    // 复检三要素：块顶速览条含核查主按钮 + 问题全文 + 原文主入口
+    const bar = block.querySelector('[data-verify-primary]')
+    expect(bar?.textContent).toContain('记录核查结果')
+    expect(bar?.textContent).toContain('同款夹具的制作和调节问题是否已经得到解答？')
+    expect(bar?.querySelector('[data-verify-original]')?.getAttribute('href')).toBe('https://video.example.test/watch?v=syn1')
+    expect(screen.getAllByRole('button', { name: '记录核查结果' }).length).toBe(1)
+    expect(screen.getAllByRole('link', { name: '查看视频及代表性追问 ↗' }).length).toBe(1)
+    expect(within(block).getByText('已观察到学习需求，购买套件的意愿未知。')).toBeInTheDocument()
+    expect(within(block).getByText('同一条视频下有 5 位观众追问夹具的制作或调节。')).toBeInTheDocument()
+    expect(within(block).getByRole('link', { name: '查看视频及代表性追问 ↗' })).toHaveAttribute('href', 'https://video.example.test/watch?v=syn1')
+    expect(within(block).getByRole('link', { name: '打开博主频道 ↗' })).toHaveAttribute('href', 'https://video.example.test/@syncreator')
+    // 表单预填同一个问题；只有一张核查表单（不再重复出现在详情尾部）
+    await user.click(within(block).getByRole('button', { name: '记录核查结果' }))
+    expect(screen.getByLabelText(/^核查问题/)).toHaveValue('同款夹具的制作和调节问题是否已经得到解答？')
+    expect(document.querySelectorAll('[aria-labelledby="vn-notes"]').length).toBe(1)
+    // 技术 ID 折叠：业务首屏块里没有商机 ID，展开该块的追溯信息才可见
+    expect(within(block).queryByText(new RegExp(A.slice(1)))).not.toBeInTheDocument()
+    await user.click(within(block).getByRole('button', { name: '查看追溯信息' }))
+    expect(await within(block).findByText(A)).toBeInTheDocument()
+    expect(within(block).getByText('合成核查记录（测试）')).toBeInTheDocument()
   })
 })

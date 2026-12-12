@@ -58,7 +58,7 @@ const real = unconfiguredApi as unknown as MutableApi
 const meta = { mode: 'admin' as const, as_of: '2026-12-08T02:00:00Z' }
 const env = <T,>(data: T) => ({ data, meta })
 const capability: Capability = {
-  write_enabled: true, reason_code: null, reason: null, csrf_token: 'tk-1', replay_only: true,
+  write_enabled: true, reason_code: null, reason: null, csrf_token: 'tk-1', replay_only: true, frozen_report: true,
   scheduler: { automatic: false, interval_seconds: 30, state: 'running', last_tick_at: null, last_error: null }, scouts: 0,
 }
 

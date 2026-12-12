@@ -28,7 +28,19 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, analytics as an, demo, opportunities as opp, projects as prj, real, settings as stg, suppliers as sup
+from . import (
+    admin,
+    analytics as an,
+    demo,
+    demand_center as dmd,
+    opportunities as opp,
+    projects as prj,
+    real,
+    settings as stg,
+    suppliers as sup,
+    verification_notes as vn,
+    workbench_overview as wbo,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
@@ -513,6 +525,9 @@ class Capability(BaseModel):
     replay_only: bool | None
     scheduler: SchedulerState
     scouts: int | None
+    frozen_report: bool = Field(
+        description="启动时是否配置了冻结报告来源（--real-config）。write_enabled=true 且 frozen_report=false 时，"
+                    "首页的工作概览取管理工作台的实时统计（GET /api/v1/admin/overview）；配置了冻结报告则仍读冻结报告")
 
 
 class CapabilityData(BaseModel):
@@ -867,6 +882,38 @@ class ManageDemoEnvelope(BaseModel):
     meta: AdminMeta
 
 
+# ---------------------------------------------------------------- I4 商机中心双线：采购线（需求线索）与内部核查
+# 资源模型在 api/demand_center.py 与 api/verification_notes.py；核查记录是两条线共用的最小独立存储。
+
+
+class OpportunityNoteSaved(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: vn.VerificationNote
+    replayed: bool
+    opportunity: opp.ManageOpportunityDetail = Field(description="保存后的商机详情：notes 已含新记录，version 不变")
+
+
+class ManageDemandLeads(BaseModel):
+    data: dmd.DemandLeadsData
+    meta: AdminMeta
+
+
+class ManageDemandLeadDetailEnvelope(BaseModel):
+    data: dmd.DemandLeadDetail
+    meta: AdminMeta
+
+
+class ManageDemandNoteSaveEnvelope(BaseModel):
+    data: dmd.DemandNoteSaveResult
+    meta: AdminMeta
+
+
+class ManageOpportunityNoteSaveEnvelope(BaseModel):
+    data: OpportunityNoteSaved
+    meta: AdminMeta
+
+
 # ---------------------------------------------------------------- M6-A 资源中心（/api/v1/admin/suppliers）
 # 资源与写入的模型在 api/suppliers.py；这里只定义信封与路由。
 
@@ -911,6 +958,15 @@ class AdminProjectWriteResultEnvelope(BaseModel):
 
 class AdminAnalyticsEnvelope(BaseModel):
     data: an.AdminAnalyticsData
+    meta: AdminMeta
+
+
+# ---------------------------------------------------------------- 工作台概览（/api/v1/admin/overview）
+# 模型与实现在 api/workbench_overview.py；这里只定义信封与只读路由（仅 GET）。
+
+
+class WorkbenchOverviewEnvelope(BaseModel):
+    data: wbo.WorkbenchOverviewData
     meta: AdminMeta
 
 
@@ -1239,6 +1295,7 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
                     "scouts": None}
         else:
             data = admin_state.capability()
+        data["frozen_report"] = sources is not None
         return {"data": data, "meta": admin_meta()}
 
     @app.get(f"{admin.ADMIN_PREFIX}/scouts", response_model=AdminScouts, responses=ADMIN_RESPONSES)
@@ -1455,6 +1512,70 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
                                                               digest=payload_digest(payload)),
                 "meta": admin_meta()}
 
+    # ---------------------------------------------------------------- I4 采购线（需求线索）与内部核查记录
+    # 采购行是 demand_* 表（旧需求工作台读模型）的只读投影：与工作台商机分表存放，互不计入对方统计。
+    # 核查记录两条线共用一张最小表：只增不改、幂等去重，不建任务、不写验证事件、不改阶段与 version。
+
+    DEMAND_RESPONSES = {
+        **ADMIN_RESPONSES,
+        403: {"model": ErrorBody, "description": "显式回放工作台（replay_only）：不列出任何运营需求线索，也拒绝核查写入"},
+    }
+    NOTE_RESPONSES = {
+        **DEMAND_RESPONSES,
+        409: {"model": ErrorBody, "description": "幂等键已绑定另一种请求内容（idempotency_payload_mismatch）"},
+    }
+
+    def _demand_center():
+        """需求线索只属于真实运营库：显式回放工作台不列出、不写入（与旧需求工作台同一语义）。"""
+
+        state = _require_admin()
+        if state.wb.replay_only:
+            raise admin.AdminError(403, "replay_only", "本服务以显式回放启动，是回放隔离库，不列出任何运营需求线索")
+        return state.demand
+
+    @app.get(f"{admin.ADMIN_PREFIX}/demand-leads", response_model=ManageDemandLeads,
+             responses=DEMAND_RESPONSES)
+    async def admin_demand_leads() -> dict:
+        """商机中心采购线的列表：业务标题、来源与当前核查问题（下一步）。"""
+        return {"data": _demand_center().list(), "meta": admin_meta()}
+
+    @app.get(f"{admin.ADMIN_PREFIX}/demand-leads/{{lead_entity_id}}", response_model=ManageDemandLeadDetailEnvelope,
+             responses=DEMAND_RESPONSES)
+    async def admin_demand_lead_detail(
+        lead_entity_id: str = PathParam(min_length=1, max_length=64, description="需求线索的稳定引用（列表项的 id，dmd- 前缀）"),
+    ) -> dict:
+        return {"data": _demand_center().detail(lead_entity_id), "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/demand-leads/{{lead_entity_id}}/notes",
+              response_model=ManageDemandNoteSaveEnvelope, responses=NOTE_RESPONSES)
+    async def admin_demand_lead_note(
+        body: vn.NoteBody,
+        lead_entity_id: str = PathParam(min_length=1, max_length=64, description="需求线索的稳定引用"),
+    ) -> dict:
+        """保存一条内部核查记录并返回刷新后的线索详情。写入只增核查记录一行，不改变状态、回执与任何统计。"""
+        payload = body.model_dump()
+        return {"data": _demand_center().save_note(lead_entity_id, payload, digest=payload_digest(payload),
+                                                   recorded_at=admin.read_time()),
+                "meta": admin_meta()}
+
+    @app.post(f"{admin.ADMIN_PREFIX}/opportunities/{{opportunity_id}}/notes",
+              response_model=ManageOpportunityNoteSaveEnvelope, responses=NOTE_RESPONSES)
+    async def admin_opportunity_note(
+        body: vn.NoteBody,
+        opportunity_id: str = PathParam(min_length=1, max_length=64, description="商机 id（列表项的 id）"),
+    ) -> dict:
+        """保存一条内部核查记录并返回刷新后的商机详情。不建任务、不记验证事件、不计入 version。"""
+        payload = body.model_dump()
+        state = _require_admin()
+        snap, row = state.opportunities.locate(opportunity_id)  # 不存在的商机 404，且不做任何准备
+        # 归并前的引用（D1）：记录记在它现在的规范商机下，同键连同旧引用下的记录一起查
+        canonical, earlier = state.opportunities.references(snap, opportunity_id, row)
+        result = state.verification_notes.append("workbench_opportunity", canonical, payload,
+                                                 digest=payload_digest(payload), recorded_at=admin.read_time(),
+                                                 earlier=tuple(earlier))
+        return {"data": {**result, "opportunity": state.opportunities.detail(opportunity_id)},
+                "meta": admin_meta()}
+
     # ---------------------------------------------------------------- M6-A 资源中心（经写保护中间件）
 
     SUPPLIER_RESPONSES = {
@@ -1563,6 +1684,14 @@ def create_app(*, legacy_url: str = DEFAULT_LEGACY_URL, dist_dir: Path = FRONTEN
         payload = body.model_dump()
         return {"data": _require_admin().projects.submit(project_id, payload, digest=payload_digest(payload)),
                 "meta": admin_meta()}
+
+    # ---------------------------------------------------------------- 工作台概览（只读，仅 GET）
+
+    @app.get(f"{admin.ADMIN_PREFIX}/overview", response_model=WorkbenchOverviewEnvelope, responses=ADMIN_RESPONSES)
+    async def admin_overview() -> dict:
+        """已配置管理工作台、未配置冻结报告时首页的工作概览：探测、商机与运行计数复用 scouts / opportunities /
+        analytics 背后的同一方法，需求线索另列。与 /api/v1/overview?mode=real 的冻结报告互不回退。"""
+        return {"data": wbo.build(_require_admin()), "meta": admin_meta()}
 
     # ---------------------------------------------------------------- M8-A 工作台数据分析（只读，仅 GET）
 

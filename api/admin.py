@@ -402,6 +402,24 @@ class Admin:
         from .suppliers import SupplierCenter
 
         self.opportunities = OpportunityCenter(self.wb)
+        # 运营内部核查记录（I4）：商机中心与需求线索共用的最小独立存储；写入不触发任何业务状态变化。
+        # 注入商机详情的 notes 视图（同 handover_view 的做法），商机 version 不计入核查记录。
+        from .verification_notes import VerificationNotes
+
+        self.verification_notes = VerificationNotes(config.workbench_db)
+        self.verification_notes.ensure_schema()
+        self.opportunities.notes_view = self.verification_notes.list
+        # 需求线索商机行（I4 采购线）：demand_* 表的只读投影 + 内部核查写入，与商机中心同一张表
+        from .demand_center import DemandCenter
+
+        self.demand = DemandCenter(config.workbench_db, self.verification_notes)
+        # 可信业务资料（I4 复验）：两条线共用的最小关联存储，由部署方经清单装载；
+        # 注入两条线的读模型，缺失时按记录原字段展示，不改变任何业务口径
+        from .business_materials import BusinessMaterials
+
+        self.business_materials = BusinessMaterials(config.workbench_db)
+        self.demand.materials = self.business_materials
+        self.opportunities.materials_view = self.business_materials.get
         # 资源中心（M6）引用商机中心的商机与报价事件，同样只作用于这一张工作台
         self.suppliers = SupplierCenter(self.wb, self.opportunities)
         # 项目管理（M7）复用商机中心的验证任务与估算存储；反向把项目定位块注入商机详情

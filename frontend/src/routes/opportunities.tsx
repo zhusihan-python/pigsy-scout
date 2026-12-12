@@ -32,10 +32,12 @@ import {
   type SortField,
 } from '@/api'
 import { formatBeijing } from '@/lib/utils'
-import { boardColumns, boardPages, useAdminCapability, useOpportunities, useOpportunityBoard, type OpportunityResult } from '@/hooks'
+import { boardColumns, boardPages, useAdminCapability, useDemandLeads, useOpportunities, useOpportunityBoard, type OpportunityResult } from '@/hooks'
+import { isDemandId, displayQuestion, displayTitle, materialOf, materialSourceLine, type DemandLeadItem } from '@/api'
 import { useDataMode, withMode } from '@/data-mode'
 import { useReportMeta } from '@/meta-context'
 import { PathBadge, StatusBadge } from '@/components/badges'
+import { Badge } from '@/components/ui/badge'
 import { OpportunityThumbnail } from '@/components/opportunity-thumbnail'
 import { EmptyCard, ErrorCard, QueryState } from '@/components/data-state'
 import { Button } from '@/components/ui/button'
@@ -45,6 +47,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { OpportunityDrawer, type DrawerPanel } from './opportunity-drawer'
 import { OpportunityBoard } from './opportunity-board'
+import { DemandLeadDrawer } from './demand-lead-drawer'
 
 const PAGE_SIZES = [10, 20, 50] as const
 const ALL = 'all'
@@ -100,18 +103,31 @@ const statusType = (item: ListItem): Status => item.status as Status
 const columnsFor = (mode: DataMode) => helper.columns([
   helper.accessor('title', {
     header: '商机',
-    cell: ({ row, getValue }) => (
-      <span className="flex min-w-0 items-start gap-2.5">
-        <OpportunityThumbnail item={row.original} size="sm" className="mt-0.5" />
-        <span className="min-w-0">
-          <span className="block font-semibold">{getValue()}</span>
-          <span className="block text-xs text-ink-3">
-            {row.original.id}
-            {isRealItem(row.original) && ` · ${row.original.batch_label} · ${row.original.source}`}
+    cell: ({ row, getValue }) => {
+      // I4 复验：有可信业务资料的行按样稿口径展示业务标题、平台 · 发布者与当前核查问题；
+      // 技术 ID、批次与连接器名不进首屏（在抽屉的追溯信息里）
+      const material = materialOf(row.original)
+      const source = material ? materialSourceLine(material.source) : null
+      const question = material ? displayQuestion({ material }) : null
+      const shownTitle = material ? displayTitle({ material, title: getValue() }) || getValue() : getValue()
+      return (
+        <span className="flex min-w-0 items-start gap-2.5">
+          <OpportunityThumbnail item={row.original} size="sm" className="mt-0.5" />
+          <span className="min-w-0">
+            <span className="block font-semibold">{shownTitle}</span>
+            {material && source ? (
+              <span className="block text-xs text-ink-3">{source.platform}{source.publisher && ` · ${source.publisher}`}</span>
+            ) : (
+              <span className="block text-xs text-ink-3">
+                {row.original.id}
+                {isRealItem(row.original) && ` · ${row.original.batch_label} · ${row.original.source}`}
+              </span>
+            )}
+            {material && question && <span className="block text-xs text-ink-2">下一步：{question}</span>}
           </span>
         </span>
-      </span>
-    ),
+      )
+    },
   }),
   helper.accessor('path_type', {
     header: '路径',
@@ -284,7 +300,12 @@ function OpportunityList({
                       <TableCell colSpan={5} className="text-center text-ink-2">此页没有数据，请回到前面的页。</TableCell>
                     </TableRow>
                   )}
-                  {table.getRowModel().rows.map((row) => (
+                  {table.getRowModel().rows.map((row) => {
+                    const rowMaterial = materialOf(row.original)
+                    const rowTitle = rowMaterial
+                      ? displayTitle({ material: rowMaterial, title: row.original.title }) || row.original.title
+                      : row.original.title
+                    return (
                     <TableRow
                       key={row.id}
                       data-state={row.original.id === selectedId ? 'selected' : undefined}
@@ -299,7 +320,7 @@ function OpportunityList({
                           {cell.column.id === 'title' ? (
                             <Link
                               to={{ search: withMode(mode, writeParams(params, { selected: row.original.id }).toString()) }}
-                              aria-label={`查看商机 ${row.original.title}`}
+                              aria-label={`查看商机 ${rowTitle}`}
                               className="rounded underline-offset-2 hover:underline focus-visible:outline-pine"
                             >
                               <table.FlexRender cell={cell} />
@@ -310,30 +331,42 @@ function OpportunityList({
                         </TableCell>
                       ))}
                     </TableRow>
-                  ))}
+                    )
+                  })}
                 </TableBody>
               </Table>
             </div>
 
             <ul className="grid gap-2 md:hidden" aria-busy={result.isFetching}>
-              {items.map((item) => (
-                <li key={item.id} className="rounded-lg border border-border bg-white px-3.5 py-2.5">
-                  <span className="flex items-start gap-2.5">
-                    <OpportunityThumbnail item={item} size="sm" className="mt-0.5" />
-                    <span className="min-w-0">
-                      <Link
-                        to={{ search: withMode(mode, writeParams(params, { selected: item.id }).toString()) }}
-                        className="rounded font-semibold underline-offset-2 hover:underline focus-visible:outline-pine"
-                      >
-                        {item.title}
-                      </Link>
-                      <span className="mt-1.5 flex flex-wrap gap-1.5"><PathBadge type={pathType(item)} /><StatusBadge status={statusType(item)} mode={mode} /></span>
-                      <span className="mt-1.5 block text-[13px] text-ink-2">{item.summary}</span>
-                      <span className="mt-1 block text-xs text-ink-3">{item.id}{isRealItem(item) && ` · ${item.batch_label} · ${item.source}`} · {formatBeijing(item.created_at)} 入池</span>
+              {items.map((item) => {
+                const material = materialOf(item)
+                const source = material ? materialSourceLine(material.source) : null
+                const question = material ? displayQuestion({ material }) : null
+                return (
+                  <li key={item.id} className="rounded-lg border border-border bg-white px-3.5 py-2.5">
+                    <span className="flex items-start gap-2.5">
+                      <OpportunityThumbnail item={item} size="sm" className="mt-0.5" />
+                      <span className="min-w-0">
+                        <Link
+                          to={{ search: withMode(mode, writeParams(params, { selected: item.id }).toString()) }}
+                          className="rounded font-semibold underline-offset-2 hover:underline focus-visible:outline-pine"
+                        >
+                          {material ? displayTitle({ material, title: item.title }) || item.title : item.title}
+                        </Link>
+                        <span className="mt-1.5 flex flex-wrap gap-1.5"><PathBadge type={pathType(item)} /><StatusBadge status={statusType(item)} mode={mode} /></span>
+                        {material && source && (
+                          <span className="mt-1 block text-xs text-ink-3">{source.platform}{source.publisher && ` · ${source.publisher}`}</span>
+                        )}
+                        <span className="mt-1.5 block text-[13px] text-ink-2">{item.summary}</span>
+                        {material && question && <span className="mt-1 block text-xs text-ink-2">下一步：{question}</span>}
+                        {!material && (
+                          <span className="mt-1 block text-xs text-ink-3">{item.id}{isRealItem(item) && ` · ${item.batch_label} · ${item.source}`} · {formatBeijing(item.created_at)} 入池</span>
+                        )}
+                      </span>
                     </span>
-                  </span>
-                </li>
-              ))}
+                  </li>
+                )
+              })}
             </ul>
 
             <nav aria-label="分页" className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
@@ -350,6 +383,116 @@ function OpportunityList({
         )
       )}
     </QueryState>
+  )
+}
+
+/**
+ * I4 采购线首屏：需求线索（demand_* 表读模型）按样稿列展示——商机标题、来源、下一步（当前核查问题）。
+ * 与工作台商机分表存放、互不计入；行打开与博主线同一布局的抽屉。无数据时整区不显示，失败只报本区错误。
+ */
+function DemandLeadsSection({
+  mode,
+  params,
+  selectedId,
+  update,
+}: {
+  mode: DataMode
+  params: URLSearchParams
+  selectedId: string | null
+  update: Update
+}) {
+  const result = useDemandLeads(mode, true)
+  if (result.isError) {
+    return (
+      <div className="mb-3">
+        <ErrorCard error={result.error} onRetry={() => void result.refetch()} title="需求线索（采购线）读取失败" />
+      </div>
+    )
+  }
+  const items = result.data?.data.items ?? []
+  if (!result.isSuccess || items.length === 0) return null
+  const rows = (list: DemandLeadItem[]) =>
+    list.map((item) => (
+      <TableRow
+        key={item.id}
+        data-state={item.id === selectedId ? 'selected' : undefined}
+        data-demand-lead={item.id}
+        className="cursor-pointer border-b border-[#e8ebe7] last:border-0 hover:bg-[#f6f8f5] data-[state=selected]:bg-pine-soft"
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('a,button')) return
+          update({ selected: item.id }, false)
+        }}
+      >
+        <TableCell>
+          <Link
+            to={{ search: withMode(mode, writeParams(params, { selected: item.id }).toString()) }}
+            aria-label={`查看需求线索 ${displayTitle(item) || item.title}`}
+            className="rounded underline-offset-2 hover:underline focus-visible:outline-pine"
+          >
+            <span className="block font-semibold">{displayTitle(item) || item.title}</span>
+            {item.material ? (
+              // 有业务资料：来源行给平台 · 发布者；技术 ID（批次 / 线索 id）折叠进抽屉的追溯信息
+              (() => {
+                const source = materialSourceLine(item.material?.source ?? null)
+                return (
+                  <span className="block text-xs text-ink-3">
+                    {source.platform}{source.publisher && ` · ${source.publisher}`}
+                  </span>
+                )
+              })()
+            ) : (
+              <span className="block text-xs text-ink-3">{item.id} · {item.batch_id} / {item.lead_id}</span>
+            )}
+          </Link>
+        </TableCell>
+        <TableCell>
+          {item.material ? (() => {
+            const source = materialSourceLine(item.material?.source ?? null)
+            return (
+              <>
+                {source.platform}
+                <span className="block text-xs text-ink-3">{source.publisher ?? <span className="italic">发布者未知</span>}</span>
+              </>
+            )
+          })() : (
+            <>
+              {item.source_site || <span className="text-ink-3 italic">未知</span>}
+              {item.publisher && <span className="block text-xs text-ink-3">{item.publisher}</span>}
+            </>
+          )}
+        </TableCell>
+        <TableCell><span className="block min-w-[14rem] text-ink-2 whitespace-normal">{displayQuestion(item)}</span></TableCell>
+        <TableCell>
+          <Badge variant="outline">{item.status_label}</Badge>
+          <span className="mt-1 block text-xs text-ink-3">
+            买家确认 {item.buyer_confirmed ? '已确认' : '未确认'} · 证据 {item.evidence_count} 条
+            {item.notes_count > 0 && ` · 核查 ${item.notes_count} 条`}
+          </span>
+        </TableCell>
+      </TableRow>
+    ))
+  return (
+    <section aria-labelledby="demand-leads-title" className="mb-4" data-demand-section="true">
+      <h2 id="demand-leads-title" className="mb-1.5 text-[15px] font-semibold tracking-tight">
+        需求线索 · 采购线
+        <span className="ml-2 text-xs font-normal text-ink-2">
+          批次清单导入的真实运营记录；与工作台商机分列，互不计入统计
+        </span>
+      </h2>
+      <div className="overflow-x-auto rounded-lg border border-border bg-white">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>商机标题</TableHead>
+              <TableHead>来源</TableHead>
+              <TableHead>下一步</TableHead>
+              <TableHead>状态</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>{rows(items)}</TableBody>
+        </Table>
+      </div>
+    </section>
   )
 }
 
@@ -594,7 +737,12 @@ export function OpportunitiesPage() {
 
       {capabilityFailed ? (
         <ErrorCard error={capability.error} onRetry={() => void capability.refetch()} title="管理能力读取失败：未读取商机列表，不回退到只读数据" />
-      ) : scoutBlocked ? null : isBoard ? (
+      ) : scoutBlocked ? null : (
+        <>
+          {/* I4 采购线首屏：需求线索（demand_* 表）与工作台商机同页分列；打开同一布局的抽屉。
+              按探测筛选时不展示：需求线索经批次清单导入、不属于任何 Scout，混进探测范围会是无关批次 */}
+          {manage && !scoutId && <DemandLeadsSection mode={mode} params={params} selectedId={selectedId} update={update} />}
+          {isBoard ? (
         <>
           <div className="mb-2.5 flex flex-wrap items-center gap-2 text-xs text-ink-2">
             <span>排序</span>
@@ -617,26 +765,39 @@ export function OpportunitiesPage() {
             continueTo={(status) => withMode(mode, continueInList(params, status).toString())}
           />
         </>
-      ) : (
-        <OpportunityList
-          mode={mode}
-          query={query}
-          params={params}
-          result={result}
-          selectedId={selectedId}
-          update={update}
-          density={density}
-          filtered={filtered}
-          onClear={clear}
-        />
+        ) : (
+          <OpportunityList
+            mode={mode}
+            query={query}
+            params={params}
+            result={result}
+            selectedId={selectedId}
+            update={update}
+            density={density}
+            filtered={filtered}
+            onClear={clear}
+          />
+        )}
+        </>
       )}
 
-      <OpportunityDrawer
-        item={selectedItem}
-        mode={mode}
-        manage={manage}
-        origin={origin}
-        panel={panel && panel.id === selectedId ? panel : null}
+      {isDemandId(selectedId ?? '') ? (
+        // 采购线抽屉：需求线索的稳定引用（dmd- 前缀），与博主线同一布局。
+        // I4 复验：读写按当前模式与管理能力门控——演示 / 缺省模式不发任何真实请求（显式说明态）
+        <DemandLeadDrawer
+          id={selectedId}
+          mode={mode}
+          manage={manage}
+          settling={centerUsable && capability.isPending}
+          onClose={() => update({ selected: undefined }, false)}
+        />
+      ) : (
+        <OpportunityDrawer
+          item={selectedItem}
+          mode={mode}
+          manage={manage}
+          origin={origin}
+          panel={panel && panel.id === selectedId ? panel : null}
             onPanelEnd={(result) =>
               setMoving((prev) =>
                 prev?.phase !== 'confirm' || prev.id !== selectedId ? prev : result.ok ? { id: prev.id, to: prev.to, phase: 'done', at: Date.now() } : null,
@@ -644,7 +805,8 @@ export function OpportunitiesPage() {
             }
             // 面板关掉后放下拖放目标：否则目标列唯一的候选动作会被再次自动选中，面板关不掉
             onPanelClose={() => setPanel((prev) => (prev?.target === undefined ? prev : { id: prev.id }))}
-      />
+        />
+      )}
     </>
   )
 }

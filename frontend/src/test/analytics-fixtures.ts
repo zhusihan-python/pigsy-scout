@@ -24,6 +24,7 @@ export function analyticsCapability(patch: Partial<Capability> = {}): Capability
     reason: null,
     csrf_token: 'tok-m8-synth',
     replay_only: true,
+    frozen_report: true,
     scheduler: {
       automatic: false,
       interval_seconds: null,

@@ -31,7 +31,7 @@ class ExportTest(unittest.TestCase):
                     "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"]
         admin_paths = sorted(p for p in contract["paths"] if p.startswith("/api/v1/admin/"))
         self.assertEqual(sorted(p for p in contract["paths"] if not p.startswith("/api/v1/admin/")), m3_paths)
-        self.assertEqual(len(admin_paths), 30)
+        self.assertEqual(len(admin_paths), 35)
         # M3 只读接口与 admin 读接口只有 GET；写操作在各自端点上（scouts/{id}/runs 同时挂 GET 列表与 POST 手动运行）
         for path in m3_paths:
             self.assertEqual(list(contract["paths"][path]), ["get"], path)
@@ -39,6 +39,8 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(write_ops, {
             ("/api/v1/admin/analytics", "get"),
             ("/api/v1/admin/capability", "get"),
+            # 工作台概览：只读，仅在「已配置工作台、无冻结报告」时被首页选用
+            ("/api/v1/admin/overview", "get"),
             ("/api/v1/admin/runs/{run_id}", "get"),
             ("/api/v1/admin/runs/{run_id}/items", "get"),
             ("/api/v1/admin/runs/{run_id}/steps", "get"),
@@ -53,11 +55,16 @@ class ExportTest(unittest.TestCase):
             ("/api/v1/admin/scouts/{scout_id}/schedule/runs", "get"),
             ("/api/v1/admin/scouts/{scout_id}/status", "post"),
             ("/api/v1/admin/scouts/{scout_id}/versions", "get"),
-            # M5 商机中心：列表与详情只读；动作是唯一的写入口；Demo 文本只读
+            # M5 商机中心：列表与详情只读；动作是唯一的业务写入口；Demo 文本只读
             ("/api/v1/admin/opportunities", "get"),
             ("/api/v1/admin/opportunities/{opportunity_id}", "get"),
             ("/api/v1/admin/opportunities/{opportunity_id}/actions", "post"),
             ("/api/v1/admin/opportunities/{opportunity_id}/demos/{event_id}", "get"),
+            # I4 采购线：需求线索列表与详情只读；内部核查记录是两条线共用的写入口
+            ("/api/v1/admin/demand-leads", "get"),
+            ("/api/v1/admin/demand-leads/{lead_entity_id}", "get"),
+            ("/api/v1/admin/demand-leads/{lead_entity_id}/notes", "post"),
+            ("/api/v1/admin/opportunities/{opportunity_id}/notes", "post"),
             # M6 资源中心：列表与详情只读；建档、编辑、联系记录追加与报价关联是写入口
             ("/api/v1/admin/suppliers", "get"), ("/api/v1/admin/suppliers", "post"),
             ("/api/v1/admin/suppliers/{supplier_id}", "get"), ("/api/v1/admin/suppliers/{supplier_id}", "post"),
@@ -178,14 +185,14 @@ class ExportTest(unittest.TestCase):
             self.assertEqual({k: mine[k] for k in theirs}, theirs, name)  # M3 的约束原样保留，管理模型只会更严
         self.assertEqual(sorted(set(item) - set(m3_item)),
                          ["batch_id", "batch_label", "buyer", "config_version", "data_class", "discovery_count",
-                          "evidence_count", "item_key", "progress", "scout_id", "scout_name", "screening", "source",
-                          "thumbnail", "validation"])
+                          "evidence_count", "item_key", "material", "progress", "scout_id", "scout_name",
+                          "screening", "source", "thumbnail", "validation"])
         self.assertEqual(item["thumbnail"]["anyOf"][1]["type"], "null")
         detail = schemas["ManageOpportunityDetail"]["properties"]
         self.assertLessEqual(set(item), set(detail))
         self.assertEqual(sorted(set(detail) - set(item)),
                          ["actions", "assessment", "decisions", "discoveries", "evidence", "handover", "metrics_reason",
-                          "missing", "scouts", "tasks", "timeline", "version"])
+                          "missing", "notes", "scouts", "tasks", "timeline", "version"])
         for name, block in (("evidence", "ManageEvidenceBlock"), ("decisions", "ManageDecisionBlock"),
                             ("assessment", "ManageAssessmentBlock")):
             self.assertEqual(detail[name], {"$ref": f"#/components/schemas/{block}"}, name)

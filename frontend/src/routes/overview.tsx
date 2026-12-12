@@ -1,15 +1,32 @@
 import { Link, useNavigate } from 'react-router'
 import { ChevronRight } from 'lucide-react'
-import { useLegacyUrl, useMetrics, useOverview } from '@/hooks'
+import { useAdminCapability, useLegacyUrl, useMetrics, useOverview, useWorkbenchOverview } from '@/hooks'
 import { useDataMode, withMode } from '@/data-mode'
 import { DataNotice } from '@/components/data-notice'
 import { formatBeijing } from '@/lib/utils'
 import { MetricsViewSections } from './analytics'
 import { LegacyButton } from './scouts'
 import { useReportMeta } from '@/meta-context'
-import { SourceStatusBadge } from '@/components/badges'
+import { PathBadge, SourceStatusBadge } from '@/components/badges'
 import { EmptyCard, ErrorCard, QueryState } from '@/components/data-state'
-import { DATA_ORIGIN_LABEL, apiFor, TRANSPORT, isRealOverview, type DataMode, type OverviewData, type OverviewTask, type RealOverviewData } from '@/api'
+import {
+  ANALYTICS_DATA_CLASS_LABEL,
+  DATA_ORIGIN_LABEL,
+  PATH_LABEL,
+  RUN_STATUS_LABEL,
+  SCOUT_STATUS_LABEL,
+  adminBadgeName,
+  apiFor,
+  usesWorkbenchOverview,
+  TRANSPORT,
+  isRealOverview,
+  type DataMode,
+  type OverviewData,
+  type OverviewTask,
+  type RealOverviewData,
+  type DemandLeads,
+  type WorkbenchOverviewData,
+} from '@/api'
 import { beijingDay } from '@/lib/utils'
 
 const TASK_STATUS: Record<string, string> = { open: '待处理', in_progress: '进行中', done: '已完成' }
@@ -24,16 +41,23 @@ const list = (mode: DataMode, query: Record<string, string>) => ({
   search: withMode(mode, new URLSearchParams(query).toString()),
 })
 
-function Tile({ to, value, label, sub, list = true }: { to: { pathname: string; search?: string }; value: React.ReactNode; label: string; sub: string; list?: boolean }) {
+/** 数字卡片；给了 to 是下钻入口，不给 to 只展示（没有对应页面的来源，如需求线索） */
+function Tile({ to, value, label, sub, list = true }: { to?: { pathname: string; search?: string }; value: React.ReactNode; label: string; sub: string; list?: boolean }) {
+  const body = (
+    <>
+      <div className="text-[32px] leading-tight font-semibold tabular-nums tracking-tight">{value}</div>
+      <div className="mt-0.5 text-[13px]">{label}</div>
+      <div className="text-xs text-ink-3">{sub}</div>
+    </>
+  )
+  if (!to) return <div className="rounded-lg border border-border bg-white px-4 py-3">{body}</div>
   return (
     <Link
       to={to}
       aria-label={`${label} ${typeof value === 'string' || typeof value === 'number' ? value : ''}，${sub}，${list ? '打开商机列表' : '打开对应模块'}`}
       className="group rounded-lg border border-border bg-white px-4 py-3 text-left transition-colors hover:border-pine focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
     >
-      <div className="text-[32px] leading-tight font-semibold tabular-nums tracking-tight">{value}</div>
-      <div className="mt-0.5 text-[13px]">{label}</div>
-      <div className="text-xs text-ink-3">{sub}</div>
+      {body}
     </Link>
   )
 }
@@ -307,25 +331,181 @@ function MetricsCard({ mode }: { mode: DataMode }) {
   )
 }
 
-export function OverviewPage() {
-  const mode = useDataMode()
+function OverviewSkeleton() {
+  return (
+    <div className="grid gap-3" aria-hidden>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-[92px] rounded-lg border border-border bg-white" />)}
+      </div>
+      <div className="h-64 rounded-lg border border-border bg-white" />
+      <div className="h-40 rounded-lg border border-border bg-white" />
+    </div>
+  )
+}
+
+/** 冻结报告来源的概览（演示样例或 /api/v1/overview?mode=real）：原行为，错误原样显示 */
+function FrozenOverviewPage({ mode }: { mode: DataMode }) {
   const query = useOverview(mode)
   useReportMeta(query.data?.meta, query.isError, query.data && isRealOverview(query.data.data) ? (DATA_ORIGIN_LABEL[query.data.data.data_origin] ?? null) : null)
   return (
-    <QueryState
-      query={query}
-      label="工作概览"
-      skeleton={
-        <div className="grid gap-3" aria-hidden>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-[92px] rounded-lg border border-border bg-white" />)}
-          </div>
-          <div className="h-64 rounded-lg border border-border bg-white" />
-          <div className="h-40 rounded-lg border border-border bg-white" />
-        </div>
-      }
-    >
+    <QueryState query={query} label="工作概览" skeleton={<OverviewSkeleton />}>
       {(data) => <OverviewView data={data.data} mode={mode} asOf={data.meta.as_of} />}
     </QueryState>
   )
+}
+
+const DEMAND_STATE_NOTE: Record<Exclude<DemandLeads['state'], 'ok'>, string> = {
+  none: '工作台库没有需求线索批次',
+  unavailable: '需求线索当前不可读',
+}
+
+/**
+ * 工作台来源的工作概览：能力明确「工作台已配置、未配置冻结报告」时选用。
+ * 数字全部来自 GET /api/v1/admin/overview（服务端复用 scouts / opportunities / analytics 的同一统计），
+ * 这里只展示与下钻，不折算比率；需求线索另列，不计入商机统计。
+ */
+function WorkbenchOverviewView({ data, asOf }: { data: WorkbenchOverviewData; asOf: string }) {
+  const opp = data.opportunities
+  const demand = data.demand_leads
+  const count = (groups: readonly { key: string; total: number }[], key: string) => groups.find((group) => group.key === key)?.total ?? 0
+  const scoutName = (id: string) => data.scouts.items.find((scout) => scout.scout_id === id)?.name ?? id
+  const runLabel = (status: string) => (status === 'unknown' ? '无运行记录' : (RUN_STATUS_LABEL[status] ?? status))
+  const analytics = { pathname: '/analytics', search: withMode('real') || undefined }
+  return (
+    <>
+      <h1 className="text-[22px] font-semibold tracking-tight">工作概览</h1>
+      <p className="mt-1 mb-3 text-xs text-ink-2" data-source="workbench" data-origin={data.data_origin}>
+        数据来源：{adminBadgeName(data.replay_only ? 'replay' : 'workbench')}（实时读取，截至 {formatBeijing(asOf)} 北京时间）
+        {' · '}{DATA_ORIGIN_LABEL[data.data_origin] ?? data.data_origin} · 本实例未配置冻结报告。
+      </p>
+      <p className="mb-3 border-l-2 border-border pl-3 text-[13px] text-ink-2">{data.notice}</p>
+
+      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+        <Tile to={list('real', { active_only: 'true' })} value={opp.active} label="活跃商机" sub="工作台条目 · 未淘汰" />
+        <Tile to={list('real', { status: 'pending' })} value={count(opp.by_status, 'pending')} label="待核实" sub="工作台条目 · 补证后重算" />
+        <Tile to={{ pathname: '/scouts', search: withMode('real') || undefined }} value={<>{data.scouts.enabled}<span className="text-lg font-normal text-ink-3"> / {data.scouts.total}</span></>} label="配置启用的探测 / 总数" sub="打开探测管理" list={false} />
+        <Tile to={analytics} value={<>{data.runs.succeeded}<span className="text-lg font-normal text-ink-3"> / {data.runs.total}</span></>} label="运行成功的采集 / 总数" sub="打开数据分析" list={false} />
+        <Tile value={demand.state === 'ok' ? demand.leads : '—'} label="需求线索" sub={demand.state === 'ok' ? '另列 · 不计入商机统计' : DEMAND_STATE_NOTE[demand.state]} list={false} />
+      </div>
+
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 grid-cols-1 gap-3">
+          <section className="rounded-lg border border-border bg-white px-4 py-3.5" aria-labelledby="wov-pooled">
+            <h2 id="wov-pooled" className="mb-2 text-base font-semibold">
+              入池线索 <span className="text-xs font-normal text-ink-2">按原始来源 · 跨 Scout 去重后每条只计一次</span>
+            </h2>
+            {opp.by_source.length === 0 && <EmptyCard title="工作台暂无入池条目" />}
+            <ul>
+              {opp.by_source.map((row) => (
+                <li key={[row.path_type, row.source, row.scout_id, row.data_class].join(':')} className="border-b border-[#e8ebe7] py-2 last:border-0 text-[13px]">
+                  <Link to={list('real', { path_type: row.path_type, scout_id: row.scout_id })} className="font-medium hover:underline focus-visible:outline-pine">
+                    {PATH_LABEL[row.path_type]} · 来源 {row.source}
+                  </Link>
+                  <span className="block text-xs text-ink-3">
+                    {scoutName(row.scout_id)} · {ANALYTICS_DATA_CLASS_LABEL[row.data_class]} · 入池 {row.leads} 条
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 border-l-2 border-border pl-3 text-[13px] text-ink-2">
+              状态：{opp.by_status.map((group) => `${group.label} ${group.total}`).join(' · ')}；合计 {opp.total} 条。
+            </p>
+          </section>
+
+          <section className="rounded-lg border border-border bg-white px-4 py-3.5" aria-labelledby="wov-scouts">
+            <h2 id="wov-scouts" className="mb-2 text-base font-semibold">
+              探测 <span className="text-xs font-normal text-ink-2">共 {data.scouts.total} 个 · 启用 {data.scouts.enabled} 个</span>
+            </h2>
+            {data.scouts.items.length === 0 && <p className="text-sm text-ink-2">暂无探测。</p>}
+            <ul>
+              {data.scouts.items.map((scout) => (
+                <li key={scout.scout_id} className="border-b border-[#e8ebe7] py-2 last:border-0 text-[13px]">
+                  <Link to={{ pathname: `/scouts/${scout.scout_id}`, search: withMode('real') || undefined }} className="font-medium hover:underline focus-visible:outline-pine">
+                    {scout.name}
+                  </Link>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
+                    <PathBadge type={scout.path_type} />
+                    <span>{SCOUT_STATUS_LABEL[scout.scout_status] ?? scout.scout_status}</span>
+                    <span>最近运行 {runLabel(scout.last_run_status)}</span>
+                    <span>累计发现 {scout.discovered_count ?? '未知'} 条</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-1 gap-3">
+          <section className="rounded-lg border border-border bg-white px-4 py-3.5" aria-labelledby="wov-demand">
+            <h2 id="wov-demand" className="mb-2 text-base font-semibold">
+              需求线索来源 <span className="text-xs font-normal text-ink-2">另列 · 不计入商机统计</span>
+            </h2>
+            {demand.state !== 'ok' ? (
+              <p className="text-sm text-ink-2">
+                {DEMAND_STATE_NOTE[demand.state]}
+                {demand.state === 'unavailable' && demand.reason_code ? `：${demand.reason_code}` : ''}
+              </p>
+            ) : (
+              <ul>
+                {demand.batches.map((batch) => (
+                  <li key={batch.batch_id} className="border-b border-[#e8ebe7] py-2 last:border-0 text-[13px]">
+                    <span className="font-medium">批次 {batch.batch_id}</span>
+                    {batch.title && <span className="block text-xs text-ink-2">{batch.title}</span>}
+                    <span className="block text-xs text-ink-3">
+                      线索 {batch.leads} · 证据 {batch.evidence} · 观察期已满 {batch.matured} / 未满 {batch.immatured} · 买家确认 {batch.buyer_confirmed} · 通过验证 {batch.validated}
+                      {' · '}期满 {formatBeijing(batch.observation_end_utc)} 北京时间
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-lg border border-border bg-white px-4 py-3.5" aria-labelledby="wov-metrics">
+            <h2 id="wov-metrics" className="text-base font-semibold">核心指标</h2>
+            <p className="mt-2 text-sm">暂无数据</p>
+            <p className="mt-1 text-xs text-ink-2">本实例未配置冻结报告：买家需求确认率与限时有效报价率只按冻结批次复算，不用工作台条目或需求线索折算。</p>
+            <p className="mt-1 text-xs text-ink-2">
+              观察期：工作台条目已满 {opp.matured} 条、未满 {opp.immatured} 条
+              {demand.state === 'ok' ? `；需求线索已满 ${demand.matured} 条、未满 ${demand.immatured} 条` : ''}。
+            </p>
+            <Link to={analytics} className="mt-2 inline-flex items-center gap-0.5 text-xs text-pine hover:underline">
+              查看工作台分析 <ChevronRight className="size-3.5" aria-hidden />
+            </Link>
+          </section>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function WorkbenchOverviewPage() {
+  const query = useWorkbenchOverview('real', true)
+  const data = query.data?.data
+  useReportMeta(query.data?.meta, query.isError, data ? (data.replay_only ? 'replay' : 'workbench') : null)
+  return (
+    <QueryState query={query} label="工作台概览" skeleton={<OverviewSkeleton />}>
+      {(result) => <WorkbenchOverviewView data={result.data} asOf={result.meta.as_of} />}
+    </QueryState>
+  )
+}
+
+/**
+ * 数据来源按能力选择：真实模式下，能力明确「工作台已配置、未配置冻结报告」时读工作台概览；
+ * 其余（演示、配置了冻结报告、管理未开放或能力读取失败）沿用冻结概览的原行为，错误原样显示。
+ */
+export function OverviewPage() {
+  const mode = useDataMode()
+  const capability = useAdminCapability(mode)
+  if (mode === 'real' && apiFor(mode).manage !== undefined) {
+    if (capability.isPending)
+      return (
+        <div aria-busy="true" aria-live="polite">
+          <span className="sr-only">正在确认数据来源</span>
+          <OverviewSkeleton />
+        </div>
+      )
+    if (usesWorkbenchOverview(capability.data)) return <WorkbenchOverviewPage />
+  }
+  return <FrozenOverviewPage mode={mode} />
 }

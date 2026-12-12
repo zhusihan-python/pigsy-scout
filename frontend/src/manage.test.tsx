@@ -21,7 +21,7 @@ const meta = { mode: 'admin' as const, as_of: '2026-12-07T06:00:00Z' }
 const env = <T,>(data: T): Envelope<T> => ({ data, meta })
 
 const capabilityOk: S<'Capability'> = {
-  write_enabled: true, reason_code: null, reason: null, csrf_token: 'tk-1', replay_only: true,
+  write_enabled: true, reason_code: null, reason: null, csrf_token: 'tk-1', replay_only: true, frozen_report: true,
   scheduler: { automatic: true, interval_seconds: 30, state: 'running', last_tick_at: '2026-12-07T05:59:30Z', last_error: null },
   scouts: 3,
 }

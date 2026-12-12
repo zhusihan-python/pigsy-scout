@@ -453,7 +453,7 @@ describe('详情与概览', () => {
 const adminMeta = { mode: 'admin' as const, as_of: '2026-12-07T06:00:00Z' }
 const env = <T,>(data: T): Envelope<T> => ({ data, meta: adminMeta })
 const capabilityOk: Capability = {
-  write_enabled: true, reason_code: null, reason: null, csrf_token: 'tk-1', replay_only: true,
+  write_enabled: true, reason_code: null, reason: null, csrf_token: 'tk-1', replay_only: true, frozen_report: true,
   scheduler: { automatic: true, interval_seconds: 30, state: 'running', last_tick_at: '2026-12-07T05:59:30Z', last_error: null },
   scouts: 2,
 }
@@ -692,5 +692,36 @@ describe('已加载页数的地址编码', () => {
     expect(continued).toHaveLength(1)
     expect(continued[0]).toMatchObject({ status: 'pending', page: MAX_LOADED_PAGES + 1, page_size: 10, q: 'RFQ', path_type: 'procurement', sort: 'title', order: 'asc' })
     expect(screen.getByRole('combobox', { name: '状态' })).toHaveTextContent('待核实')
+  })
+})
+
+describe('演示模式打开管理工作台商机的深链', () => {
+  // 归并前的旧深链是管理工作台的真实商机；演示数据里没有它，演示客户端也没有可读的详情
+  const REAL_REF = 'wbop-ed00393d6494cd17d0ea'
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('地址里是真实商机时明确提示不可用：不查详情、不发管理端请求、也不停在读取中', async () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const detailRead = vi.spyOn(mockApi, 'getOpportunityDetail')
+    const adminDetail = vi.fn()
+    mock.opportunityCenter = { detail: adminDetail } as unknown as OpportunityCenterApi
+    const { at } = open(`/app/opportunities?mode=demo&selected=${REAL_REF}`)
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('真实商机在演示模式下不可用')).toBeInTheDocument()
+    expect(within(dialog).queryByText('正在读取详情…')).not.toBeInTheDocument()
+    expect(within(dialog).queryByText('无法加载该商机')).not.toBeInTheDocument()
+    expect(detailRead).not.toHaveBeenCalled()
+    expect(adminDetail).not.toHaveBeenCalled()
+    expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/api/v1/admin/'))).toEqual([])
+    expect(at()).toContain(`selected=${REAL_REF}`) // 地址不改写
+  })
+
+  it('演示数据自己的商机照常打开', async () => {
+    const first = listOpportunities({ ...BASE, page: 1 }).items[0]!
+    open(`/app/opportunities?mode=demo&selected=${first.id}`)
+    const dialog = await screen.findByRole('dialog')
+    expect((await within(dialog).findAllByText(first.id)).length).toBeGreaterThan(0)
+    expect(within(dialog).queryByText('真实商机在演示模式下不可用')).not.toBeInTheDocument()
   })
 })

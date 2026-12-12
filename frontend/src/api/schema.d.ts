@@ -42,6 +42,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/demand-leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Demand Leads
+         * @description 商机中心采购线的列表：业务标题、来源与当前核查问题（下一步）。
+         */
+        get: operations["admin_demand_leads_api_v1_admin_demand_leads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/demand-leads/{lead_entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Demand Lead Detail */
+        get: operations["admin_demand_lead_detail_api_v1_admin_demand_leads__lead_entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/demand-leads/{lead_entity_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Demand Lead Note
+         * @description 保存一条内部核查记录并返回刷新后的线索详情。写入只增核查记录一行，不改变状态、回执与任何统计。
+         */
+        post: operations["admin_demand_lead_note_api_v1_admin_demand_leads__lead_entity_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/opportunities": {
         parameters: {
             query?: never;
@@ -106,6 +163,47 @@ export interface paths {
         };
         /** Admin Opportunity Demo */
         get: operations["admin_opportunity_demo_api_v1_admin_opportunities__opportunity_id__demos__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/opportunities/{opportunity_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Opportunity Note
+         * @description 保存一条内部核查记录并返回刷新后的商机详情。不建任务、不记验证事件、不计入 version。
+         */
+        post: operations["admin_opportunity_note_api_v1_admin_opportunities__opportunity_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Overview
+         * @description 已配置管理工作台、未配置冻结报告时首页的工作概览：探测、商机与运行计数复用 scouts / opportunities /
+         *     analytics 背后的同一方法，需求线索另列。与 /api/v1/overview?mode=real 的冻结报告互不回退。
+         */
+        get: operations["admin_overview_api_v1_admin_overview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1841,6 +1939,38 @@ export interface components {
             status: "ok" | "unavailable";
         };
         /**
+         * BusinessMaterialView
+         * @description 响应体：业务资料 + 装载出处（清单文件名与指纹，不含本机绝对路径）。
+         */
+        BusinessMaterialView: {
+            /** Basis */
+            basis: string;
+            /** Facts */
+            facts: components["schemas"]["MaterialFact"][];
+            /** Judgment */
+            judgment: string | null;
+            /** Manifest File */
+            manifest_file: string;
+            /** Manifest Sha256 */
+            manifest_sha256: string;
+            /** Operator */
+            operator: string;
+            primary_link: components["schemas"]["MaterialLink"] | null;
+            question: components["schemas"]["MaterialQuestion"] | null;
+            /** Recorded At */
+            recorded_at: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "demand_lead" | "workbench_opportunity";
+            source: components["schemas"]["MaterialSource"] | null;
+            /** Subject */
+            subject: string;
+            /** Title */
+            title: string | null;
+        };
+        /**
          * BuyerConfirmationAction
          * @description 买家确认。organization 须是该任务的付款方 / 博主身份写法之一；粉丝兴趣请用 reply。
          */
@@ -1918,6 +2048,11 @@ export interface components {
         Capability: {
             /** Csrf Token */
             csrf_token: string | null;
+            /**
+             * Frozen Report
+             * @description 启动时是否配置了冻结报告来源（--real-config）。write_enabled=true 且 frozen_report=false 时，首页的工作概览取管理工作台的实时统计（GET /api/v1/admin/overview）；配置了冻结报告则仍读冻结报告
+             */
+            frozen_report: boolean;
             /** Reason */
             reason: string | null;
             /** Reason Code */
@@ -2165,6 +2300,327 @@ export interface components {
             rule_id: string;
             /** Rule Version */
             rule_version: string;
+        };
+        /**
+         * DemandEvidenceRow
+         * @description 供应渠道证据行：公开页面观察或索引快照，不构成买家确认。
+         */
+        DemandEvidenceRow: {
+            /** Basis */
+            basis: string;
+            /** Channel */
+            channel: string;
+            /** Observation */
+            observation: string;
+            /** Observed At */
+            observed_at: string;
+            /** Part */
+            part: string;
+            /** Url */
+            url: string;
+        };
+        /** DemandLeadBatch */
+        DemandLeadBatch: {
+            /** Batch Id */
+            batch_id: string;
+            /** Buyer Confirmed */
+            buyer_confirmed: number;
+            /** Evidence */
+            evidence: number;
+            /** Immatured */
+            immatured: number;
+            /** Leads */
+            leads: number;
+            /** Matured */
+            matured: number;
+            /** Observation End Utc */
+            observation_end_utc: string;
+            /** Title */
+            title: string;
+            /** Validated */
+            validated: number;
+        };
+        /**
+         * DemandLeadDetail
+         * @description 详情与列表读取同一个当前核查问题。依据 = 记录摘要 + 供应渠道证据；缺失字段保留为 null。
+         */
+        DemandLeadDetail: {
+            /** Batch Id */
+            batch_id: string;
+            /** Buyer Confirmed */
+            buyer_confirmed: boolean;
+            /** Contact */
+            contact: string | null;
+            /**
+             * Data Class
+             * @constant
+             */
+            data_class: "operational";
+            /**
+             * Entity Type
+             * @constant
+             */
+            entity_type: "demand_lead";
+            /** Evidence */
+            evidence: components["schemas"]["DemandEvidenceRow"][];
+            /** Evidence Count */
+            evidence_count: number;
+            /** First Discovered At */
+            first_discovered_at: string;
+            /** Id */
+            id: string;
+            /** Imported At */
+            imported_at: string;
+            /**
+             * Judgment
+             * @description 当前判断：由状态、联系、买家确认与观察期组成的事实句，不推断个案结论
+             */
+            judgment: string;
+            /** Lead Id */
+            lead_id: string;
+            /**
+             * Links
+             * @description 带用途的相关链接（原文与入口）
+             */
+            links: components["schemas"]["DemandLink"][];
+            /** @description 可信业务资料（I4 复验）：业务标题、平台与发布者、人读原文、已知事实与当前核查问题，按业务键（批次/线索 id）关联；未装载时为 null，界面按记录原字段展示 */
+            material?: components["schemas"]["BusinessMaterialView"] | null;
+            /** Matured */
+            matured: boolean;
+            /**
+             * Next Step
+             * @description 当前核查问题：批次清单记录的下一项确认
+             */
+            next_step: string;
+            /**
+             * Notes
+             * @description 内部核查记录，最新在前；与博主线同一存储
+             */
+            notes: components["schemas"]["VerificationNote"][];
+            /** Notes Count */
+            notes_count: number;
+            /** Observation End Utc */
+            observation_end_utc: string;
+            /** Parts */
+            parts: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Path Type
+             * @constant
+             */
+            path_type: "procurement";
+            /**
+             * Payer Known
+             * @description 付款方未知：导入不建询价任务，不做粗排 / 精排
+             * @constant
+             */
+            payer_known: false;
+            /**
+             * Post Key
+             * @description 「来源站点 + 原帖」去重键
+             */
+            post_key: string;
+            /**
+             * Post Url
+             * @description 原文链接（去重键所在地址）
+             */
+            post_url: string;
+            /** Posted At */
+            posted_at: string;
+            /**
+             * Publisher
+             * @description 发布者；清单没有记录时为 null（界面显示未知）
+             */
+            publisher: string | null;
+            /** Receipts */
+            receipts: components["schemas"]["DemandReceiptRow"][];
+            /**
+             * Source Site
+             * @description 原始发布平台的站点域名，取自原帖链接
+             */
+            source_site: string;
+            /**
+             * Status
+             * @description 线索自身的状态（manual / contacted_poster / contacted_relay），不映射商机状态枚举
+             */
+            status: string;
+            /** Status Label */
+            status_label: string;
+            /**
+             * Summary
+             * @description 入池记录的原文摘要
+             */
+            summary: string;
+            /** Title */
+            title: string;
+            /**
+             * Trace
+             * @description 追溯信息：批次、清单指纹、导入时间等按实际可用字段
+             */
+            trace: {
+                [key: string]: unknown;
+            };
+            /** Validated */
+            validated: boolean;
+        };
+        /**
+         * DemandLeadItem
+         * @description 商机中心采购线的一行：业务标题、来源与当前核查问题（下一步）。
+         */
+        DemandLeadItem: {
+            /** Batch Id */
+            batch_id: string;
+            /** Buyer Confirmed */
+            buyer_confirmed: boolean;
+            /**
+             * Data Class
+             * @constant
+             */
+            data_class: "operational";
+            /**
+             * Entity Type
+             * @constant
+             */
+            entity_type: "demand_lead";
+            /** Evidence Count */
+            evidence_count: number;
+            /** First Discovered At */
+            first_discovered_at: string;
+            /** Id */
+            id: string;
+            /** Imported At */
+            imported_at: string;
+            /** Lead Id */
+            lead_id: string;
+            /** @description 可信业务资料（I4 复验）：业务标题、平台与发布者、人读原文、已知事实与当前核查问题，按业务键（批次/线索 id）关联；未装载时为 null，界面按记录原字段展示 */
+            material?: components["schemas"]["BusinessMaterialView"] | null;
+            /** Matured */
+            matured: boolean;
+            /**
+             * Next Step
+             * @description 当前核查问题：批次清单记录的下一项确认
+             */
+            next_step: string;
+            /** Notes Count */
+            notes_count: number;
+            /** Observation End Utc */
+            observation_end_utc: string;
+            /**
+             * Path Type
+             * @constant
+             */
+            path_type: "procurement";
+            /**
+             * Post Url
+             * @description 原文链接（去重键所在地址）
+             */
+            post_url: string;
+            /**
+             * Publisher
+             * @description 发布者；清单没有记录时为 null（界面显示未知）
+             */
+            publisher: string | null;
+            /**
+             * Source Site
+             * @description 原始发布平台的站点域名，取自原帖链接
+             */
+            source_site: string;
+            /**
+             * Status
+             * @description 线索自身的状态（manual / contacted_poster / contacted_relay），不映射商机状态枚举
+             */
+            status: string;
+            /** Status Label */
+            status_label: string;
+            /** Title */
+            title: string;
+            /** Validated */
+            validated: boolean;
+        };
+        /**
+         * DemandLeads
+         * @description 需求线索来源（demand_* 表，旧需求工作台读模型）：与工作台商机分表存放，不计入商机统计。
+         */
+        DemandLeads: {
+            /** Batches */
+            batches: components["schemas"]["DemandLeadBatch"][];
+            /** Buyer Confirmed */
+            buyer_confirmed: number;
+            /** Evidence */
+            evidence: number;
+            /** Immatured */
+            immatured: number;
+            /** Leads */
+            leads: number;
+            /** Matured */
+            matured: number;
+            /** Reason Code */
+            reason_code: string | null;
+            /**
+             * State
+             * @description ok 有需求线索批次；none 工作台库没有需求线索批次；unavailable 读取失败，只给原因码
+             * @enum {string}
+             */
+            state: "ok" | "none" | "unavailable";
+            /** Validated */
+            validated: number;
+        };
+        /** DemandLeadsData */
+        DemandLeadsData: {
+            /** Items */
+            items: components["schemas"]["DemandLeadItem"][];
+            /** Total */
+            total: number;
+        };
+        /** DemandLink */
+        DemandLink: {
+            /**
+             * Label
+             * @description 链接用途，如「原公告页（浏览器打开）」
+             */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * DemandNoteSaveResult
+         * @description 保存核查记录的结果：记录 + 重放标记 + 刷新后的线索详情（保存后可回读）。
+         */
+        DemandNoteSaveResult: {
+            lead: components["schemas"]["DemandLeadDetail"];
+            note: components["schemas"]["VerificationNote"];
+            /**
+             * Replayed
+             * @description true 表示这次请求是幂等重放，没有再次写入
+             */
+            replayed: boolean;
+        };
+        /**
+         * DemandReceiptRow
+         * @description 我方外发回执：不是买家回复，不计确认或通过验证。买家来向记录原样列出并标方向。
+         */
+        DemandReceiptRow: {
+            /** Body */
+            body: string;
+            /** Direction */
+            direction: string;
+            /** Direction Label */
+            direction_label: string;
+            /** Receipt Id */
+            receipt_id: string;
+            /** Recipient */
+            recipient: string;
+            /** Recipient Role */
+            recipient_role: string;
+            /** Result */
+            result: string | null;
+            /** Sender */
+            sender: string;
+            /** Sent At */
+            sent_at: string;
+            /** Url */
+            url: string;
         };
         /**
          * DemoAction
@@ -2872,6 +3328,21 @@ export interface components {
              */
             status: "ok" | "missing";
         };
+        /** ManageDemandLeadDetailEnvelope */
+        ManageDemandLeadDetailEnvelope: {
+            data: components["schemas"]["DemandLeadDetail"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** ManageDemandLeads */
+        ManageDemandLeads: {
+            data: components["schemas"]["DemandLeadsData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** ManageDemandNoteSaveEnvelope */
+        ManageDemandNoteSaveEnvelope: {
+            data: components["schemas"]["DemandNoteSaveResult"];
+            meta: components["schemas"]["AdminMeta"];
+        };
         /** ManageDemoContent */
         ManageDemoContent: {
             /**
@@ -3159,6 +3630,8 @@ export interface components {
              * @description 首次入池所在运行条目；非运行条目来源时为 null
              */
             item_key: string | null;
+            /** @description 可信业务资料（I4 复验）：有出处的业务标题、平台与发布者、人读原文、已知事实与当前核查问题，按业务键（data_class + lead_key）关联；未装载时为 null，界面按记录原字段展示。关联不改变任何业务口径 */
+            material?: components["schemas"]["BusinessMaterialView"] | null;
             /**
              * Path Type
              * @enum {string}
@@ -3240,6 +3713,8 @@ export interface components {
              * @description 首次入池所在运行条目；非运行条目来源时为 null
              */
             item_key: string | null;
+            /** @description 可信业务资料（I4 复验）：有出处的业务标题、平台与发布者、人读原文、已知事实与当前核查问题，按业务键（data_class + lead_key）关联；未装载时为 null，界面按记录原字段展示。关联不改变任何业务口径 */
+            material?: components["schemas"]["BusinessMaterialView"] | null;
             /**
              * Metrics Reason
              * @description 两项核心指标的逐条归因（当前参考口径）
@@ -3247,6 +3722,11 @@ export interface components {
             metrics_reason: string | null;
             /** Missing */
             missing: components["schemas"]["ManageMissing"][];
+            /**
+             * Notes
+             * @description 运营内部核查记录（I4）：只增不改的独立备注，保存不改变 version、阶段、确认与任何统计
+             */
+            notes?: components["schemas"]["VerificationNote"][];
             /**
              * Path Type
              * @enum {string}
@@ -3296,6 +3776,11 @@ export interface components {
         /** ManageOpportunityDetailEnvelope */
         ManageOpportunityDetailEnvelope: {
             data: components["schemas"]["ManageOpportunityDetail"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /** ManageOpportunityNoteSaveEnvelope */
+        ManageOpportunityNoteSaveEnvelope: {
+            data: components["schemas"]["OpportunityNoteSaved"];
             meta: components["schemas"]["AdminMeta"];
         };
         /**
@@ -3452,6 +3937,52 @@ export interface components {
             /** Tasks */
             tasks: number;
         };
+        /**
+         * MaterialFact
+         * @description 一条已知事实；url 是这条事实自己的可选出处链接（http(s) 口径同 MaterialLink）。
+         */
+        MaterialFact: {
+            /** Text */
+            text: string;
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * MaterialLink
+         * @description 带用途的链接：界面按 label 展示、可点击打开。url 仅允许可用的 http(s) 地址。
+         */
+        MaterialLink: {
+            /**
+             * Label
+             * @description 链接用途，如「查看采购方公告」
+             */
+            label: string;
+            /**
+             * Url
+             * @description http(s) 原文地址；ftp:/javascript:/相对地址等装载时拒绝
+             */
+            url: string;
+        };
+        /**
+         * MaterialQuestion
+         * @description 当前核查问题：列表、详情与核查表单读取的同一个问题；links 是核查入口。
+         */
+        MaterialQuestion: {
+            /** Links */
+            links?: components["schemas"]["MaterialLink"][];
+            /** Text */
+            text: string;
+        };
+        /**
+         * MaterialSource
+         * @description 业务来源：原始发布平台与发布者；清单没有记录的取值保留 None（界面显未知）。
+         */
+        MaterialSource: {
+            /** Platform */
+            platform?: string | null;
+            /** Publisher */
+            publisher?: string | null;
+        };
         /** Meta */
         Meta: {
             /** As Of */
@@ -3540,6 +4071,48 @@ export interface components {
             /** Source */
             source: string | null;
         };
+        /**
+         * NoteBody
+         * @description 运营核查表提交体。多余字段一律 422；记录不推进任何业务状态。
+         */
+        NoteBody: {
+            /**
+             * Evidence Ref
+             * @description 证据出处：教程或商品链接、标书文件名与行号、授权记录引用等
+             */
+            evidence_ref: string;
+            /**
+             * Follow Up
+             * @description 必要的后续事项：缺件复核日期、剩余问题等
+             */
+            follow_up?: string | null;
+            /**
+             * Idempotency Key
+             * @description 幂等标识：同一键只记录一次，重放返回原记录（replayed=true）；同键不同内容返回 409
+             */
+            idempotency_key: string;
+            /**
+             * Note
+             * @description 核查明细：已解答与仍缺的内容、文件名、版本、对应行号等
+             */
+            note?: string | null;
+            /**
+             * Operator
+             * @description 操作人
+             */
+            operator: string;
+            /**
+             * Question
+             * @description 这次核查要回答的问题
+             */
+            question: string;
+            /**
+             * Result
+             * @description 核查结果：verified 已核实（问题已解答 / 明细已核对）、partial 部分核实（已解答一部分，仍缺内容写入 note）、unresolved 无法查证（保留待核实，原因写入 note）
+             * @enum {string}
+             */
+            result: "verified" | "partial" | "unresolved";
+        };
         /** OpenTaskAction */
         OpenTaskAction: {
             /**
@@ -3619,6 +4192,14 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** OpportunityNoteSaved */
+        OpportunityNoteSaved: {
+            note: components["schemas"]["VerificationNote"];
+            /** @description 保存后的商机详情：notes 已含新记录，version 不变 */
+            opportunity: components["schemas"]["ManageOpportunityDetail"];
+            /** Replayed */
+            replayed: boolean;
+        };
         /** Overview */
         Overview: {
             data: components["schemas"]["OverviewData"];
@@ -3696,6 +4277,34 @@ export interface components {
             verification_status: "verified_historical" | "local_verified" | "last_run_failed" | "blocked" | "pending_authorization" | "unknown";
             /** Verification Summary */
             verification_summary: string;
+        };
+        /**
+         * PooledBySource
+         * @description 入池计数按原始来源：跨 Scout 去重后的商机按首次入池的路径、来源连接器、Scout 与数据性质归组，每条只计一次。
+         */
+        PooledBySource: {
+            /**
+             * Data Class
+             * @enum {string}
+             */
+            data_class: "operational" | "simulated";
+            /** Leads */
+            leads: number;
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            /**
+             * Scout Id
+             * @description 首次入池所属 Scout
+             */
+            scout_id: string;
+            /**
+             * Source
+             * @description 来源连接器（首次入池）
+             */
+            source: string;
         };
         /** Progress */
         Progress: {
@@ -6337,6 +6946,40 @@ export interface components {
             /** Withdrawn */
             withdrawn: number;
         };
+        /**
+         * VerificationNote
+         * @description 一条内部核查记录的响应体。只描述核查本身，不含任何业务状态变化。
+         */
+        VerificationNote: {
+            /** Entity Id */
+            entity_id: string;
+            /**
+             * Entity Type
+             * @enum {string}
+             */
+            entity_type: "demand_lead" | "workbench_opportunity";
+            /** Evidence Ref */
+            evidence_ref: string;
+            /** Follow Up */
+            follow_up: string | null;
+            /** Note */
+            note: string | null;
+            /** Note Id */
+            note_id: string;
+            /** Operator */
+            operator: string;
+            /** Question */
+            question: string;
+            /** Recorded At */
+            recorded_at: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "verified" | "partial" | "unresolved";
+            /** Result Label */
+            result_label: string;
+        };
         /** VersionGroup */
         VersionGroup: {
             /** Config Version */
@@ -6466,6 +7109,103 @@ export interface components {
             /** Writer Lock Held */
             writer_lock_held: boolean;
         };
+        /** WorkbenchOpportunities */
+        WorkbenchOpportunities: {
+            /**
+             * Active
+             * @description 未淘汰的商机数（不含 rejected）
+             */
+            active: number;
+            /** By Path Type */
+            by_path_type: components["schemas"]["ManageGroup"][];
+            /** By Source */
+            by_source: components["schemas"]["PooledBySource"][];
+            /** By Status */
+            by_status: components["schemas"]["ManageGroup"][];
+            /** Immatured */
+            immatured: number;
+            /**
+             * Matured
+             * @description 观察期（336 小时）已满的工作台条目数；实时口径，不是冻结批次的成熟分母
+             */
+            matured: number;
+            /**
+             * Total
+             * @description 跨 Scout 去重后的商机数，与 /api/v1/admin/opportunities 的 total 一致
+             */
+            total: number;
+        };
+        /** WorkbenchOverviewData */
+        WorkbenchOverviewData: {
+            /**
+             * Data Origin
+             * @description 工作台商机的数据性质，与商机中心同口径
+             * @enum {string}
+             */
+            data_origin: "operational" | "simulated" | "mixed";
+            demand_leads: components["schemas"]["DemandLeads"];
+            /** Notice */
+            notice: string;
+            opportunities: components["schemas"]["WorkbenchOpportunities"];
+            /** Replay Only */
+            replay_only: boolean;
+            runs: components["schemas"]["WorkbenchRuns"];
+            scouts: components["schemas"]["WorkbenchScouts"];
+            /**
+             * Source Kind
+             * @constant
+             */
+            source_kind: "workbench";
+        };
+        /** WorkbenchOverviewEnvelope */
+        WorkbenchOverviewEnvelope: {
+            data: components["schemas"]["WorkbenchOverviewData"];
+            meta: components["schemas"]["AdminMeta"];
+        };
+        /**
+         * WorkbenchRuns
+         * @description 采集运行计数，取自 /api/v1/admin/analytics 的同一份汇总；运行次数与去重商机数分列。
+         */
+        WorkbenchRuns: {
+            /** Failed */
+            failed: number;
+            /** In Progress */
+            in_progress: number;
+            /** Succeeded */
+            succeeded: number;
+            /** Total */
+            total: number;
+        };
+        /** WorkbenchScout */
+        WorkbenchScout: {
+            /**
+             * Discovered Count
+             * @description 该 Scout 去重后的累计发现条目数；旧记录没有时为 null
+             */
+            discovered_count: number | null;
+            /** Last Run Status */
+            last_run_status: string;
+            /** Name */
+            name: string;
+            /**
+             * Path Type
+             * @enum {string}
+             */
+            path_type: "procurement" | "creator";
+            /** Scout Id */
+            scout_id: string;
+            /** Scout Status */
+            scout_status: string;
+        };
+        /** WorkbenchScouts */
+        WorkbenchScouts: {
+            /** Enabled */
+            enabled: number;
+            /** Items */
+            items: components["schemas"]["WorkbenchScout"][];
+            /** Total */
+            total: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -6586,6 +7326,220 @@ export interface operations {
             };
             /** @description 参数缺失或取值不合法 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_demand_leads_api_v1_admin_demand_leads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageDemandLeads"];
+                };
+            };
+            /** @description 显式回放工作台（replay_only）：不列出任何运营需求线索，也拒绝核查写入 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_demand_lead_detail_api_v1_admin_demand_leads__lead_entity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 需求线索的稳定引用（列表项的 id，dmd- 前缀） */
+                lead_entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageDemandLeadDetailEnvelope"];
+                };
+            };
+            /** @description 显式回放工作台（replay_only）：不列出任何运营需求线索，也拒绝核查写入 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_demand_lead_note_api_v1_admin_demand_leads__lead_entity_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 需求线索的稳定引用 */
+                lead_entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageDemandNoteSaveEnvelope"];
+                };
+            };
+            /** @description 显式回放工作台（replay_only）：不列出任何运营需求线索，也拒绝核查写入 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 幂等键已绑定另一种请求内容（idempotency_payload_mismatch） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6863,6 +7817,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManageDemoEnvelope"];
+                };
+            };
+            /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_opportunity_note_api_v1_admin_opportunities__opportunity_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 商机 id（列表项的 id） */
+                opportunity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageOpportunityNoteSaveEnvelope"];
+                };
+            };
+            /** @description 显式回放工作台（replay_only）：不列出任何运营需求线索，也拒绝核查写入 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 路径或资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 幂等键已绑定另一种请求内容（idempotency_payload_mismatch） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 写入请求不是 application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 参数缺失或取值不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 管理未配置或写锁被占用：只读服务不提供管理能力 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_overview_api_v1_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkbenchOverviewEnvelope"];
                 };
             };
             /** @description Host 非本机回环或格式非法；写入另查同源与 CSRF */

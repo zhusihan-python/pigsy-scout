@@ -22,10 +22,13 @@ import {
   type Status,
 } from '@/api'
 import { quoteStatusLabel } from '@/api/real-view'
+import { displayQuestion, materialSourceLine, type BusinessMaterialView, type VerificationNote } from '@/api'
 import { OpportunityProjectRow } from '@/components/opportunity-project-link'
+import { VerificationNoteSection, VerifyPrimaryBar } from '@/components/verification-note'
 import { useDemoContent, useOpportunityAction } from '@/hooks'
 import { withMode } from '@/data-mode'
 import { ErrorCard } from '@/components/data-state'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -146,13 +149,122 @@ function Assessment({ item }: { item: AssessmentItem }) {
   )
 }
 
-/** 管理详情：按记录原样展示，缺失的部分写明原因，不补默认值 */
-export function ManageDetail({ mode, detail }: { mode: DataMode; detail: ManageOpportunityDetail }) {
+/**
+ * I4 复验 · 博主线业务首屏：有可信业务资料时按样稿口径展示——来源（平台 · 发布者 + 人读原文）、
+ * 当前判断、依据（已知事实）、下一步（当前核查问题 + 核查入口）与首屏核查按钮。
+ * 技术 ID、批次与资料清单文件折叠进追溯信息；列表行、详情与核查表单读取同一个问题。
+ */
+function BusinessMaterialBlock({ mode, material, entityId, requestId = entityId, notes }: {
+  mode: DataMode
+  material: BusinessMaterialView
+  entityId: string
+  /** 核查记录提交到哪个商机引用（D1：经归并前的旧引用打开时是地址里的那个）；展示仍用 entityId */
+  requestId?: string
+  notes: VerificationNote[]
+}) {
+  const source = materialSourceLine(material.source)
+  const question = displayQuestion({ material })
+  // 复检：1280×720 视口的核查入口速览条（主按钮 + 问题全文 + 原文主入口）放块顶；
+  // 核查区自身不再重复同名触发按钮（hideTrigger），首屏只有一个核查入口
+  const [openSignal, setOpenSignal] = useState(0)
+  return (
+    <section aria-labelledby="bm-block" className="rounded-md border border-pine/40 bg-pine-soft/30 p-3" data-business-block="true">
+      <h2 id="bm-block" className="sr-only">业务首屏</h2>
+      <VerifyPrimaryBar
+        question={question}
+        original={material.primary_link}
+        onOpen={() => setOpenSignal((s) => s + 1)}
+      />
+      <dl className="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
+        <Field label="来源">{source.platform}{source.publisher && ` · ${source.publisher}`}</Field>
+        {/* 原文主入口在上方速览条；这里不再重复 */}
+      </dl>
+      <Section id="bm-judgment" title="当前判断">
+        <p className="text-[13px]">{material.judgment?.trim() || <Unknown />}</p>
+      </Section>
+      <Section id="bm-basis" title="依据">
+        {material.facts.length === 0 ? (
+          <p className="text-[13px] text-ink-2">暂无已登记的已知事实。</p>
+        ) : (
+          <ul className="list-none pl-0 text-[13px]">
+            {material.facts.map((fact, i) => (
+              <li key={i} className="mt-0.5 whitespace-normal">
+                {fact.text}
+                {fact.url && (
+                  <a href={fact.url} target="_blank" rel="noopener noreferrer nofollow"
+                     className="ml-1 text-pine underline underline-offset-2">查看 ↗</a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+      {question && (
+        <Section id="bm-next" title="下一步">
+          <p className="whitespace-normal text-[13px]">{question}</p>
+          {material.question?.links && material.question.links.length > 0 && (
+            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
+              {material.question.links.map((link) => (
+                <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer nofollow"
+                   className="text-pine underline underline-offset-2 break-all">
+                  {link.label} ↗
+                </a>
+              ))}
+            </p>
+          )}
+        </Section>
+      )}
+      {/* 首屏核查入口：与列表读取同一个问题；保存不触发买家确认、阶段变更或统计。
+          触发按钮由块顶速览条承担（hideTrigger），保存成功后表单收起、速览条仍在 */}
+      <div className="mt-2">
+        <VerificationNoteSection
+          key={`vn-opportunity-${requestId}`}
+          mode={mode}
+          kind="opportunity"
+          entityId={requestId}
+          notes={notes}
+          question={question || undefined}
+          openSignal={openSignal}
+          hideTrigger
+        />
+      </div>
+      <Collapsible>
+        <CollapsibleTrigger className="mt-2 rounded text-[13px] font-medium text-pine underline-offset-2 hover:underline focus-visible:outline-pine">
+          查看追溯信息
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <dl className="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+            <Field label="商机 ID"><span className="break-all">{entityId}</span></Field>
+            <Field label="资料出处"><span className="break-all">{material.basis}</span></Field>
+            <Field label="业务资料清单">
+              <span className="break-all">{material.manifest_file} · sha256 {material.manifest_sha256} · {material.operator} 装载于 {material.recorded_at}</span>
+            </Field>
+          </dl>
+        </CollapsibleContent>
+      </Collapsible>
+    </section>
+  )
+}
+
+/** 管理详情：按记录原样展示，缺失的部分写明原因，不补默认值。
+ *  requestId 是这次读写所用的商机引用（D1：归并前的旧引用仍能打开，服务端解析到规范商机，详情里的 id 是规范引用）；
+ *  展示用 detail.id，核查记录按 requestId 提交，保存后的刷新才落回正在看的那份详情。 */
+export function ManageDetail({ mode, detail, requestId = detail.id }: {
+  mode: DataMode
+  detail: ManageOpportunityDetail
+  requestId?: string
+}) {
   const { screening, validation, progress, assessment, evidence, decisions } = detail
   const isAssessment = (item: AssessmentItem | null): item is AssessmentItem => item !== null
   const assessments = assessment.status === 'ok' ? [assessment.baseline, ...assessment.scenarios].filter(isAssessment) : []
   return (
     <>
+      {/* I4 复验：有可信业务资料时业务首屏在最前（样稿口径）；技术 ID 与记录区块在其后 */}
+      {detail.material && (
+        <div className="mb-3">
+          <BusinessMaterialBlock mode={mode} material={detail.material} entityId={detail.id} requestId={requestId} notes={detail.notes ?? []} />
+        </div>
+      )}
       <p className="text-xs text-ink-2">时间均为北京时间。数据类别：{DATA_ORIGIN_LABEL[detail.data_class] ?? detail.data_class}。</p>
       <dl className={dl}>
         <Field label="编号">{detail.id}</Field>
@@ -336,6 +448,18 @@ export function ManageDetail({ mode, detail }: { mode: DataMode; detail: ManageO
         </Section>
       )}
       {detail.metrics_reason && <p className="rounded-md bg-muted px-3 py-2 text-xs text-ink-2">指标口径：{detail.metrics_reason}</p>}
+      {/* I4 内部核查记录：与采购线（需求线索）同一存储；不触发买家确认、阶段变更或统计。
+          有业务资料时核查区已在业务首屏（避免同一实体出现两张表单） */}
+      {!detail.material && (
+        <div className="mt-3 border-t border-border pt-3">
+          <VerificationNoteSection
+            mode={mode}
+            kind="opportunity"
+            entityId={requestId}
+            notes={detail.notes ?? []}
+          />
+        </div>
+      )}
     </>
   )
 }
@@ -538,6 +662,7 @@ const control = 'h-8 w-full rounded-md border border-input bg-transparent px-2.5
 export function ActionPanel({
   mode,
   detail,
+  requestId = detail.id,
   entry,
   target,
   onClose,
@@ -546,6 +671,8 @@ export function ActionPanel({
 }: {
   mode: DataMode
   detail: ManageOpportunityDetail
+  /** 动作提交到哪个商机引用（D1：经归并前的旧引用打开时是地址里的那个）；缺省就是详情的 id */
+  requestId?: string
   entry: ManageAction
   /** 拖放目标：有值时说明提交后商机移到哪一列 */
   target?: Status
@@ -556,7 +683,7 @@ export function ActionPanel({
   onReload: () => Promise<unknown>
 }) {
   const action = entry.action
-  const submit = useOpportunityAction(mode, detail.id)
+  const submit = useOpportunityAction(mode, requestId)
   const [values, setValues] = useState<Values>(() => defaults(action))
   const [invalid, setInvalid] = useState<string[] | null>(null)
   const [conflict, setConflict] = useState<string | null>(null)

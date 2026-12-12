@@ -29,6 +29,9 @@ from tests.test_pathb_comments import _FakeResponse
 from tests.test_youtube_multiterm import _TermOpener, _channel, _video
 
 REPO = Path(__file__).resolve().parent.parent.parent
+# 回放基准时间：录制样本的截止硬规则须按固定时点评估，否则随真实日期漂移
+# （取值与 tests/test_web_integration.py 的 AT 相同；原因见 LifecycleTest 的路径 A 用例）。
+REPLAY_CLOCK = "2026-12-01T00:00:00Z"
 
 
 def make_admin_config(tmp: Path, *, workbench_db: str = "wb.sqlite", extra: dict | None = None) -> Path:
@@ -289,6 +292,10 @@ class WriteGuardTest(AdminTestCase):
 class LifecycleTest(AdminTestCase):
     """路径 A（采购回放）与路径 B（博主运营输入）创建到运行、条件差异、版本冲突与重试。"""
 
+    # 样本 fixtures/fts-2026-11-30.json 里截止日 2026-12-11（仅日期）的公告，按真实日期评估时会在
+    # 2026-12-10T10:00Z–2026-12-12T12:00Z 落为待核实，2027-01-14T12:00Z 起全部过期。管理接口的运行请求
+    # 只能指定评估时点、不能指定观察时点（只固定前者会得到 0 条），所以在进程内固定回放时钟。
+    @unittest.mock.patch("pigsy_scout.workbench.utc_now", new=lambda: REPLAY_CLOCK)
     def test_path_a_create_run_edit_and_difference(self):
         scout = self.create_scout("A 路径验收", "procurement", "find-tender-replay", enabled=False)
         self.assertEqual(scout["scout_status"], "draft")
@@ -307,6 +314,7 @@ class LifecycleTest(AdminTestCase):
         self.assertEqual(first["trigger_kind"], "manual")
         done = self.srv.run_to_finish(first["run_id"])
         self.assertEqual(done["status"], "succeeded", done)
+        self.assertEqual(done["evaluated_at"], REPLAY_CLOCK)  # 回放时钟已固定：观察时点与评估时点对齐
         v1_outcomes = self.srv.outcomes(done["run_id"])
         self.assertGreater(done["item_count"], 0)
         self.assertEqual(v1_outcomes.get("pass", 0) + v1_outcomes.get("reject", 0), done["item_count"])
@@ -1148,14 +1156,17 @@ class SanitizationAndContractTest(AdminTestCase):
         admin_paths = [p for p in spec["paths"] if p.startswith("/api/v1/admin/")]
         # M4 的 15 个 + M5 商机中心 4 个（列表、详情、动作、Demo 文本）+ M6 资源中心 4 个（集合、详情、联系、报价）
         # + M7 项目管理 3 个（列表、详情、动作）+ M8 工作台数据分析 1 个（只读）+ M9 系统设置 3 个（设置摘要、来源集合、来源详情）
-        self.assertEqual(len(admin_paths), 30)
+        # + 工作台概览 1 个（只读；已配置工作台、未配置冻结报告时首页选用）
+        # + I4 采购线 3 个（需求线索列表、详情、核查记录）+ 商机内部核查记录 1 个
+        self.assertEqual(len(admin_paths), 35)
         m3_paths = [p for p in spec["paths"] if not p.startswith("/api/v1/admin/")]
         self.assertEqual(sorted(m3_paths), [
             "/api/v1/health", "/api/v1/metrics", "/api/v1/opportunities",
             "/api/v1/opportunities/{opportunity_id}", "/api/v1/overview", "/api/v1/scouts"])
         write_ops = [f"{m} {p}" for p in admin_paths for m in spec["paths"][p] if m in ("post", "put")]
         # M4 的 9 个 + M5 的商机动作提交 + M6 的建档、编辑、联系记录追加、报价关联 + M7 的项目动作提交 + M9 的来源新建与编辑
-        self.assertEqual(len(write_ops), 17)
+        # + I4 的两条核查记录写入口（需求线索与商机各一个）
+        self.assertEqual(len(write_ops), 19)
 
 
 class BackgroundLoopTest(unittest.TestCase):
@@ -1187,7 +1198,8 @@ class BackgroundLoopTest(unittest.TestCase):
                 executed = None
                 while time.monotonic() < deadline:
                     items = srv.req("GET", f"/api/v1/admin/scouts/{scout_id}/schedule/runs")[1]["data"]["items"]
-                    if items:
+                    # 计划运行记录先以 running 落库，执行完才改成终态：读到 running 说明还在执行，等到终态再断言
+                    if items and items[0]["status"] != "running":
                         executed = items[0]
                         break
                     time.sleep(0.2)
