@@ -380,7 +380,8 @@ def _as_utc(now: datetime | None) -> datetime:
 
 def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
     """按批次从库里复算。买家确认只认 buyer_confirmation 记录，通过验证只认 buyer_advance 记录；
-    回执表的外发记录两者都不算。确认率只在观察期（首次发现起 14 天）已满的线索上才有分母。"""
+    回执表的外发记录两者都不算。两项都按线索去重：同一条线索的多张回执只计一次；跨批的同名线索各批独立。
+    确认率只在观察期（首次发现起 14 天）已满的线索上才有分母。"""
 
     meta = conn.execute("SELECT * FROM demand_batches WHERE batch_id = ?", (batch_id,)).fetchone()
     leads = conn.execute("SELECT lead_id FROM demand_leads WHERE batch_id = ?", (batch_id,)).fetchall()
@@ -388,6 +389,8 @@ def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
         "SELECT lead_id, direction FROM demand_receipts WHERE batch_id = ?", (batch_id,)).fetchall()
     evidence = conn.execute("SELECT count(*) FROM demand_evidence WHERE batch_id = ?", (batch_id,)).fetchone()[0]
     outbound = [r["lead_id"] for r in receipts if r["direction"] == "outbound"]
+    confirmed = {r["lead_id"] for r in receipts if r["direction"] == "buyer_confirmation"}
+    advanced = {r["lead_id"] for r in receipts if r["direction"] == "buyer_advance"}
     boundary = maturity_boundary(meta["first_discovered_at"])
     matured = len(leads) if _as_utc(as_of) >= boundary else 0
     return {
@@ -406,8 +409,8 @@ def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
         "evidence": evidence,
         "receipts": len(outbound),
         "contacted_leads": len(set(outbound)),
-        "buyer_confirmed": sum(1 for r in receipts if r["direction"] == "buyer_confirmation"),
-        "validated": sum(1 for r in receipts if r["direction"] == "buyer_advance"),
+        "buyer_confirmed": len(confirmed),
+        "validated": len(advanced),
     }
 
 

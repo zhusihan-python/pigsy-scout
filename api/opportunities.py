@@ -856,7 +856,12 @@ class OpportunityCenter:
         return [snap.tasks[tid] for tid in self._task_ids(row) if tid in snap.tasks]
 
     def _progress(self, snap: _Snapshot, row: dict, discovery: dict, tasks: list[dict], evidence_count: int):
-        """两项核心指标的逐条复算，直接用 metrics._evaluate_lead，不另写口径。"""
+        """两项核心指标的逐条复算，直接用 metrics._evaluate_lead，不另写口径。
+
+        事件先按领域层的可见性规则（webfollow._derive_task_at，与状态、批次复盘同一条）过滤：发生时刻与
+        记录时刻都不晚于读取时点（含边界）才纳入，晚录的事件到之后的时点才出现。任务状态、时间线与版本是
+        实时读数，不在这里过滤。
+        """
 
         quote_hours = tasks[0]["quote_deadline_hours"] if tasks else self.DEFAULT_QUOTE_HOURS
         lead = {
@@ -865,7 +870,8 @@ class OpportunityCenter:
             "config_version": discovery["version_tag"], "first_pooled_at": row["first_pooled_at"],
             "business_at": None, "evidence_count": evidence_count, "evidence_sha256": None,
         }
-        events_by_task = {task["task_id"]: snap.events.get(task["task_id"], []) for task in tasks}
+        events_by_task = {task["task_id"]: webfollow._derive_task_at(
+            task, snap.events.get(task["task_id"], []), snap.as_of)[1] for task in tasks}
         detail = metrics._evaluate_lead(lead, events_by_task, metrics._parse(snap.as_of),
                                         self.OBSERVATION_HOURS, int(quote_hours))
         progress = {
