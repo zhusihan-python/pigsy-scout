@@ -15,6 +15,9 @@
   换了内容（包括换光 lead_id）一律拒绝，要改内容请另建 batch_id。
 - 导入绑定实际运行中的普通工作台：由持有该工作台的服务进程执行，显式 --replay 的服务拒绝导入并
   不列出任何运营线索。普通服务因 data/ 缺历史批次而自动回退展示样本，不影响运营线索的展示与导入。
+- 模拟与运营强制隔离：合成样例显式标 data_class=simulated，只能经 simulate 命令进它自己新建的隔离模拟库
+  （库内有持久的类别标记）。运营入口按内容拒绝模拟样例与旧版错标样例（保留标记、保留域名），与文件名、
+  路径无关；普通服务对模拟库的需求页与需求写入一律拒绝。判定集中在 guard_operational_read 与 _admit。
 - 导入不发任何网络请求；对外联系不由本模块执行。
 """
 
@@ -30,6 +33,7 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
+import tempfile
 from urllib import error as urlerror
 from urllib import request as urlrequest
 from urllib.parse import urlencode, urlsplit
@@ -67,12 +71,29 @@ BASIS_BADGE = {"当日实页": "green", "上周索引快照": "amber", "两周�
                "当日索引": "amber", "原厂文档": "blue", "原厂产品页": "blue", "商品图片": "grey",
                "渠道政策页": "grey", "渠道商品页": "grey"}
 WORKBENCH_TABLES = ("sources", "scouts", "scout_versions", "runs")
+OPERATIONAL, SIMULATED = "operational", "simulated"
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+DEMO_ROOT = PROJECT_DIR / "fixtures" / "web-demo"
+# 合成样例的保留标记（DEMAND-PILOT.md「运营数据与合成数据」）。旧版合成报价样例曾标成 operational 入库，入口
+# 拦不住；现在按内容识别这三处，与文件名、路径无关：改名、复制、挪目录照样拒绝。
+SYNTHETIC_MARKERS = ("【合成示例·非真实】", "合成示例（模拟数据", "quote-sample.example.invalid")
+# 模拟库的持久类别标记：只有模拟库有这张表，且只写得进 simulated。没有这张表的库（含全部旧库）都是运营库，
+# 旧库不迁移。
+CLASS_TABLE = "demand_store_class"
+CLASS_SCHEMA = f"""CREATE TABLE IF NOT EXISTS {CLASS_TABLE} (
+    singleton  INTEGER PRIMARY KEY CHECK (singleton = 1),
+    data_class TEXT NOT NULL CHECK (data_class = '{SIMULATED}')
+)"""
+# 库里可能留下保留标记的位置：清单的批次字段与线索、供应证据的链接、回执、证据事件的载荷
+MARKER_COLUMNS = (("demand_batches", "title"), ("demand_batches", "record_source"), ("demand_leads", "data_json"),
+                  ("demand_evidence", "url"), ("demand_receipts", "url"), ("demand_receipts", "body"),
+                  ("demand_lead_events", "payload"))
 
-SCHEMA_STATEMENTS = (
+TABLE_STATEMENTS = (
     """CREATE TABLE IF NOT EXISTS demand_batches (
     batch_id             TEXT PRIMARY KEY,
     title                TEXT NOT NULL,
-    data_class           TEXT NOT NULL CHECK (data_class = 'operational'),
+    data_class           TEXT NOT NULL CHECK (data_class = '{data_class}'),
     record_source        TEXT NOT NULL,
     first_discovered_at  TEXT NOT NULL,
     quote_deadline_hours INTEGER NOT NULL,
@@ -116,8 +137,15 @@ SCHEMA_STATEMENTS = (
 )
 
 
+def schema_statements(data_class: str) -> tuple[str, ...]:
+    """建需求表的语句。批次表的类别约束按库的类别钉死：运营库只收 operational，模拟库只收 simulated，
+    混用在库这一层就写不进去。旧库的表已存在，IF NOT EXISTS 是空操作，不迁移。"""
+
+    return (TABLE_STATEMENTS[0].format(data_class=data_class), *TABLE_STATEMENTS[1:])
+
+
 class DemandPilotError(Exception):
-    """清单不合法、目标不是可写的普通工作台，或同批次内容已变 / 原帖撞键。"""
+    """清单不合法、目标不是可写的普通工作台、同批次内容已变 / 原帖撞键，或模拟与运营混用。"""
 
 
 def e(value) -> str:
@@ -195,8 +223,33 @@ def _validate_receipt(r, where: str) -> None:
         raise DemandPilotError(f"{where}.result 必须是字符串")
 
 
-def load_batch(path=DATA_FILE) -> tuple[dict, str]:
-    """读取并整体校验清单（含页面渲染要读的每个字段）；返回 (清单, 文件 sha256)。不合格即抛错，不碰库。"""
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+def synthetic_marker(data) -> str | None:
+    """整份数据里任何位置的字符串带保留标记时返回该标记（域名不分大小写），否则 None。
+    按内容识别，不看文件名或路径。"""
+
+    for text in _strings(data):
+        folded = text.lower()
+        hit = next((marker for marker in SYNTHETIC_MARKERS if marker.lower() in folded), None)
+        if hit is not None:
+            return hit
+    return None
+
+
+def load_batch(path=DATA_FILE, *, simulation: bool = False) -> tuple[dict, str]:
+    """读取并整体校验清单（含页面渲染要读的每个字段）；返回 (清单, 文件 sha256)。不合格即抛错，不碰库。
+    simulation=True 是 simulate 命令的模拟入口，只收 data_class=simulated 的清单；缺省是运营入口，只收
+    operational，且不得带合成样例的保留标记（旧版合成报价样例曾错标为 operational）。"""
 
     raw = Path(path).read_bytes()
     try:
@@ -205,8 +258,14 @@ def load_batch(path=DATA_FILE) -> tuple[dict, str]:
         raise DemandPilotError(f"清单不是合法 JSON：{exc}") from None
     for key in ("batch_id", "title", "data_class", "record_source", "recorded_at"):
         _text(data.get(key), f"清单 {key}")
-    if data["data_class"] != "operational":
-        raise DemandPilotError(f"清单 data_class 必须为 operational，现为 {data['data_class']!r}")
+    wanted = SIMULATED if simulation else OPERATIONAL
+    if data["data_class"] != wanted:
+        raise DemandPilotError(f"清单 data_class 必须为 {wanted}，现为 {data['data_class']!r}"
+                               + ("：运营清单只能进运营库" if simulation else "：合成样例只能经 simulate 命令进模拟库"))
+    marker = None if simulation else synthetic_marker(data)
+    if marker is not None:
+        raise DemandPilotError(f"清单标为 operational，却带合成样例的保留标记 {marker!r}："
+                               "合成样例必须显式标为 simulated，只能进模拟库")
     if not re.fullmatch(ID_RE, data["batch_id"]):
         raise DemandPilotError(f"batch_id 只能用小写字母、数字和连字符：{data['batch_id']!r}")
     if not isinstance(data["leads"], list):
@@ -297,11 +356,92 @@ def _guard_workbench_db(db_path: Path, conn) -> None:
         raise DemandPilotError(f"{db_path.name} 不是已初始化的工作台库（缺 {', '.join(missing)}）")
 
 
-def import_batch(db_path, data_file=DATA_FILE, *, now: datetime | None = None) -> dict:
-    """幂等导入：同一清单重复执行不增加批次、线索、证据或回执。整批一个事务，失败整批回滚。"""
+def _table_exists(conn, name: str) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
+def store_class(conn) -> str | None:
+    """库的持久类别，只读。没有类别表的库（包括全部旧库）是运营库，返回 None。有表的只认一种模样：
+    恰好一行、singleton = 1、simulated；其余（空表、多行、别的值、表结构不对）都抛错，不默认放行。"""
+
+    if not _table_exists(conn, CLASS_TABLE):
+        return None
+    try:
+        rows = conn.execute(f"SELECT singleton, data_class FROM {CLASS_TABLE}").fetchall()
+    except sqlite3.Error as exc:
+        raise DemandPilotError(f"本库的类别标记表 {CLASS_TABLE} 异常，既不当运营库读，也不当模拟库用：{exc}") from None
+    if len(rows) != 1 or tuple(rows[0]) != (1, SIMULATED):
+        raise DemandPilotError(f"本库的类别标记表 {CLASS_TABLE} 异常（应恰好一行 simulated），"
+                               "既不当运营库读，也不当模拟库用")
+    return SIMULATED
+
+
+def guard_operational_read(conn) -> None:
+    """只读检查这个库能不能当运营库读，供各读模型复用：只发 SELECT，不建表、不写库。
+    模拟库、含旧版错标合成报价样例的库抛 DemandPilotError；普通库、旧库、空库放行。"""
+
+    if store_class(conn) == SIMULATED:
+        raise DemandPilotError("本库是模拟库（simulated）：合成样例只在 simulate 命令中打开，"
+                               "普通工作台不读也不写，不提供运营读数")
+    if not _table_exists(conn, "demand_batches"):
+        return
+    found = [r[0] for r in conn.execute(
+        "SELECT batch_id FROM demand_batches WHERE data_class <> ?", (OPERATIONAL,))]
+    patterns = [f"%{marker}%" for marker in SYNTHETIC_MARKERS]
+    for table, column in MARKER_COLUMNS:
+        if _table_exists(conn, table):
+            like = " OR ".join([f"{column} LIKE ?"] * len(SYNTHETIC_MARKERS))
+            found += [r[0] for r in conn.execute(f"SELECT batch_id FROM {table} WHERE {like}", patterns)]
+    if found:
+        raise DemandPilotError(f"本库含旧版错标的合成报价样例（批次 {'、'.join(sorted(set(found)))}）："
+                               "合成数据不得进入运营读数")
+
+
+def _admit(conn, *, simulation: bool) -> None:
+    """需求页、需求读取与需求写入共用的准入：入口必须与库的持久类别一致。simulate 只开模拟库，
+    普通入口只开运营库（含旧库），谁也开不了对方的库。"""
+
+    if simulation:
+        if store_class(conn) != SIMULATED:
+            raise DemandPilotError("本库不是模拟库：simulate 只打开它自己创建并标为 simulated 的隔离库，不打开运营库")
+    else:
+        guard_operational_read(conn)
+
+
+def create_simulated_db(path=None) -> Path:
+    """模拟入口专用：新建一个全新的空库并标为 simulated，或重开一个已标为 simulated 的库（重启）。
+    不给 path 时在项目目录之外新建私有临时目录。其余一律拒绝：运营库、未标记的库、项目目录内的路径。
+    「库里还没有任何表」这个判断放在拿到写锁的同一个事务里：并发时别的进程抢先把这个库初始化成了
+    运营库，这里只会拒绝，不会给它盖上模拟标记。"""
+
+    db_path = (Path(path).resolve() if path
+               else Path(tempfile.mkdtemp(prefix="pigsy-demand-simulated.")).resolve() / "workbench.sqlite")
+    if _inside(db_path, PROJECT_DIR):
+        raise DemandPilotError(f"模拟库必须放在项目目录之外，不能放进 {PROJECT_DIR}：{db_path}")
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with contextlib.closing(_connect(db_path)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'").fetchone():
+                # 库里已经有表（含并发时刚被别的进程初始化的运营库）：只认已标为 simulated 的模拟库
+                _admit(conn, simulation=True)
+            else:
+                conn.execute(CLASS_SCHEMA)
+                conn.execute(f"INSERT INTO {CLASS_TABLE} (singleton, data_class) VALUES (1, ?)", (SIMULATED,))
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    return db_path
+
+
+def import_batch(db_path, data_file=DATA_FILE, *, now: datetime | None = None, simulation: bool = False) -> dict:
+    """幂等导入：同一清单重复执行不增加批次、线索、证据或回执。整批一个事务，失败整批回滚。
+    simulation=True 是 simulate 命令的模拟入口：只收 simulated 清单，只写模拟库；缺省是运营入口。
+    入口、清单、库三者类别不一致即拒绝，库不动。"""
 
     db_path = Path(db_path).resolve()
-    data, file_sha = load_batch(data_file)
+    data, file_sha = load_batch(data_file, simulation=simulation)
     batch_id = data["batch_id"]
     now_text = _utc(now or datetime.now(timezone.utc))
     file_path = str(Path(data_file).resolve())
@@ -311,7 +451,8 @@ def import_batch(db_path, data_file=DATA_FILE, *, now: datetime | None = None) -
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("BEGIN IMMEDIATE")
         try:
-            for statement in SCHEMA_STATEMENTS:
+            _admit(conn, simulation=simulation)
+            for statement in schema_statements(data["data_class"]):
                 conn.execute(statement)
             frozen = conn.execute(
                 "SELECT file_sha256 FROM demand_batches WHERE batch_id = ?", (batch_id,)).fetchone()
@@ -376,12 +517,27 @@ def import_batch(db_path, data_file=DATA_FILE, *, now: datetime | None = None) -
     return state
 
 
-def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None) -> dict:
+def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None, simulation: bool = False) -> dict:
     """把一份证据文件追加到已有批次的线索上（规则见 demand_evidence）。幂等：同一文件重复执行不增加事件
-    或回执。录入时刻取 now（缺省为当前时刻），文件里给不了。整份文件一个事务，失败整份回滚。"""
+    或回执。录入时刻取 now（缺省为当前时刻），文件里给不了。整份文件一个事务，失败整份回滚。
+    simulation=True 是 simulate 命令的模拟入口，只收 simulated 事件；缺省是运营入口，只收 operational
+    且不得带合成样例的保留标记。入口与库的持久类别不一致即拒绝，库不动。"""
 
     db_path = Path(db_path).resolve()
     evidence = demand_evidence.load_evidence(evidence_file)
+    foreign = sorted({event["data_class"] for event in evidence["events"]} - {SIMULATED if simulation else OPERATIONAL})
+    # 两处都是证据文件自身的问题，沿用 demand_evidence 的异常类型（既有测试与路由都按它捕获）
+    if foreign:
+        # 文件级校验先于开库（不合格的文件不碰库），所以这里只陈述入口的规则，不断言对方是什么库
+        raise demand_evidence.DemandEvidenceError(
+            f"证据文件带 {'、'.join(foreign)} 的事件："
+            f"{'模拟入口只收 simulated' if simulation else '普通入口只收 operational'} 的证据文件，"
+            "模拟与运营数据不得混用")
+    marker = None if simulation else synthetic_marker(evidence)
+    if marker is not None:
+        raise demand_evidence.DemandEvidenceError(
+            f"证据文件标为 operational，却带合成样例的保留标记 {marker!r}："
+            "合成样例必须显式标为 simulated，只能进模拟库")
     # 录入时刻、批次读数与合计共用同一个时点
     moment = now or datetime.now(timezone.utc)
     recorded_at = _utc(moment)
@@ -390,6 +546,7 @@ def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("BEGIN IMMEDIATE")
         try:
+            _admit(conn, simulation=simulation)
             actions = demand_evidence.append_events(conn, evidence, recorded_at=recorded_at)
             state = summarise(conn, evidence["batch_id"], as_of=moment)
             all_batches = totals(conn, as_of=moment)
@@ -442,6 +599,7 @@ def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
         receipts, events, hours=meta["quote_deadline_hours"], as_of=at)
     return {
         "batch_id": batch_id,
+        "data_class": meta["data_class"],
         "title": meta["title"],
         "first_discovered_at": meta["first_discovered_at"],
         "observation_days": OBSERVATION_DAYS,
@@ -475,12 +633,18 @@ def totals(conn, *, as_of: datetime | None = None) -> dict:
     return {"batches": len(states), **{key: sum(s[key] for s in states) for key in keys}, "quote_rate": quote}
 
 
-def list_states(db_path, *, as_of: datetime | None = None) -> list[dict]:
+def list_states(db_path, *, as_of: datetime | None = None, simulation: bool = False) -> list[dict]:
+    """simulation=True 是 simulate 命令的模拟入口，只读模拟库；缺省是运营读取，模拟库与含旧版错标样例的库
+    都在 guard_operational_read 处被拒。没有需求表的库（从未导入）为空。"""
+
     db_path = Path(db_path)
     if not db_path.is_file():
+        if simulation:
+            raise DemandPilotError(f"本库不是模拟库：{db_path.name} 不存在")
         return []
     with contextlib.closing(_connect(db_path)) as conn:
-        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'demand_batches'").fetchone():
+        _admit(conn, simulation=simulation)
+        if not _table_exists(conn, "demand_batches"):
             return []
         at = _as_utc(as_of)
         return [summarise(conn, row["batch_id"], as_of=at) for row in
@@ -537,17 +701,33 @@ def _lead_rows(conn, batch_id: str) -> str:
     return "".join(rows)
 
 
-def render_index(db_path, sourcebar_html: str = "") -> str:
-    states = list_states(db_path)
+def _class_badge(simulated: bool) -> str:
+    """页头的库类别标识：模拟库如实写模拟数据，不冒充真实运营记录。"""
+
+    if simulated:
+        return badge("模拟数据 · simulated · 合成样例，非真实运营记录", "amber")
+    return badge("真实运营记录 · 只记录不推进", "green")
+
+
+def render_index(db_path, sourcebar_html: str = "", *, simulation: bool = False) -> str:
+    states = list_states(db_path, simulation=simulation)
+    heading = "需求线索 · 模拟批次" if simulation else "需求线索 · 运营批次"
     body = [
-        '<div class="page-head"><h1>需求线索 · 运营批次</h1>'
-        f'{badge("真实运营记录 · 只记录不推进", "green")}</div>',
+        f'<div class="page-head"><h1>{heading}</h1>{_class_badge(simulation)}</div>',
         '<div class="notice notice-warn"><strong>本页只展示已记录的需求、供应证据和我方已发布的外联回帖。</strong>'
         '工作台不执行任何对外联系；付款人未知，账号对话、渠道供货和供应商信息都不构成买家确认，'
         '导入不建询价任务、不记验证事件，也没有粗排 / 精排成绩。同一原帖只按来源 + 原帖计一次。</div>',
     ]
+    if simulation:
+        body.append('<div class="notice notice-warn"><strong>本库是隔离的模拟库，全部是合成样例（simulated），'
+                    '不是真实运营记录。</strong>只在 simulate 命令中打开，不提供运营读数：'
+                    '合成样例进不了运营库，运营数据也进不了本库。</div>')
     if not states:
         body.append('<div class="card"><p>当前工作台库尚未导入需求线索批次。清单先整体校验，整批导入，可重复执行：</p>'
+                    '<pre class="raw">python3 -m pigsy_scout.demand_pilot import --url http://127.0.0.1:&lt;端口&gt; --data-file &lt;清单&gt;</pre>'
+                    '<p class="sub">导入由本模拟服务执行，只收 data_class=simulated 的清单与证据。</p></div>'
+                    if simulation else
+                    '<div class="card"><p>当前工作台库尚未导入需求线索批次。清单先整体校验，整批导入，可重复执行：</p>'
                     '<pre class="raw">python3 -m pigsy_scout.demand_pilot import --url http://127.0.0.1:&lt;端口&gt; --data-file &lt;清单&gt;</pre>'
                     '<p class="sub">导入由运行中的普通工作台执行；显式 --replay 的服务拒绝导入。</p></div>')
     else:
@@ -580,20 +760,22 @@ def render_index(db_path, sourcebar_html: str = "") -> str:
                         f"<td>{_confirm_cell(s)}</td>"
                         f'<td class="num">{s["validated"]}</td></tr>'
                         for s in states) + "</tbody></table></div>")
-    return _shell("需求线索 · 运营批次", "".join(body), sourcebar_html)
+    return _shell(heading, "".join(body), sourcebar_html)
 
 
-def render_batch(db_path, batch_id: str, sourcebar_html: str = "") -> str:
+def render_batch(db_path, batch_id: str, sourcebar_html: str = "", *, simulation: bool = False) -> str:
     db_path = Path(db_path)
     state, rows = None, ""
     if db_path.is_file():
         with contextlib.closing(_connect(db_path)) as conn:
-            if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'demand_batches'").fetchone():
+            _admit(conn, simulation=simulation)
+            if _table_exists(conn, "demand_batches"):
                 if conn.execute("SELECT 1 FROM demand_batches WHERE batch_id = ?", (batch_id,)).fetchone():
                     state = summarise(conn, batch_id)
                     rows = _lead_rows(conn, batch_id)
     if state is None:
         return ""
+    simulated = state["data_class"] == SIMULATED
     pairs = (
         ("标题", e(state["title"])),
         ("首次发现（北京时间）", f'<span class="mono">{e(state["first_discovered_at"])}</span>（取批次记录，不按原帖发布时间）'),
@@ -603,14 +785,17 @@ def render_batch(db_path, batch_id: str, sourcebar_html: str = "") -> str:
         ("买家确认", _confirm_cell(state)),
         ("报价窗", _quote_window(state)),
         ("清单指纹 sha256", f'<span class="mono">{e(state["file_sha256"])}</span>'),
-        ("数据属性", badge("operational · 真实运营记录", "green")),
+        ("数据属性", badge("simulated · 模拟数据（合成样例）", "amber") if simulated
+         else badge("operational · 真实运营记录", "green")),
         ("计数", f'线索 {state["leads"]} · 供应证据 {state["evidence"]} · 我方外发回执 {state["receipts"]}'
                  f' · 买家确认 {state["buyer_confirmed"]} · 通过验证 {state["validated"]}'),
     )
     body = (
-        f'<div class="page-head"><h1>{e(batch_id)}</h1>{badge("真实运营记录 · 只记录不推进", "green")}'
+        f'<div class="page-head"><h1>{e(batch_id)}</h1>{_class_badge(simulated)}'
         f'<div class="crumbs"><a href="{BATCH_ROUTE}">需求线索</a> / {e(batch_id)}</div></div>'
-        '<div class="notice notice-warn">回执是我方发出的联系，不是买家回复，不计买家确认或通过验证。</div>'
+        + ('<div class="notice notice-warn">模拟批次：本批是合成样例（simulated），只用于演示与回归，'
+           '不计入任何运营读数。</div>' if simulated else "")
+        + '<div class="notice notice-warn">回执是我方发出的联系，不是买家回复，不计买家确认或通过验证。</div>'
         '<div class="card">' + '<dl class="kv">' + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in pairs) + "</dl></div>"
         '<div class="card"><div class="card-head"><h2>线索</h2><span class="sub">按「来源 + 原帖」去重，一帖一条</span></div>'
         '<table><thead><tr><th>线索</th><th>完整料号</th><th>状态</th><th>供应证据</th><th>我方外发回执</th>'
@@ -660,14 +845,15 @@ def _buyer_evidence(receipts, events) -> str:
     return "".join(html for _, _, html in sorted(items, key=lambda item: item[:2]))
 
 
-def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = "") -> str:
+def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = "", *, simulation: bool = False) -> str:
     db_path = Path(db_path)
     row, receipts, events = None, [], []
     if db_path.is_file():
         with contextlib.closing(_connect(db_path)) as conn:
-            if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'demand_leads'").fetchone():
+            _admit(conn, simulation=simulation)
+            if _table_exists(conn, "demand_leads"):
                 row = conn.execute(
-                    "SELECT b.first_discovered_at, b.quote_deadline_hours FROM demand_batches b"
+                    "SELECT b.first_discovered_at, b.quote_deadline_hours, b.data_class FROM demand_batches b"
                     " JOIN demand_leads l ON l.batch_id = b.batch_id WHERE l.batch_id = ? AND l.lead_id = ?",
                     (batch_id, lead_id)).fetchone()
                 if row is not None:
@@ -725,7 +911,8 @@ def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = ""
     body = (
         f'<div class="page-head"><h1>{e(lead["title"])}</h1>'
         f'{badge(STATUS_LABELS[lead["status"]], STATUS_BADGE[lead["status"]])}'
-        f'<div class="crumbs"><a href="{BATCH_ROUTE}">需求线索</a> / '
+        + (_class_badge(True) if row["data_class"] == SIMULATED else "")
+        + f'<div class="crumbs"><a href="{BATCH_ROUTE}">需求线索</a> / '
         f'<a href="{BATCH_ROUTE}/{e(batch_id)}">{e(batch_id)}</a> / {e(lead_id)}</div></div>'
         '<div class="card">' + '<dl class="kv">' + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in pairs) + "</dl></div>"
         f'<div class="card"><div class="card-head"><h2>原帖与需求</h2></div><p class="wrap">{e(lead["post_summary"])}</p>'
@@ -789,12 +976,12 @@ def _importable(wb, file, what: str) -> Path:
     return path
 
 
-def import_on_workbench(wb, data_file) -> dict:
-    return import_batch(wb.db_path, _importable(wb, data_file, "清单"))
+def import_on_workbench(wb, data_file, *, simulation: bool = False) -> dict:
+    return import_batch(wb.db_path, _importable(wb, data_file, "清单"), simulation=simulation)
 
 
-def import_evidence_on_workbench(wb, evidence_file) -> dict:
-    return import_lead_evidence(wb.db_path, _importable(wb, evidence_file, "证据文件"))
+def import_evidence_on_workbench(wb, evidence_file, *, simulation: bool = False) -> dict:
+    return import_lead_evidence(wb.db_path, _importable(wb, evidence_file, "证据文件"), simulation=simulation)
 
 
 def _inside(path: Path, root: Path) -> bool:
@@ -817,24 +1004,42 @@ def _mount(app) -> None:
     # 那只影响历史批次页面，不影响运营线索的展示与导入。
     replay = bool(getattr(wb, "replay_only", False))
 
+    def simulation(app_) -> bool:
+        # 只有 simulate 命令给自己的服务置 demand_simulation。普通服务没有这个标记：模拟库的需求页与
+        # 需求写入在普通服务里一律拒绝，哪怕它的 --workbench-db 指向模拟库。
+        return bool(getattr(app_, "demand_simulation", False))
+
+    def refused(app_, exc: DemandPilotError, as_json: bool) -> tuple:
+        """需求页的拒绝（HTTP 409）：模拟库、含旧版错标样例的库都不提供运营读数，页面如实说明。"""
+
+        if as_json:
+            return _json(409, {"ok": False, "error": str(exc)})
+        body = (f'<div class="page-head"><h1>需求线索</h1>{badge("不提供运营读数", "amber")}</div>'
+                f'<div class="notice notice-warn"><strong>本工作台库的需求线索不可用。</strong>{e(exc)}</div>')
+        return 409, "text/html; charset=utf-8", _shell("需求线索 · 不可用", body, app_._sourcebar_html()).encode("utf-8")
+
     def guarded(page):
         def handler(app_, args, query, form):
             if replay:
                 return _replay_notice(app_._sourcebar_html())
-            result = page(app_, args, query)
+            try:
+                result = page(app_, args, query, simulation(app_))
+            except DemandPilotError as exc:
+                return refused(app_, exc, (query.get("format") or [""])[0] == "json")
             return result if isinstance(result, tuple) else _page_or_404(result)
         return handler
 
-    def index(app_, args, query):
-        if (query.get("format") or [""])[0] == "json":
-            return _json(200, {"batches": list_states(wb.db_path)})
-        return render_index(wb.db_path, app_._sourcebar_html())
+    def index(app_, args, query, simulated):
+        if (query.get("format") or [""])[0] != "json":
+            return render_index(wb.db_path, app_._sourcebar_html(), simulation=simulated)
+        states = list_states(wb.db_path, simulation=simulated)
+        return _json(200, {"data_class": SIMULATED, "batches": states} if simulated else {"batches": states})
 
-    def batch(app_, args, query):
-        return render_batch(wb.db_path, args[0], app_._sourcebar_html())
+    def batch(app_, args, query, simulated):
+        return render_batch(wb.db_path, args[0], app_._sourcebar_html(), simulation=simulated)
 
-    def detail(app_, args, query):
-        return render_detail(wb.db_path, args[0], args[1], app_._sourcebar_html())
+    def detail(app_, args, query, simulated):
+        return render_detail(wb.db_path, args[0], args[1], app_._sourcebar_html(), simulation=simulated)
 
     def do_import(app_, args, query, form):
         files = (form or {}).get("data_file") or []
@@ -843,7 +1048,7 @@ def _mount(app) -> None:
                 raise DemandPilotError("本服务以 --replay 显式启动，是回放隔离库，不导入真实运营记录")
             if len(files) != 1 or not files[0].strip():
                 raise DemandPilotError("需要且只需要一个 data_file")
-            return _json(200, import_on_workbench(wb, files[0]))
+            return _json(200, import_on_workbench(wb, files[0], simulation=simulation(app_)))
         except (DemandPilotError, OSError, ValueError, sqlite3.Error) as exc:
             return _json(409, {"ok": False, "error": str(exc)})
 
@@ -854,7 +1059,7 @@ def _mount(app) -> None:
                 raise DemandPilotError("本服务以 --replay 显式启动，是回放隔离库，不导入真实运营记录")
             if len(files) != 1 or not files[0].strip():
                 raise DemandPilotError("需要且只需要一个 evidence_file")
-            return _json(200, import_evidence_on_workbench(wb, files[0]))
+            return _json(200, import_evidence_on_workbench(wb, files[0], simulation=simulation(app_)))
         except (DemandPilotError, demand_evidence.DemandEvidenceError, OSError, ValueError,
                 sqlite3.Error) as exc:
             return _json(409, {"ok": False, "error": str(exc)})
@@ -899,13 +1104,53 @@ def _call(url: str, command: str, data_file: str | None, evidence_file: str | No
         raise DemandPilotError(f"连不上 {base}：{exc.reason}（请先启动普通服务，不带 --replay）") from None
 
 
+def simulate(*, workbench_db=None, port: int = 0) -> int:
+    """模拟入口：全新（或重启时重开的）隔离模拟库，加一个标成模拟入口的工作台服务，前台运行到 Ctrl-C。
+    历史批次只用演示样本；只监听本机回环。"""
+
+    from . import web, workbench
+
+    db_path = create_simulated_db(workbench_db)
+    try:
+        server, _store = web.open_server(port, PROJECT_DIR, root=DEMO_ROOT, workbench_db=db_path)
+    except (web.WebStoreError, workbench.WorkbenchError) as exc:
+        raise DemandPilotError(str(exc)) from None
+    # 只有本进程置这个标记：模拟库的需求页与需求写入只在这里开放
+    server.app.demand_simulation = True
+    host, bound = server.server_address[:2]
+    print(f"需求模拟 · 隔离的模拟库（simulated，全部是合成样例，不是运营记录）：{db_path}", flush=True)
+    print(f"需求线索：http://{host}:{bound}/demand-pilot · 历史批次用演示样本 · 停服务按 Ctrl-C", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python3 -m pigsy_scout.demand_pilot", description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("import", "import-evidence", "status"))
-    parser.add_argument("--url", required=True, help="运行中的普通工作台，如 http://127.0.0.1:8893")
+    parser.add_argument("command", choices=("import", "import-evidence", "status", "simulate"))
+    parser.add_argument("--url", help="运行中的工作台，如 http://127.0.0.1:8893（simulate 以外的命令必填）")
     parser.add_argument("--data-file", default=str(DATA_FILE), help="批次清单 JSON（项目目录内）")
     parser.add_argument("--evidence-file", help="买家证据 JSON（项目目录内；import-evidence 必填）")
+    parser.add_argument("--workbench-db", dest="workbench_db",
+                        help="simulate：新建或重开的模拟库路径，须在项目目录之外；不给则自动新建一次性临时库")
+    parser.add_argument("--port", type=int, default=0, help="simulate：监听端口，缺省自动挑空闲端口")
     args = parser.parse_args(argv)
+    if args.command == "simulate":
+        if args.url or args.evidence_file:
+            parser.error("simulate 自己启动服务，不接受 --url 或 --evidence-file")
+        try:
+            return simulate(workbench_db=args.workbench_db, port=args.port)
+        except (DemandPilotError, OSError, ValueError, sqlite3.Error) as exc:
+            print(f"错误：{exc}", file=sys.stderr, flush=True)
+            return 2
+    if not args.url:
+        parser.error(f"{args.command} 需要 --url")
+    if args.workbench_db:
+        parser.error("--workbench-db 只用于 simulate")
     if args.command == "import-evidence" and not args.evidence_file:
         parser.error("import-evidence 需要 --evidence-file")
     try:

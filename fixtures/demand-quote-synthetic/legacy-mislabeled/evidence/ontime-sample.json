@@ -1,0 +1,48 @@
+{
+  "batch_id": "quote-sample",
+  "lead_id": "ontime-sample",
+  "events": [
+    {
+      "event_id": "qs-ontime-sample-confirm",
+      "data_class": "operational",
+      "type": "buyer_confirmation",
+      "at": "2026-11-24T10:00:00Z",
+      "by": "合成买家 A 有限公司（虚构）的合成联系人",
+      "role": "buyer",
+      "organization": "合成买家 A 有限公司（虚构）",
+      "spec": "合成规格 SYN-100（虚构）",
+      "quantity": 100,
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-ontime-sample-confirm",
+      "note": "合成示例事件，非真实"
+    },
+    {
+      "event_id": "qs-ontime-sample-quote",
+      "data_class": "operational",
+      "type": "quote",
+      "at": "2026-11-25T09:00:00Z",
+      "by": "合成供应商甲（虚构）的合成销售",
+      "role": "supplier",
+      "supplier": "合成供应商甲（虚构）",
+      "spec": "合成规格 SYN-100（虚构）",
+      "quantity": 100,
+      "unit_price": 12.5,
+      "currency": "USD",
+      "delivery_terms": "CIF 合成港，下单后 21 天（虚构）",
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-ontime-sample-quote",
+      "note": "合成示例事件，非真实"
+    },
+    {
+      "event_id": "qs-ontime-sample-advance",
+      "data_class": "operational",
+      "type": "advance",
+      "at": "2026-11-27T10:00:00Z",
+      "by": "合成买家 A 有限公司（虚构）的合成联系人",
+      "role": "buyer",
+      "organization": "合成买家 A 有限公司（虚构）",
+      "quote_event_id": "qs-ontime-sample-quote",
+      "action": "sample",
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-ontime-sample-advance",
+      "note": "合成示例事件，非真实"
+    }
+  ]
+}

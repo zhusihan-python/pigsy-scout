@@ -4,7 +4,7 @@
   "events": [
     {
       "event_id": "qs-ontime-trial-confirm",
-      "data_class": "operational",
+      "data_class": "simulated",
       "type": "buyer_confirmation",
       "at": "2026-11-24T10:00:00Z",
       "by": "合成买家 B 有限公司（虚构）的合成联系人",
@@ -17,7 +17,7 @@
     },
     {
       "event_id": "qs-ontime-trial-quote-1",
-      "data_class": "operational",
+      "data_class": "simulated",
       "type": "quote",
       "at": "2026-11-25T09:00:00Z",
       "by": "合成供应商甲（虚构）的合成销售",
@@ -33,7 +33,7 @@
     },
     {
       "event_id": "qs-ontime-trial-quote-2",
-      "data_class": "operational",
+      "data_class": "simulated",
       "type": "quote",
       "at": "2026-11-25T11:00:00Z",
       "by": "合成供应商乙（虚构）的合成销售",
@@ -49,7 +49,7 @@
     },
     {
       "event_id": "qs-ontime-trial-advance",
-      "data_class": "operational",
+      "data_class": "simulated",
       "type": "advance",
       "at": "2026-11-26T09:00:00Z",
       "by": "合成买家 B 有限公司（虚构）的合成联系人",

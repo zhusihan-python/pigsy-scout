@@ -624,6 +624,8 @@ class _Snapshot:
     merge_groups: list = field(default_factory=list)
     # 归并前的商机引用 → 认领它的规范商机引用（D1）；被两个现行商机同时认领的旧引用不在其中
     aliases: dict = field(default_factory=dict)
+    # 确认被标段覆盖且没有操作痕迹、不计入统计的整份公告条目（G2 LOT · D3）；只在旧链接定位时使用
+    not_counted: list = field(default_factory=list)
 
 
 class _Replay(Exception):
@@ -693,6 +695,8 @@ class OpportunityCenter:
         self.fs = webfollow.FollowStore(wb.db_path, project_dir=root, workbench=wb,
                                         assessment_store=webassess.AssessmentStore(wb.db_path))
         self.assessments = self.fs.assessment_store
+        # 枚举判「整份公告条目有没有操作痕迹」时问本中心（G2 LOT · D3）：动作、核查记录、资料、项目关联只有这里看得到
+        self.fs.operator_traces_view = self.operator_traces
         self.handover_view = None  # M7 项目管理注入：商机行 → 项目定位块（见 ManageHandover）
         # I4 内部核查记录注入：entity_id → 记录列表（最新在前）；由组合根提供，不改变 version 口径
         self.notes_view = None
@@ -723,6 +727,7 @@ class OpportunityCenter:
         for data_class in webfollow.DATA_CLASSES:
             overview = self.fs.overview_metrics(data_class=data_class, as_of=as_of, window_days=self.WINDOW_DAYS)
             snap.rows.extend({**row, "data_class": data_class} for row in overview["drilldown"]["discovered"])
+            snap.not_counted.extend({**row, "data_class": data_class} for row in overview["whole_notice_not_counted"])
         snap.discovered_leads = {(row["data_class"], row["lead_key"]) for row in snap.rows}
         path_types = {scout["scout_id"]: scout["path_type"] for scout in self.wb.list_scouts()}
         kept = [row for row in snap.rows if path_types.get(_primary(row)["scout_id"]) in PATH_ORDER]
@@ -743,22 +748,33 @@ class OpportunityCenter:
         return snap
 
     def _aliases(self, snap: _Snapshot) -> dict[str, str]:
-        """归并前的商机引用 → 规范商机引用（D1）。只解析，不改写任何既有记录。
+        """身份改写之前的商机引用 → 现行商机引用（D1 归并、G2 KEY · D8 平台名写法）。只解析，不改写任何既有记录。
 
-        旧引用只从这条商机自己的发现还原：每项发现在不加归并组时的线索键。不看整个归并组——组里别的成员
-        未必在同一轮次、标段上有过商机，按整组枚举会凭空造出从未存在的旧引用。
+        旧引用只从这条商机自己的发现还原：每项发现在不加归并组、不统一平台名写法时的线索键。不看整个归并组——
+        组里别的成员未必在同一轮次、标段上有过商机，按整组枚举会凭空造出从未存在的旧引用。
         仍是某个现行商机引用的旧键不算旧引用：精确命中优先，不重定向。
+
+        平台名写法只认精确的旧键（D8）：只看运营输入条目自己的发现，旧键须与现行线索键只差平台名一段的大小写，
+        博主与候选两段逐字相同。不按大小写去解析任意博主键，路径 B 转入的需求不在其内。
         """
 
         current_of = {self.opportunity_id(row["data_class"], row["lead_key"]): row for row in snap.rows}
         earlier = {}
         for current, row in current_of.items():
-            if not opportunity_identity.has_merged_position(row["lead_key"], snap.merge_groups):
+            merged = opportunity_identity.has_merged_position(row["lead_key"], snap.merge_groups)
+            if not merged and not (
+                opportunity_identity.is_creator_lead_key(row["lead_key"])
+                and any(d["connector"] == cfg_mod.OPERATOR_CONNECTOR for d in row["discoveries"])
+            ):
                 continue
             keys = set()
             for discovery in row["discoveries"]:
+                if not merged and discovery["connector"] != cfg_mod.OPERATOR_CONNECTOR:
+                    continue
                 run = self._run(snap, discovery["run_id"])
-                keys.add(webfollow.pre_merge_lead_key(run, self._item_of(run, discovery)))
+                key = webfollow.pre_merge_lead_key(run, self._item_of(run, discovery))
+                if key is not None and (merged or opportunity_identity.is_platform_spelling_of(key, row["lead_key"])):
+                    keys.add(key)
             olds = {self.opportunity_id(row["data_class"], key)
                     for key in keys if key is not None and key != row["lead_key"]}
             olds -= current_of.keys()
@@ -827,6 +843,89 @@ class OpportunityCenter:
             return None
         return next((it for it in run.get("items") or [] if it["item_key"] == discovery["item_key"]), None)
 
+    @staticmethod
+    def _counts_notices(discovery: dict) -> bool:
+        """这次发现是否按公告记录计证据。运营输入线数的是输入里的信号，转入验证的路径 B 需求数的是
+        命中视频，都不是池里的公告记录，不在此列。"""
+
+        return (discovery["connector"] != cfg_mod.OPERATOR_CONNECTOR
+                and discovery.get("final_outcome") != "forwarded_demand")
+
+    @classmethod
+    def _frozen_keys(cls, run: dict | None, discovery: dict) -> list[tuple]:
+        """这次发现冻结的公告记录身份 (ocid, release_id)。只读运行记录，不读池库；筛选条件与
+        workbench.get_run_evidence 取当批证据的相同，两者读出的须是同一批。"""
+
+        run_item = cls._item_of(run, discovery)
+        if run_item is None:
+            return []
+        releases = set(run_item.get("release_ids") or [])
+        return list(dict.fromkeys(
+            (ev.get("ocid"), ev.get("release_id")) for ev in run.get("evidence_keys") or []
+            if ev.get("ocid") == run_item["ocid"] and (not releases or ev.get("release_id") in releases)))
+
+    def _evidence_count(self, snap: _Snapshot, row: dict, primary: dict, item: dict | None) -> int:
+        """商机的证据数，与详情 evidence.items 的条数相同。
+
+        采购线的证据单位是一条公告记录（OCID 下的一个 release）：取这条商机全部发现记录冻结的证据，按
+        (ocid, release_id) 去重。同一公告被多个来源登记、同一输入重跑，冻结的是同一条记录，不重复计；
+        更正公告是新 release，才是新证据。其余线路沿用首次入池那次运行的条目计数。
+        """
+
+        if not self._counts_notices(primary):
+            return int((item or {}).get("evidence_count") or 0)
+        keys: set[tuple] = set()
+        for discovery in row["discoveries"]:
+            keys.update(self._frozen_keys(self._run(snap, discovery["run_id"]), discovery))
+        return len(keys)
+
+    def _earlier_refs(self, row: dict) -> list[str]:
+        """这条商机自己的发现在不加归并组时用过的商机引用（与现行引用相同的除外）。读不到运行条目的发现跳过。"""
+
+        keys = set()
+        for discovery in row["discoveries"]:
+            try:
+                run = self.wb.get_run(discovery["run_id"])
+            except WorkbenchError:
+                continue
+            key = webfollow.pre_merge_lead_key(run, self._item_of(run, discovery))
+            if key is not None and key != row["lead_key"]:
+                keys.add(key)
+        return sorted(self.opportunity_id(row["data_class"], key) for key in keys)
+
+    def operator_traces(self, row: dict) -> bool | None:
+        """这条商机在验证表之外有没有运营留下的操作痕迹（注入给枚举的视图，G2 LOT · D3）。
+
+        任务与事件由枚举自己看；这里看动作登记、内部核查记录、可信资料、项目交接与收益评估，按读取时刻判，
+        归并前引用下的记录也算。返回 True 有，False 确认没有，None 无法确认：无法确认时枚举不把它从统计里排除。
+        判据在 pigsy_scout.opportunity_traces，与旧首页、W4.2 概览共用（G2 WIRE）：组合根注入的视图照旧算数；
+        没注入的（复算、测试直接构造本中心）读同一张库的业务表，还没建的可选业务表算没有这一类痕迹，
+        任一处读不到返回 None；只注入了一部分的看不全，也返回 None。
+        """
+
+        from pigsy_scout import opportunity_traces
+
+        refs = [self.opportunity_id(row["data_class"], row["lead_key"]), *self._earlier_refs(row)]
+        injected = (self.notes_view, self.materials_view, self.handover_view)
+        missing = sum(view is None for view in injected)
+        if 0 < missing < len(injected):
+            return None
+        views = None if missing else opportunity_traces.TraceViews(*injected)
+        return opportunity_traces.operator_traces(self.wb.db_path, row, refs=refs, views=views)
+
+    def _not_counted_row(self, snap: _Snapshot, opportunity_id: str) -> dict | None:
+        """不计入统计的整份公告条目里，这个引用所指的那一条；不是它、或无法唯一确定时返回 None。
+
+        精确引用在前。归并前的引用只认这条整包自己的发现在不加归并组时的线索键；
+        两条同时认领同一个旧引用时不解析。
+        """
+
+        for row in snap.not_counted:
+            if self.opportunity_id(row["data_class"], row["lead_key"]) == opportunity_id:
+                return row
+        owners = [row for row in snap.not_counted if opportunity_id in self._earlier_refs(row)]
+        return owners[0] if len(owners) == 1 else None
+
     def _row(self, snap: _Snapshot, opportunity_id: str) -> dict:
         for row in snap.rows:
             if self.opportunity_id(row["data_class"], row["lead_key"]) == opportunity_id:
@@ -836,6 +935,10 @@ class OpportunityCenter:
         if current is not None:
             return next(row for row in snap.rows
                         if self.opportunity_id(row["data_class"], row["lead_key"]) == current)
+        # 不计入统计的整份公告条目（G2 LOT · D3）：旧链接、写核查与动作仍定位到它本身
+        not_counted = self._not_counted_row(snap, opportunity_id)
+        if not_counted is not None:
+            return not_counted
         raise AdminError(404, "not_found", "商机不存在")
 
     @staticmethod
@@ -944,7 +1047,7 @@ class OpportunityCenter:
         tasks = self._tasks_of(snap, row)
         screening = self._screening(snap, discovery, item)
         validation_view = self._validation(snap, tasks)
-        evidence_count = int((item or {}).get("evidence_count") or 0)
+        evidence_count = self._evidence_count(snap, row, discovery, item)
         progress, metrics_reason = self._progress(snap, row, discovery, tasks, evidence_count)
         return {
             "id": self.opportunity_id(row["data_class"], row["lead_key"]),
@@ -1080,7 +1183,7 @@ class OpportunityCenter:
         discovery = _primary(row)
         run_item = self._item_of(self._run(snap, discovery["run_id"]), discovery)
         tasks = self._tasks_of(snap, row)
-        evidence = self._evidence(snap, discovery, run_item)
+        evidence = self._evidence(snap, row)
         decisions = self._decision_block(snap, discovery, run_item)
         assessment = self._assessment_block(row)
         task_views = [self._task_view(snap, task) for task in tasks]
@@ -1135,36 +1238,53 @@ class OpportunityCenter:
             "observed_at": discovery.get("observed_at"), "final_outcome": discovery.get("final_outcome"),
         }
 
-    def _evidence(self, snap: _Snapshot, discovery: dict, run_item: dict | None) -> dict:
-        if run_item is None:
-            return {"status": "missing", "reason": "no_run_item", "items": []}
-        rows = self.wb.get_run_evidence(discovery["run_id"], item_key=discovery["item_key"])
-        creator_rows = discovery["connector"] == cfg_mod.OPERATOR_CONNECTOR
-        items = []
-        for ev in rows:
-            shared = {
-                "source": ev.get("source") or discovery["connector"], "release_id": ev.get("release_id"),
-                "buyer_name": ev.get("buyer_name") or None, "notice_url": _safe_url(ev.get("notice_url")),
-                "verified": bool(ev.get("verified")), "verify_status": ev.get("verify_status"),
-            }
-            if creator_rows:
-                items.append({
-                    **shared, "role": "authorization", "release_date": None, "observed_at": None, "title": None,
-                    "lot_ids": [], "raw_sha256": None, "ocid": None, "candidate_id": ev.get("candidate_id"),
-                    "evidence_ref": admin.sanitize(ev.get("evidence_ref")) or None,
-                    "authorization_sha256": ev.get("authorization_sha256"),
-                    "candidate_sha256": ev.get("candidate_sha256"),
-                })
-            else:
-                items.append({
-                    **shared, "role": ev.get("role"), "release_date": ev.get("release_date"),
-                    "observed_at": ev.get("observed_at"), "title": admin.sanitize(ev.get("title")) or None,
-                    "lot_ids": webfollow._lot_ids_from_raw(ev.get("raw_json")), "raw_sha256": ev.get("raw_sha256"),
-                    "ocid": ev.get("ocid"), "candidate_id": None, "evidence_ref": None,
-                    "authorization_sha256": None, "candidate_sha256": None,
-                })
+    def _evidence(self, snap: _Snapshot, row: dict) -> dict:
+        """商机的证据块，条数与列表的 evidence_count 相同。
+
+        采购线取这条商机全部发现记录冻结的公告记录，按 (ocid, release_id) 去重，先发现的在前：每条带
+        采到它的来源、release 与原文哈希，出自哪几次运行见 discoveries。同一条记录被多个来源采到时
+        列出先发现的那一份。其余线路只取首次入池那次发现的证据。
+        """
+
+        primary = _primary(row)
+        discoveries = row["discoveries"] if self._counts_notices(primary) else [primary]
+        items: list[dict] = []
+        seen: set[tuple] = set()
+        readable = False
+        for discovery in discoveries:
+            if self._item_of(self._run(snap, discovery["run_id"]), discovery) is None:
+                continue
+            readable = True
+            creator_rows = discovery["connector"] == cfg_mod.OPERATOR_CONNECTOR
+            for ev in self.wb.get_run_evidence(discovery["run_id"], item_key=discovery["item_key"]):
+                key = (ev.get("ocid"), ev.get("release_id"))
+                if not creator_rows and key in seen:
+                    continue  # 同一条公告记录已由更早的发现列出
+                seen.add(key)
+                shared = {
+                    "source": ev.get("source") or discovery["connector"], "release_id": ev.get("release_id"),
+                    "buyer_name": ev.get("buyer_name") or None, "notice_url": _safe_url(ev.get("notice_url")),
+                    "verified": bool(ev.get("verified")), "verify_status": ev.get("verify_status"),
+                }
+                if creator_rows:
+                    items.append({
+                        **shared, "role": "authorization", "release_date": None, "observed_at": None, "title": None,
+                        "lot_ids": [], "raw_sha256": None, "ocid": None, "candidate_id": ev.get("candidate_id"),
+                        "evidence_ref": admin.sanitize(ev.get("evidence_ref")) or None,
+                        "authorization_sha256": ev.get("authorization_sha256"),
+                        "candidate_sha256": ev.get("candidate_sha256"),
+                    })
+                else:
+                    items.append({
+                        **shared, "role": ev.get("role"), "release_date": ev.get("release_date"),
+                        "observed_at": ev.get("observed_at"), "title": admin.sanitize(ev.get("title")) or None,
+                        "lot_ids": webfollow._lot_ids_from_raw(ev.get("raw_json")), "raw_sha256": ev.get("raw_sha256"),
+                        "ocid": ev.get("ocid"), "candidate_id": None, "evidence_ref": None,
+                        "authorization_sha256": None, "candidate_sha256": None,
+                    })
         if not items:
-            return {"status": "missing", "reason": "evidence_unavailable", "items": []}
+            return {"status": "missing", "reason": "no_run_item" if not readable else "evidence_unavailable",
+                    "items": []}
         return {"status": "ok", "reason": None, "items": items}
 
     DECISION_FIELDS = ("decision_id", "outcome", "rule_id", "rule_version", "config_version", "evaluated_at",
@@ -1390,9 +1510,11 @@ class OpportunityCenter:
             return {**base, "allowed": False, "reason_code": "not_openable", "reason": admin.sanitize(exc)}
         canon = prepared["canon"]
         with contextlib.closing(self._connect()) as conn:
+            # 与提交同一判定：同一商机另一写法（平台名只差大小写）的任务同样算已有任务
+            lookup = validation.dedup_scope_key(conn, canon["data_class"], canon["scope_key"], prepared["kind"])
             rows = conn.execute(
                 "SELECT task_id, status FROM validation_tasks WHERE data_class = ? AND scope_key = ? AND kind = ? "
-                "ORDER BY task_id", (canon["data_class"], canon["scope_key"], prepared["kind"])).fetchall() \
+                "ORDER BY task_id", (canon["data_class"], lookup, prepared["kind"])).fetchall() \
                 if _has_table(conn, "validation_tasks") else []
         if rows and rows[0]["status"] == "open":
             return {**base, "allowed": False, "task_kind": prepared["kind"], "reason_code": "task_in_progress",
@@ -1654,6 +1776,9 @@ class OpportunityCenter:
         """当前快照与该商机的行；商机不存在时 404，不做任何准备。
 
         归并前的引用（D1）同样定位到认领它的规范商机，行与 brief 都是规范商机这一条。
+
+        不计入统计的整份公告条目（G2 LOT · D3）也定位得到，行与 brief 都是它自己：旧链接打开详情、
+        写核查记录、提交动作都经这里，留下痕迹后它下一次读取就回到统计里。
         """
 
         snap = self._snapshot(as_of or admin.read_time())

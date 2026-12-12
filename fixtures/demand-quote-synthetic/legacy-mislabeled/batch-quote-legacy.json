@@ -1,0 +1,53 @@
+{
+  "batch_id": "quote-legacy",
+  "title": "【合成示例·非真实】旧回执场景 · 1 条线索（先有旧回执，后补结构化证据）",
+  "data_class": "operational",
+  "record_source": "合成示例（模拟数据，全部虚构）· 只用于隔离工作台演示，不是真实运营记录",
+  "recorded_at": "2026-11-20T02:00:00Z",
+  "first_discovered_at": "2026-11-20",
+  "quote_deadline_hours": 72,
+  "leads": [
+    {
+      "lead_id": "legacy-lead",
+      "title": "【合成】旧回执线索（确认与推进回执由旧版本直接写库）",
+      "posted_at": "2026-11-19T08:00:00Z",
+      "post_summary": "合成帖子：某买家求购合成规格 SYN-100（虚构内容，仅用于演示）。",
+      "next_check": "合成：确认规格与数量后索取可追溯的原始询价（虚构）。",
+      "status": "contacted_relay",
+      "post_url": "https://quote-sample.example.invalid/t/6",
+      "parts": [
+        {
+          "part": "SYN-100",
+          "manufacturer": "合成厂商（虚构）",
+          "role": "主料"
+        }
+      ],
+      "related_urls": [],
+      "author": "合成发帖人（虚构）",
+      "payer_keys": [],
+      "receipts": [
+        {
+          "receipt_id": "qs-out-legacy-lead-1",
+          "direction": "outbound",
+          "kind": "relay",
+          "sender": "合成运营（虚构）",
+          "recipient": "合成转述人（虚构）",
+          "body": "合成外发：请问 SYN-100 是否仍在求购（虚构）。",
+          "sent_at": "2026-11-21T03:00:00Z",
+          "url": "https://quote-sample.example.invalid/t/6/2",
+          "result": ""
+        }
+      ],
+      "supply_evidence": [
+        {
+          "part": "SYN-100",
+          "channel": "合成渠道页（虚构）",
+          "basis": "合成示例（虚构）",
+          "observed_at": "2026-11-19",
+          "observation": "合成观察：库存 1,200 / 交期 5 天（虚构）",
+          "url": "https://quote-sample.example.invalid/channel/syn-100/6"
+        }
+      ]
+    }
+  ]
+}

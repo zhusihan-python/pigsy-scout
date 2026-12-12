@@ -4,7 +4,7 @@
   "events": [
     {
       "event_id": "qs-late-advance-advance",
-      "data_class": "operational",
+      "data_class": "simulated",
       "type": "advance",
       "at": "2026-11-30T08:00:00Z",
       "by": "合成买家 B 有限公司（虚构）的合成联系人",

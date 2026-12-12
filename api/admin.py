@@ -10,6 +10,10 @@
   配置里的文件字段沿用 _validate_scout_config 解析并回写为来源登记值，YouTube 凭据键被剥离，
   管理端点不开放 source 管理与 input_override。
 
+启动前检查：管理工作台不得是模拟需求库（核心 demand_pilot 的类别标记），类别标记表异常或读不出来时
+同样拒绝启动。取写锁与任何可写初始化之前先只读检查现有库，拿到写锁后再复核一次，拒绝时不留写锁、
+不起调度；没有类别表的库（含旧库）、空库与普通回放库照常启动。
+
 执行复用：WorkbenchStore 的 flock 单写锁（第二个实例拿不到锁则拒绝启动）、
 create_scout / save_scout_version / set_scout_status / start_run / retry_run、
 ScheduleService 的 tick / claim / recover（重复到点只跑一次，中断恢复不重复采集）。
@@ -31,6 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from pigsy_scout import demand_pilot
 from pigsy_scout import pathb_comments as comments_mod
 from pigsy_scout import scout_schedule as schedule_mod
 from pigsy_scout.workbench import WorkbenchStore, WorkbenchError
@@ -46,6 +51,7 @@ REASONS = {
     "admin_not_configured": "未提供管理配置：本服务只读，写入端点已禁用。启动时用 --admin-config 指定本机配置文件后才能写入",
     "admin_config_unreadable": "管理配置无法读取或格式不正确",
     "admin_db_conflict": "管理工作台与只读数据源指向同一文件：管理配置必须指定独立的可写工作台",
+    "admin_db_not_operational": "管理工作台是模拟需求库，或库的类别标记异常、无法确认：管理配置必须指向独立的运营工作台",
     "admin_write_lock_busy": "管理工作台已被另一个进程持有写锁：同一工作台同时只允许一个可写实例",
 }
 
@@ -114,6 +120,27 @@ def check_no_overlap(config: AdminConfig, frozen: list[Path]) -> None:
     for other in frozen:
         if other in mine:
             raise AdminError(500, "admin_db_conflict", REASONS["admin_db_conflict"])
+
+
+def check_operational_store(db_path) -> None:
+    """管理工作台不得是模拟需求库；类别标记表异常或读不出来时同样拒绝启动，不默认放行。
+
+    只读：只发 SELECT，不建表、不写库、不建锁文件（读 WAL 库时 SQLite 会留下 -wal / -shm 副文件，库内容
+    不变）。库还不存在、是空文件，或没有类别表的库（含全部旧库）照常。判定用核心的 demand_pilot.store_class：
+    有类别表且恰好一行 simulated 是模拟库，表在但不是这个模样算标记异常。含旧版错标样例的库不在这里拦，
+    由需求中心与工作概览读取时各自拒绝。核心的异常原文可能带本机路径，一律换成固定文案。
+    """
+
+    path = Path(db_path).resolve()
+    try:
+        if not path.is_file():
+            return
+        with contextlib.closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=30.0)) as conn:
+            refused = demand_pilot.store_class(conn) is not None
+    except (OSError, sqlite3.Error, demand_pilot.DemandPilotError):
+        refused = True
+    if refused:
+        raise AdminError(500, "admin_db_not_operational", REASONS["admin_db_not_operational"])
 
 
 def frozen_paths(sources) -> list[Path]:
@@ -391,11 +418,20 @@ class Admin:
     def __init__(self, config: AdminConfig, *, project_dir: Path | None = None, clock=None):
         self.config = config
         self.csrf_token = secrets.token_hex(32)
+        # 工作台存储一构造就取写锁并建表：模拟需求库要在那之前拦下，所以先只读检查现有库
+        check_operational_store(config.workbench_db)
         self.wb = WorkbenchStore(config.workbench_db, project_dir or config.project_dir,
                                  replay_only=config.replay_only)
         if not self.wb.is_writer_owner:
             self.wb.close()
             raise AdminError(503, "admin_write_lock_busy", REASONS["admin_write_lock_busy"])
+        # 锁后复核：预检与拿到写锁之间库可能被别的进程改了。拒绝时先放开写锁再报错，
+        # 后面的可写初始化与调度都不发生
+        try:
+            check_operational_store(config.workbench_db)
+        except BaseException:
+            self.wb.close()
+            raise
         self.idempotency = IdempotencyStore(config.workbench_db)
         # 商机中心与调度共用同一工作台；延迟导入：api.opportunities 依赖本模块的错误类型与常量
         from .opportunities import OpportunityCenter

@@ -11,6 +11,8 @@
 - YouTube API 原始数据到期后真实清理本表中的接口文本（频道名、标题、查询条件），不复制进收益模型：
   候选里只用标识（频道 ID、条目键），运营笔记与标识保留。
 - 模拟案例由运营显式勾选并计入去重键，数据性质记为 simulated，候选内所有出处均以「模拟」开头。
+- 去重键公式不变，历史 ID 不改写。同一数据类别、同一博主、同一视频、同一规范化需求名称跨 Scout 只留首条：
+  建需求时在同一写事务内先查后插，另一 Scout 的运行记入首条记录的决定日志，不改首条的归属与状态。
 - 所有修改带更新时间令牌：记录已被其他操作改写时拒绝，避免并发归档 / 转入相互覆盖。
 """
 
@@ -38,9 +40,11 @@ DECISION_REOPEN = "reopen"
 DECISION_NOTE = "note"
 DECISION_FORWARD = "forward"
 DECISION_EDIT = "edit"
+DECISION_DUPLICATE = "duplicate_source"
 DECISION_LABELS = {
     DECISION_ARCHIVE: "归档", DECISION_REOPEN: "恢复待核实", DECISION_NOTE: "复核备注",
     DECISION_FORWARD: "转入验证", DECISION_EDIT: "编辑需求", "create": "建立需求", "assess": "收益估算",
+    DECISION_DUPLICATE: "跨 Scout 重复命中",
 }
 
 USAGES = creator_mod.USAGES  # allowed / forbidden / unknown
@@ -250,20 +254,70 @@ class PathBDemandStore:
             ).fetchall()
         return [self._decode(r) for r in rows]
 
+    _COLS = (
+        "demand_id", "dedupe_key", "scout_id", "run_id", "item_key", "video_id", "video_url",
+        "creator_key", "creator_handle", "video_title", "title", "need_text", "existing_supply",
+        "our_value", "payer", "deliverable", "signal_type", "signal_count", "signal_observed_at",
+        "data_class", "status", "reason", "source_json", "decision_log_json", "created_at",
+        "updated_at", "created_by",
+    )
+
     def insert(self, d: dict) -> dict:
-        cols = [
-            "demand_id", "dedupe_key", "scout_id", "run_id", "item_key", "video_id", "video_url",
-            "creator_key", "creator_handle", "video_title", "title", "need_text", "existing_supply",
-            "our_value", "payer", "deliverable", "signal_type", "signal_count", "signal_observed_at",
-            "data_class", "status", "reason", "source_json", "decision_log_json", "created_at",
-            "updated_at", "created_by",
-        ]
         with self._conn() as conn:
             conn.execute(
-                f"INSERT OR IGNORE INTO pathb_demands ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
-                [d[c] for c in cols],
+                f"INSERT OR IGNORE INTO pathb_demands ({', '.join(self._COLS)}) VALUES ({', '.join('?' * len(self._COLS))})",
+                [d[c] for c in self._COLS],
             )
         return self.find_by_dedupe(d["dedupe_key"])
+
+    def insert_deduped(self, record: dict, trace) -> tuple[dict, bool]:
+        """建立需求的写入入口：查重与写入在同一写事务内，并发提交在此串行。
+
+        同去重键直接返回原记录（同 Scout 幂等）；再按数据类别、博主、视频、规范化需求名称找跨 Scout 的
+        同一需求：恰有一条则归到首条，按 trace(首条记录) 的返回追加来源条目；一条都没有才新建；
+        多于一条是旧库里的历史重复，归属有歧义，拒绝并报告冲突的需求 id，不写任何数据。
+        """
+
+        with self._conn() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            same = conn.execute(
+                "SELECT * FROM pathb_demands WHERE dedupe_key = ?", (record["dedupe_key"],)
+            ).fetchone()
+            if same is not None:
+                return self._decode(same), False
+            title = normalize_title(record["title"])
+            matches = [
+                row for row in conn.execute(
+                    "SELECT * FROM pathb_demands WHERE item_key = ? AND video_id = ? AND data_class = ?",
+                    (record["item_key"], record["video_id"], record["data_class"]),
+                ) if normalize_title(row["title"]) == title
+            ]
+            if len(matches) > 1:
+                ordered = sorted(matches, key=lambda m: (m["created_at"], m["demand_id"]))
+                raise DemandError(
+                    f"同一需求在库内已有 {len(matches)} 条历史重复记录"
+                    f"（{'、'.join(m['demand_id'] for m in ordered)}），无法判断应归属哪一条；"
+                    "未重复建立，请先人工处理"
+                )
+            if matches:
+                first = self._decode(matches[0])
+                entry = trace(first)
+                if entry is not None:
+                    conn.execute(
+                        "UPDATE pathb_demands SET decision_log_json = ?, version = version + 1 WHERE demand_id = ?",
+                        (json.dumps([*first["decision_log"], entry], ensure_ascii=False), first["demand_id"]),
+                    )
+                    first = self._decode(conn.execute(
+                        "SELECT * FROM pathb_demands WHERE demand_id = ?", (first["demand_id"],)
+                    ).fetchone())
+                return first, False
+            conn.execute(
+                f"INSERT INTO pathb_demands ({', '.join(self._COLS)}) VALUES ({', '.join('?' * len(self._COLS))})",
+                [record[c] for c in self._COLS],
+            )
+            return self._decode(conn.execute(
+                "SELECT * FROM pathb_demands WHERE dedupe_key = ?", (record["dedupe_key"],)
+            ).fetchone()), True
 
     def update(self, demand_id: str, *, expected_version: int | None, **changes) -> dict:
         """带版本号的条件更新：记录已被改写（版本号已变）时抛 DemandStale，不覆盖他人写入。"""
@@ -414,6 +468,7 @@ class PathBDemandService:
         if existing is not None:
             return existing, False
         now = utc_now()
+        source = source_ref(run, item, video)
         record = {
             "demand_id": f"dem-{key[:12]}",
             "dedupe_key": key,
@@ -433,7 +488,7 @@ class PathBDemandService:
             "data_class": data_class,
             "status": STATUS_VERIFY,
             "reason": fields["reason"],
-            "source_json": json.dumps(source_ref(run, item, video), ensure_ascii=False),
+            "source_json": json.dumps(source, ensure_ascii=False),
             "decision_log_json": json.dumps(
                 [{"at": now, "action": "create", "from": None, "to": STATUS_VERIFY, "reason": fields["reason"], "by": by}],
                 ensure_ascii=False,
@@ -442,7 +497,33 @@ class PathBDemandService:
             "updated_at": now,
             "created_by": by,
         }
-        return self.demands.insert(record), True
+        # 查重与写入在同一写事务内：同 Scout 幂等；跨 Scout 的同一需求归到首条，
+        # 另一 Scout 的运行记入首条的决定日志，不改首条的归属与状态
+        return self.demands.insert_deduped(
+            record, trace=lambda first: self._duplicate_trace(first, scout_id=run["scout_id"], run_id=run_id,
+                                                               source=source, by=by)
+        )
+
+    @staticmethod
+    def _duplicate_trace(first: dict, *, scout_id: str, run_id: str, source: dict, by: str) -> dict | None:
+        """重复命中首条记录时写进其决定日志的来源条目；本就是首条的来源，或同一运行已记过，则不写。"""
+
+        later = {
+            "scout_id": scout_id, "run_id": run_id,
+            # 只记标识：不存接口返回的查询条件等原文，到期清理也不经过这里
+            "version_id": source.get("version_id") or "",
+            "snapshot_id": source.get("snapshot_id") or "", "snapshot_sha256": source.get("snapshot_sha256") or "",
+        }
+        if (first["scout_id"], first["run_id"]) == (scout_id, run_id):
+            return None
+        if any(e.get("action") == DECISION_DUPLICATE and (e.get("source") or {}).get("run_id") == run_id
+               for e in first["decision_log"]):
+            return None
+        return {
+            "at": utc_now(), "action": DECISION_DUPLICATE, "from": first["status"], "to": first["status"],
+            "reason": f"另一 Scout 的运行 {run_id} 重复采到同一需求：保留首条归属，未重复建立",
+            "by": by, "source": later,
+        }
 
     @staticmethod
     def _version(form: dict) -> int | None:

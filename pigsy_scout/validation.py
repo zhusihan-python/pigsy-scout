@@ -358,6 +358,40 @@ def check_openable(entry: dict, *, is_creator: bool) -> str:
     return entry["stage"]  # demo | inquiry，与 M2.3 stage_of 一致
 
 
+def dedup_scope_key(conn: sqlite3.Connection, data_class: str, scope_key: str, kind: str) -> str:
+    """建任务判重用的范围键：同一商机（平台名只差大小写）另有任务时，用其中最早那个任务的范围键。
+
+    open_task 按精确范围键判重，而范围键保留平台名原写法（G2 KEY · D8），同一条商机可以经另一种写法再开一份。
+    这里把这类写法接回同一条规则：有精确匹配时原样返回，原规则不变；没有精确匹配、但同商机（同数据类、同分支、
+    同博主、同候选）另有任务时，返回其中最早那个任务的范围键——进行中则由 open_task 原样返回它，已办结则按原规则
+    拒绝，文案也在那里，不另写一份。
+
+    建任务时调用方须处在写事务内：查到的任务到判定结束之间不会被并发请求改动。返回的键与入参不同时那个任务一定
+    还在，open_task 走不到新建那一步，所以新建任务的范围键始终是请求的原写法。非博主范围键原样返回。
+    """
+
+    # 延迟导入：opportunity_identity 依赖 metrics，metrics 又依赖本模块，放在模块顶部会成环
+    from . import opportunity_identity
+
+    parts = opportunity_identity.creator_lead_parts(scope_key)
+    if parts is None or not _table_exists(conn, "validation_tasks"):
+        return scope_key
+    platform = opportunity_identity.platform_identity(parts[1])
+    other_spelling = None
+    for row in conn.execute(
+        "SELECT scope_key FROM validation_tasks WHERE data_class = ? AND kind = ? ORDER BY task_id",
+        (data_class, kind),
+    ):
+        if row["scope_key"] == scope_key:
+            return scope_key
+        found = opportunity_identity.creator_lead_parts(row["scope_key"] or "")
+        same_opportunity = (found is not None and found[2:] == parts[2:]
+                            and opportunity_identity.platform_identity(found[1]) == platform)
+        if same_opportunity and other_spelling is None:
+            other_spelling = row["scope_key"]
+    return other_spelling or scope_key
+
+
 def open_task(
     conn: sqlite3.Connection,
     *,
@@ -387,6 +421,7 @@ def open_task(
 
     去重键是 (data_class, scope_key, kind)：同一数据性质、同一真实候选范围、同一分支
     已有未关闭任务时直接返回它；已有办结任务时拒绝，不悄悄再建一条。
+    博主线同一商机的平台名只差大小写时算同一候选范围（dedup_scope_key）；新建任务的范围键是请求的原写法。
     报价时限小时数随任务保存（quote_deadline_hours），确认时用它算 deadline，之后改配置不影响本任务。
     """
 
@@ -409,7 +444,8 @@ def open_task(
         existing = conn.execute(
             "SELECT * FROM validation_tasks WHERE data_class = ? AND scope_key = ?"
             " AND kind = ? ORDER BY task_id LIMIT 1",
-            (data_class, scope_key, kind),
+            # 判重按同一商机取键；下面新建时写入的仍是请求的原范围键
+            (data_class, dedup_scope_key(conn, data_class, scope_key, kind), kind),
         ).fetchone()
         if existing is not None:
             if existing["status"] == "open":

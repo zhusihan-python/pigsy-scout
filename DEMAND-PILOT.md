@@ -143,7 +143,17 @@ python3 -m pigsy_scout.demand_pilot import-evidence --url http://127.0.0.1:<端�
 
 ### 合成示例（可直接执行）
 
-`fixtures/demand-quote-synthetic/` 全部虚构，复现 V1 样例里报价率的部分。它只有 5 条已确认线索，不是「100 条线索、联系 10 条」的确认率样例。时间线（UTC）：发现日 2026-11-20，首次买家确认 2026-11-24T10:00:00Z，时限 72 小时，截止 2026-11-27T10:00:00Z。
+`fixtures/demand-quote-synthetic/` 全部虚构，`data_class` 都是 `simulated`，复现 V1 样例里报价率的部分。它只有 5 条已确认线索，不是「100 条线索、联系 10 条」的确认率样例。时间线（UTC）：发现日 2026-11-20，首次买家确认 2026-11-24T10:00:00Z，时限 72 小时，截止 2026-11-27T10:00:00Z。
+
+合成样例只经 `simulate` 命令进它自己的隔离模拟库：
+
+```bash
+python3 -m pigsy_scout.demand_pilot simulate
+```
+
+不带参数时在项目目录之外新建一个一次性模拟库，自动挑端口，打印地址，按 Ctrl-C 停止（退出码 0）。页面如实标「模拟数据」，历史批次用演示样本。`--workbench-db` 指定库路径时，必须是项目目录之外的模拟库：新建，或重启时重开。指向运营库会被拒绝。导入命令用 `--url` 连这个服务，与运营入口相同。
+
+下面的块把服务放到后台，一口气走完 2/5 与隔离检查。
 
 | 文件 | 内容 | 落点 |
 |---|---|---|
@@ -155,15 +165,18 @@ python3 -m pigsy_scout.demand_pilot import-evidence --url http://127.0.0.1:<端�
 | `evidence/no-quote.json` | 只有确认 | 无有效报价 |
 | `batch-quote-legacy.json`、`evidence/legacy-lead.json` | 旧回执场景 | 见「已有批次与旧回执」 |
 | `rejected/`（7 份） | 应当被拒绝 | 见下表 |
+| `legacy-mislabeled/` | 旧版错标样例：内容同上，却标成 `operational` | 投向运营入口时被拒（第 ⑩ 步） |
 
 ```bash
-# 在项目根目录执行。① 起一次性的隔离工作台：仓库外的空库、自动挑空闲端口、历史批次用演示样本。
-#    演示不要指向 8881（试用）或 8893（运营）上的服务。
-PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
-DEMO_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pigsy-quote-demo.XXXXXX")
-python3 -m pigsy_scout web --port "$PORT" --root fixtures/web-demo --workbench-db "$DEMO_DIR/workbench.sqlite" > "$DEMO_DIR/server.log" 2>&1 &
-SERVER_PID=$!
-BASE=http://127.0.0.1:$PORT
+# 在项目根目录执行。① 起模拟服务：全新的一次性模拟库（仓库外）、自动挑空闲端口、历史批次用演示样本。
+#    全部是合成样例，只进这个模拟库。演示不要指向 8881（试用）或 8893（运营）上的服务。
+#    服务放在后台，停服务用 kill -INT，等同 Ctrl-C。zsh 交互终端可以整块粘贴；写进 bash 脚本执行时先开作业控制
+#    （set -m），否则后台进程忽略 SIGINT，wait 会一直等。
+DEMO_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pigsy-demand-sim.XXXXXX")
+free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'; }
+PORT=$(free_port); BASE=http://127.0.0.1:$PORT
+python3 -m pigsy_scout.demand_pilot simulate --port "$PORT" --workbench-db "$DEMO_DIR/simulated.sqlite" > "$DEMO_DIR/sim.log" 2>&1 &
+SIM_PID=$!
 F=fixtures/demand-quote-synthetic
 quote() { python3 -m pigsy_scout.demand_pilot status --url "$BASE" | python3 -c 'import json, sys
 for b in json.load(sys.stdin)["batches"]:
@@ -173,7 +186,8 @@ for name in sys.argv[1:]:
     d = json.load(open(name))
     print(name.rsplit("/", 1)[-1], d["actions"], d["quote_rate"])' "$@"; }
 for i in $(seq 1 40); do python3 -m pigsy_scout.demand_pilot status --url "$BASE" > "$DEMO_DIR/00-status-empty.json" 2>/dev/null && break; sleep 0.5; done
-cat "$DEMO_DIR/server.log" "$DEMO_DIR/00-status-empty.json"    # 先确认服务用的是 DEMO_DIR 下的独立库，库里还没有批次
+cat "$DEMO_DIR/sim.log" "$DEMO_DIR/00-status-empty.json"    # 模拟库在 DEMO_DIR 下，data_class 是 simulated，还没有批次
+curl -s "$BASE/demand-pilot" > "$DEMO_DIR/00b-page-index.html"; grep -o "模拟数据 · simulated · 合成样例，非真实运营记录" "$DEMO_DIR/00b-page-index.html"    # 总览页头：模拟标识
 
 # ② 清单：5 条线索、2 条我方外发回执。外发不是买家确认，报价窗未起算；复导不增加任何计数。
 python3 -m pigsy_scout.demand_pilot import --url "$BASE" --data-file "$F/batch-quote-sample.json" > "$DEMO_DIR/01-import-batch.json"
@@ -191,7 +205,7 @@ quote    # 确认 4、通过 2、2/4；late-advance 此刻只有报价，算「�
 
 # ④ 应当被拒绝的 6 份（理由见下表）：每份 exit 2，库内读数不变。
 quote > "$DEMO_DIR/04-before-reject.txt"
-for f in wrong-lead changed-content other-leads-quote simulated-event audience-confirmation partial-rollback; do
+for f in wrong-lead changed-content other-leads-quote operational-event audience-confirmation partial-rollback; do
   python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE" --evidence-file "$F/rejected/$f.json" > "$DEMO_DIR/05-$f.out" 2> "$DEMO_DIR/05-$f.err"; echo "$f exit $?"
 done
 cat "$DEMO_DIR"/05-*.err
@@ -214,7 +228,7 @@ quote > "$DEMO_DIR/11-status-reimport.txt"; cmp "$DEMO_DIR/09-status-final.txt" 
 # ⑦ 已有批次与旧回执。旧回执是过去直接写库的买家来向记录，现在的入口产生不了；下面两条 INSERT 只在
 #    含合成批次的库里生效（WHERE EXISTS），用来复现旧库的样子。
 python3 -m pigsy_scout.demand_pilot import --url "$BASE" --data-file "$F/batch-quote-legacy.json" > "$DEMO_DIR/12-import-legacy.json"
-sqlite3 "$DEMO_DIR/workbench.sqlite" <<'SQL'
+sqlite3 "$DEMO_DIR/simulated.sqlite" <<'SQL'
 PRAGMA foreign_keys = ON;
 INSERT INTO demand_receipts (batch_id, lead_id, receipt_id, direction, recipient_role, recipient, sent_at, sender, url, body, result)
 SELECT 'quote-legacy', 'legacy-lead', 'rc-legacy-confirm', 'buyer_confirmation', 'poster', '合成发帖人（虚构）',
@@ -238,8 +252,52 @@ curl -s "$BASE/demand-pilot/quote-sample" > "$DEMO_DIR/18-page-batch.html"; grep
 curl -s "$BASE/demand-pilot/quote-sample/ontime-sample" > "$DEMO_DIR/19-page-ontime-sample.html"; grep -o "按时成功：[^<]*" "$DEMO_DIR/19-page-ontime-sample.html"
 curl -s "$BASE/demand-pilot/quote-sample/late-advance" > "$DEMO_DIR/20-page-late-advance.html"; grep -o "超期推进：[^<]*" "$DEMO_DIR/20-page-late-advance.html"
 
-# ⑨ 停服务：只结束自己记下的 PID，不要按进程名批量结束。一次性库在 DEMO_DIR，确认不用后可整目录删除。
-kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null; echo "已停 $SERVER_PID，库在 $DEMO_DIR"
+# ⑨ 停模拟服务：给自己记下的 PID 发 SIGINT（等同 Ctrl-C），退出码 0。只结束自己记下的 PID，不要按进程名批量结束。
+quote > "$DEMO_DIR/21-status-before-stop.txt"
+kill -INT "$SIM_PID"; wait "$SIM_PID"; echo "模拟服务已停，退出码 $?"
+
+# ⑩ 错投与反向误投：两侧互不相认，拒绝之后库没有变化。
+#    运营入口 = 普通服务 + 仓库外的空运营库。不要把这一步指向真实的运营库。
+sha() { shasum -a 256 "$1" | cut -c1-64; }
+PORT2=$(free_port); BASE2=http://127.0.0.1:$PORT2
+python3 -m pigsy_scout web --port "$PORT2" --root fixtures/web-demo --workbench-db "$DEMO_DIR/operational.sqlite" > "$DEMO_DIR/web.log" 2>&1 &
+WEB_PID=$!
+for i in $(seq 1 40); do python3 -m pigsy_scout.demand_pilot status --url "$BASE2" > "$DEMO_DIR/22-op-status-before.json" 2>/dev/null && break; sleep 0.5; done
+OP_SHA=$(sha "$DEMO_DIR/operational.sqlite")
+#    模拟清单、模拟证据、旧版错标样例投向运营入口：每份 exit 2
+for f in "$F/batch-quote-sample.json" "$F/legacy-mislabeled/batch-quote-sample.json"; do
+  python3 -m pigsy_scout.demand_pilot import --url "$BASE2" --data-file "$f" 2>> "$DEMO_DIR/23-to-operational.err"; echo "import $f exit $?"
+done
+for f in "$F/evidence/ontime-sample.json" "$F/legacy-mislabeled/evidence/ontime-sample.json"; do
+  python3 -m pigsy_scout.demand_pilot import-evidence --url "$BASE2" --evidence-file "$f" 2>> "$DEMO_DIR/23-to-operational.err"; echo "import-evidence $f exit $?"
+done
+cat "$DEMO_DIR/23-to-operational.err"
+python3 -m pigsy_scout.demand_pilot status --url "$BASE2" > "$DEMO_DIR/24-op-status-after.json"; cat "$DEMO_DIR/24-op-status-after.json"    # 仍是空库
+kill -INT "$WEB_PID"; wait "$WEB_PID"; echo "运营入口的演示服务已停，退出码 $?"
+[ "$(sha "$DEMO_DIR/operational.sqlite")" = "$OP_SHA" ] && echo "运营库字节未变"
+#    simulate 指向运营库：拒绝，不打开
+python3 -m pigsy_scout.demand_pilot simulate --workbench-db "$DEMO_DIR/operational.sqlite"; echo "simulate 指向运营库 exit $?"
+[ "$(sha "$DEMO_DIR/operational.sqlite")" = "$OP_SHA" ] && echo "运营库字节未变"
+#    反向：普通服务指向模拟库。读数与需求页都拒绝（HTTP 409），不给运营读数。
+SIM_SHA=$(sha "$DEMO_DIR/simulated.sqlite")
+PORT3=$(free_port); BASE3=http://127.0.0.1:$PORT3
+python3 -m pigsy_scout web --port "$PORT3" --root fixtures/web-demo --workbench-db "$DEMO_DIR/simulated.sqlite" > "$DEMO_DIR/web-on-simulated.log" 2>&1 &
+WEB_PID=$!
+for i in $(seq 1 40); do curl -s -o /dev/null "$BASE3/scouts" && break; sleep 0.5; done
+python3 -m pigsy_scout.demand_pilot status --url "$BASE3"; echo "普通服务读模拟库 exit $?"    # exit 2：本库是模拟库
+curl -s -o "$DEMO_DIR/25-page-refused.html" -w "需求页 HTTP %{http_code}\n" "$BASE3/demand-pilot"; grep -o "不提供运营读数" "$DEMO_DIR/25-page-refused.html"
+kill -INT "$WEB_PID"; wait "$WEB_PID"; echo "退出码 $?"
+[ "$(sha "$DEMO_DIR/simulated.sqlite")" = "$SIM_SHA" ] && echo "模拟库字节未变"
+
+# ⑪ 重启：同一个 --workbench-db 重开模拟库，读数还在。换一个端口，上一个端口要过一会儿才释放。
+PORT=$(free_port); BASE=http://127.0.0.1:$PORT
+python3 -m pigsy_scout.demand_pilot simulate --port "$PORT" --workbench-db "$DEMO_DIR/simulated.sqlite" > "$DEMO_DIR/sim-restart.log" 2>&1 &
+SIM_PID=$!
+for i in $(seq 1 40); do python3 -m pigsy_scout.demand_pilot status --url "$BASE" > /dev/null 2>&1 && break; sleep 0.5; done
+head -1 "$DEMO_DIR/sim-restart.log"    # 还是同一个模拟库
+quote > "$DEMO_DIR/26-status-restart.txt"; cmp "$DEMO_DIR/21-status-before-stop.txt" "$DEMO_DIR/26-status-restart.txt" && echo "重启前后读数相同"
+kill -INT "$SIM_PID"; wait "$SIM_PID"; echo "模拟服务已停，退出码 $?"
+echo "一次性库在 ${DEMO_DIR}，确认不用后可整目录删除"
 ```
 
 读数对照：
@@ -252,6 +310,9 @@ kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null; echo "已停 $SERVER_PID，�
 | ⑤ 之后 2/5、`late` 1、`rate` 0.4 | V1 样例 |
 | ⑥ 之后不变 | 复导不加计数，也不清掉买家证据 |
 | ⑦ 从 0/1 变 1/1，「确认」始终是 1 | 旧回执留在分母；补结构化证据后成立，同一条线索不重复计 |
+| ⑨ 退出码 0 | SIGINT 等同 Ctrl-C，服务正常收尾 |
+| ⑩ 四份都是 exit 2，之后两个库的字节都不变 | 模拟数据进不了运营库，`simulate` 打不开运营库，普通服务也不读模拟库 |
+| ⑪ 之后读数相同 | 模拟库的类别标记和导入的记录都在，重开接着用 |
 
 被拒绝的 7 份：
 
@@ -260,28 +321,38 @@ kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null; echo "已停 $SERVER_PID，�
 | `wrong-lead.json` | 线索不在该批次 | 线索 … 不存在 |
 | `changed-content.json` | 事件号已存在，内容不同 | 只能重导同一内容，更正请使用新的 event_id |
 | `other-leads-quote.json` | 推进绑到别的线索的报价 | 不是线索 … 的报价 |
-| `simulated-event.json` | 模拟事件想进运营批次 | 模拟与运营数据不得混用 |
+| `operational-event.json` | 运营事件想进模拟批次 | 模拟与运营数据不得混用 |
 | `audience-confirmation.json` | 粉丝兴趣当买家确认 | 须由买家或采购负责人提供 |
-| `partial-rollback.json` | 一条合格、一条模拟 | 整份回滚，合格那条也不留 |
+| `partial-rollback.json` | 一条合格、一条运营类别 | 整份拒绝，合格那条也不留 |
 | `legacy-same-id.json` | 沿用旧回执号 | 同一回执号不能改写 |
 
 ### 运营数据与合成数据
 
-合成示例是**模拟数据**，只许导入上面那种一次性的隔离工作台，用完删除。不要导入试用（8881）或运营（8893，`data/demand-pilot/workbench.sqlite`）的服务。
+合成示例是**模拟数据**，只经 `simulate` 命令进它自己的隔离模拟库，用完删除。不要导入试用（8881）或运营（8893，`data/demand-pilot/workbench.sqlite`）的服务。
 
-清单入口只收 `data_class: operational`，事件的数据类别必须与批次一致。所以合成示例进库后，库内类别也是 `operational`，批次页照样显示「真实运营记录」。**入口不会替你拦住合成数据**，区分只能靠三处标记：批次标题的「【合成示例·非真实】」、`record_source`、链接域名 `quote-sample.example.invalid`（保留域名，永不解析）。真实批次的证据文件不要用 `qs-` 事件号前缀，也不要用这个域名。
+入口、文件、库三处的类别必须一致，不一致就拒绝，库不动：
+
+| 做法 | 结果 |
+|---|---|
+| 模拟清单或模拟证据投向普通服务 | 拒绝：清单或事件的 `data_class` 必须为 `operational` |
+| 运营清单或运营证据投向模拟服务 | 拒绝：模拟入口只收 `simulated` |
+| 旧版错标样例投向任一入口 | 拒绝。旧版合成报价样例曾标成 `operational`，现在按内容识别三处保留标记：批次标题的「【合成示例·非真实】」、`record_source` 里的「合成示例（模拟数据」、链接域名 `quote-sample.example.invalid`（保留域名，永不解析）。改名、复制、挪目录照样拒 |
+| 普通 `web --workbench-db` 指向模拟库 | 需求页、读数与需求写入一律拒绝（HTTP 409），不给运营读数 |
+| `simulate --workbench-db` 指向运营库 | 拒绝，不打开 |
+
+模拟库带持久类别标记（表 `demand_store_class`），只写得进 `simulated`。没有这张表的库都是运营库，旧库不迁移。库里若留着旧版错标的合成报价样例，普通读数同样拒绝，并点名批次。真实批次的证据文件不要用 `qs-` 事件号前缀，也不要用这个域名。
 
 ### 安全操作
 
 | 做法 | 原因 |
 |---|---|
-| 先 `status`，再导入 | 确认端口背后是哪个库、有哪些批次；`status` 不写库。再核对服务启动时打印的独立库路径 |
+| 先 `status`，再导入 | 确认端口背后是哪个库、有哪些批次；`status` 不写库。模拟服务的 `status` 多一个 `data_class: simulated`。再核对服务启动时打印的库路径 |
 | 事件号全库唯一，带上批次或线索前缀 | 同号同内容是重复，不写，保留首次的录入时刻；同号异内容拒绝；事件号已属于别的线索也拒绝 |
 | 更正用新事件号 | 没有修改或删除事件的入口，改过内容的同一事件号会被拒 |
 | 一份文件只写一条线索，不合格就整份重写 | 任一条不合格整份回滚，不留部分结果 |
 | 停服务只结束自己记下的 PID | 按进程名批量结束会误伤 8881、8893 和其他会话的实例 |
-| 演示服务不带 `--replay` | 显式 `--replay` 的服务拒绝导入 |
-| 一次性库用完删掉 | 隔离库里的合成记录与运营记录在库内无法按类别区分 |
+| 合成样例只在 `simulate` 里演示 | 普通服务拒绝模拟数据与模拟库；显式 `--replay` 的服务拒绝一切导入 |
+| 一次性库用完删掉 | 模拟库里的合成记录没有保留价值，留着只多一个要辨认的库 |
 
 ### 已有批次与旧回执
 
@@ -311,4 +382,4 @@ kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null; echo "已停 $SERVER_PID，�
 - `evidence_ref` 只收 http(s) 链接，比验证闭环的事件规则严。一份证据文件只绑一条线索。
 - 发生时刻不得晚于录入时刻，没有时钟容差。
 - 已有确认之后，补录一份更早、且规格、数量或买家不同的确认会被拒，即使还没有推进。如确属另一项需求，另建线索。
-- 合成数据与运营数据在入口处无法按类别区分，见「运营数据与合成数据」。
+- 旧版错标样例靠三处保留标记识别，标记全被改掉的副本认不出来，见「运营数据与合成数据」。

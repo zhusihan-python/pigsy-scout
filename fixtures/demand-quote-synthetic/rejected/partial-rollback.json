@@ -4,7 +4,7 @@
   "events": [
     {
       "event_id": "qs-no-quote-confirm",
-      "data_class": "operational",
+      "data_class": "simulated",
       "type": "buyer_confirmation",
       "at": "2026-11-24T10:00:00Z",
       "by": "合成买家 A 有限公司（虚构）的合成联系人",
@@ -16,8 +16,8 @@
       "note": "合成示例事件，非真实"
     },
     {
-      "event_id": "qs-simulated-quote",
-      "data_class": "simulated",
+      "event_id": "qs-operational-quote",
+      "data_class": "operational",
       "type": "quote",
       "at": "2026-11-25T09:00:00Z",
       "by": "合成供应商甲（虚构）的合成销售",
@@ -28,8 +28,8 @@
       "unit_price": 12.5,
       "currency": "USD",
       "delivery_terms": "CIF 合成港，下单后 21 天（虚构）",
-      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-simulated-quote",
-      "note": "合成示例事件，非真实"
+      "evidence_ref": "https://quote-sample.example.invalid/evidence/qs-operational-quote",
+      "note": "标成 operational 的事件想进模拟批次：被拒"
     }
   ]
 }

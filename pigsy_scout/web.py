@@ -39,6 +39,19 @@ STATIC = {
     "/static/boar.png": ("image/png", "boar.png"),
     "/static/app.js": ("application/javascript; charset=utf-8", "app.js"),
 }
+# 需求模拟边界：demand_pilot simulate 起的服务，以及误配了模拟库的普通服务，都只放行需求演示的路由，
+# 加整页壳引用的三个静态资源；其余（含历史批次 /batches*，演示样本只是启动来源）一律 403。
+# 这里逐条写死而不引用需求模块的路由常量：边界要一眼看得全，需求模块改路由时由专项测试报出差异。
+DEMAND_DEMO_STATIC = ("/static/app.css", "/static/app.js", "/static/boar.png")
+DEMAND_DEMO_ROUTES = (
+    ("GET", re.compile(r"^/demand-pilot$")),
+    ("GET", re.compile(r"^/demand-pilot/([a-z0-9][a-z0-9-]{0,63})$")),
+    ("GET", re.compile(r"^/demand-pilot/([a-z0-9][a-z0-9-]{0,63})/([a-z0-9][a-z0-9-]{0,63})$")),
+    ("POST", re.compile(r"^/demand-pilot/import$")),
+    ("POST", re.compile(r"^/demand-pilot/import-evidence$")),
+)
+# 需求模块记库类别的表：只有模拟库有。需求模块不可用时，这里只能直接看这张表在不在。
+DEMAND_STORE_CLASS_TABLE = "demand_store_class"
 W1_ROUTES = (
     ("batches", re.compile(r"^/batches$")),
     ("batch", re.compile(r"^/batches/([a-z0-9-]+)$")),
@@ -693,6 +706,38 @@ def _html(status: int, text: str) -> tuple:
     return status, "text/html; charset=utf-8", text.encode("utf-8")
 
 
+def _store_is_simulated(db_path) -> bool:
+    """工作台库是不是需求模拟库。只读打开（mode=ro），路径不对也不会凭空建出库，不发任何写语句。
+
+    确认不了的一律按模拟库处理，不默认放行，与需求模块「既不当运营库读，也不当模拟库用」一致：
+    类别表异常、库读不出来；需求模块不可用或还没有持久类别时，直接看类别表——表在就确认不了。
+    只有「没有类别表」才算普通库：普通库、旧库、空库都是这个样子。"""
+
+    try:
+        demand_pilot = importlib.import_module("pigsy_scout.demand_pilot")
+    except ImportError:
+        demand_pilot = None
+    simulated = getattr(demand_pilot, "SIMULATED", None)
+    store_class = getattr(demand_pilot, "store_class", None)
+    if simulated is None or not callable(store_class):
+        demand_pilot, store_class = None, None
+    refused = (sqlite3.Error, OSError, ValueError)
+    if demand_pilot is not None:
+        refused += (demand_pilot.DemandPilotError,)
+    try:
+        conn = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True, timeout=15.0)
+        try:
+            if store_class is None:
+                found = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                                     (DEMAND_STORE_CLASS_TABLE,)).fetchone()
+                return found is not None
+            return store_class(conn) == demand_pilot.SIMULATED
+        finally:
+            conn.close()
+    except refused:
+        return True
+
+
 class App:
     def __init__(self, store, workbench: WorkbenchStore | None = None, *, extensions: bool = True):
         self.store = store
@@ -703,6 +748,10 @@ class App:
         self.follow_router = None
         self.forum = None
         self.modules = {}
+        # 需求模拟标记：只有 demand_pilot simulate 命令在本进程里给自己建的服务置 True；
+        # 没有任何请求参数、请求头或路由能改它。工作台库是不是模拟库，首次用到时才读，读到后记住。
+        self.demand_simulation = False
+        self._simulated_store: bool | None = None
         if workbench is not None and extensions:
             self._mount_extensions()
         for ext in WEB_EXTENSIONS:
@@ -735,12 +784,15 @@ class App:
         except Exception as exc:  # noqa: BLE001
             log.warning("收益评估模块未挂载：%s", exc)
         try:
-            from pigsy_scout import webfollow, webfollow_ui
+            from pigsy_scout import opportunity_traces, webfollow, webfollow_ui
 
             follow_store = webfollow.FollowStore(
                 wb.db_path, project_dir=wb.project_dir, workbench=wb, w1_store=self.store,
                 assessment_store=getattr(self.assess_router, "store", None),
             )
+            # 整份公告条目有没有验证表之外的操作痕迹：与商机中心同一份只读判据（G2 LOT · D3 · WIRE）。
+            # 这里没有管理 API 注入的视图，五类痕迹都读同一张工作台库；不接入则被标段覆盖的整包一条也不排除。
+            follow_store.operator_traces_view = opportunity_traces.table_view(wb.db_path, wb)
             handover_store = None
             try:
                 from pigsy_scout.webfollow_w5 import HandoverStore
@@ -828,6 +880,35 @@ class App:
                 return False
         return True
 
+    # ---- 需求模拟边界
+
+    def _opens_simulated_store(self) -> bool:
+        if self.workbench is None:
+            return False
+        if self._simulated_store is None:
+            self._simulated_store = _store_is_simulated(self.workbench.db_path)
+        return self._simulated_store
+
+    def _demand_demo_gate(self, method: str, path: str):
+        """模拟服务（或误配了模拟库的普通服务）只放行需求演示路由与静态资源。
+
+        放行返回 None，拒绝返回 403 页。需求路由一律放行，由需求模块按「标记与库类别是否一致」
+        决定 200 还是 409，这里的拒绝不替代它。"""
+
+        simulated = bool(self.demand_simulation)
+        if not simulated and not self._opens_simulated_store():
+            return None
+        target = urlsplit(path).path
+        if method == "GET" and target in DEMAND_DEMO_STATIC:
+            return None
+        if any(method == allowed and pattern.fullmatch(target) for allowed, pattern in DEMAND_DEMO_ROUTES):
+            return None
+        if simulated:
+            return self._error(403, "需求模拟服务只开放需求演示（/demand-pilot）及其静态资源，"
+                                    "不提供运营页面、动作、运行与写入。运营请另起普通工作台。")
+        return self._error(403, "本工作台库是需求模拟库（simulated），普通服务不读也不写它："
+                                "不提供运营页面、动作、运行与写入。需求演示请用 demand_pilot simulate 命令打开。")
+
     def _not_found(self) -> NotFound:
         return NotFound()
 
@@ -844,6 +925,9 @@ class App:
     def get(self, path: str, host):
         if not self._host_ok(host):
             return self._error(403, "只接受本机回环地址的请求")
+        refused = self._demand_demo_gate("GET", path)
+        if refused is not None:
+            return refused
         parts = urlsplit(path)
         if parts.fragment:
             raise NotFound()
@@ -1159,6 +1243,9 @@ class App:
     def post(self, path: str, host, body_bytes: bytes, headers: dict):
         if not self._host_ok(host):
             return self._error(403, "只接受本机回环地址的请求")
+        refused = self._demand_demo_gate("POST", path)
+        if refused is not None:
+            return refused
         parts = urlsplit(path)
         if parts.path == "/batches" or parts.path.startswith("/batches/"):
             return 405, "text/plain; charset=utf-8", b""  # W1 历史批次永远只读

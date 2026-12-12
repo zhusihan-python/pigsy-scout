@@ -8,6 +8,10 @@ I4 桌面走查的设计处理：采购行依托现有需求线索读模型直�
 id 派生与 wbop- 同构；同一清单重复导入库内仍是一行，列表与详情读同一份数据。响应不输出本机
 绝对路径（清单文件只给文件名与 sha256）。核查记录见 verification_notes：写入只增
 admin_verification_notes，不触碰 demand_receipts、validation_*、状态字段与任何指标口径。
+
+运营读取保护：本模块自带连接直读，不经 list_states，所以在取数处调核心的 demand_pilot.guard_operational_read。
+核心判定本库是模拟需求库或含旧合成报价样例时，列表、详情与核查写入一律拒绝（固定文案的契约错误）；
+普通旧库与空库放行，读数不变。
 """
 
 from __future__ import annotations
@@ -32,6 +36,9 @@ DataClass = Literal["operational"]
 ENTITY_TYPE = "demand_lead"
 ID_PREFIX = opportunity_identity.DEMAND_LEAD_PREFIX
 DIRECTION_LABELS = demand_pilot.DIRECTION_LABELS
+# 核心拒绝运营读取时的契约错误。与 replay_only 同为 403：本库不是运营读数的来源
+BLOCKED_CODE = "demand_leads_not_operational"
+BLOCKED_MESSAGE = "本工作台的需求线索是模拟数据或含旧合成报价样例，不作为运营读数：不列出、不计入，核查记录也不写入"
 
 
 def entity_id(batch_id: str, lead_id: str) -> str:
@@ -160,6 +167,16 @@ def _host_of(url: str) -> str:
     return host.lower()
 
 
+def _guard_operational(conn: sqlite3.Connection) -> None:
+    """运营读取保护。判定在核心（模拟需求库、含旧合成报价样例的库拒绝，普通旧库与空库放行），这里只接。
+    核心的异常原文可能带本机路径和批次内容，不进响应：一律换成固定文案的契约错误。"""
+
+    try:
+        demand_pilot.guard_operational_read(conn)
+    except demand_pilot.DemandPilotError as exc:
+        raise AdminError(403, BLOCKED_CODE, BLOCKED_MESSAGE) from exc
+
+
 class DemandCenter:
     """一个工作台库的需求线索投影：列表、详情与内部核查写入（只写核查记录表）。"""
 
@@ -172,9 +189,11 @@ class DemandCenter:
     # ------------------------------------------------------------ 读取
 
     def _rows(self) -> list[dict]:
-        """全部批次 × 线索，按导入顺序。库没有需求线索表（从未导入）时为空。"""
+        """全部批次 × 线索，按导入顺序。库没有需求线索表（从未导入）时为空。
+        列表、详情与核查写入都从这里取数：运营读取保护只在这一处判一次，先判后读。"""
 
         with contextlib.closing(_connect(self.db_path)) as conn:
+            _guard_operational(conn)
             if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'demand_leads'").fetchone():
                 return []
             rows = []

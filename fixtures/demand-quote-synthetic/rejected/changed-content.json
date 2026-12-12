@@ -4,7 +4,7 @@
   "events": [
     {
       "event_id": "qs-ontime-sample-confirm",
-      "data_class": "operational",
+      "data_class": "simulated",
       "type": "buyer_confirmation",
       "at": "2026-11-24T10:00:00Z",
       "by": "合成买家 A 有限公司（虚构）的合成联系人",

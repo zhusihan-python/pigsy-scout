@@ -26,7 +26,7 @@ import uuid
 
 from . import config as cfg_mod
 from . import creator as creator_mod
-from . import metrics, ocds, ranking, rules, validation, webstore, workbench as wb_mod
+from . import metrics, ocds, opportunity_identity, ranking, rules, validation, webstore, workbench as wb_mod
 
 
 class FollowError(Exception):
@@ -228,6 +228,33 @@ def _lot_ids_from_raw(raw_json: str | None) -> list[str]:
     )
 
 
+def _whole_notice_parts(lead_key: str) -> list[str] | None:
+    """整份公告条目的线索键 [公告位置, "*"] 的两段；不是这个形状返回 None（标段键三段，博主键四段）。"""
+
+    try:
+        parts = json.loads(lead_key)
+    except (TypeError, ValueError):
+        return None
+    if (not isinstance(parts, list) or len(parts) != 2
+            or not isinstance(parts[0], str) or not parts[0] or parts[1] != "*"):
+        return None
+    return parts
+
+
+def _round_lots_from_raw(raw_json: str | None) -> tuple[str, list[str]] | None:
+    """证据原文里的 (轮次 tender.id, 标段 tender.lots[].id)。原文读不出或没有轮次号时返回 None。"""
+
+    if not isinstance(raw_json, str) or not raw_json.strip():
+        return None
+    try:
+        tender = json.loads(raw_json).get("tender")
+    except (ValueError, AttributeError):
+        return None
+    if not isinstance(tender, dict) or not isinstance(tender.get("id"), str) or not tender["id"].strip():
+        return None
+    return tender["id"].strip(), _lot_ids_from_raw(raw_json)
+
+
 def canonical_opportunity(
     run_row: dict,
     item: dict,
@@ -254,7 +281,11 @@ def canonical_opportunity(
             raise FollowError("博主商机缺少 candidate_id / item_key")
         conn_id = connector or cfg_mod.OPERATOR_CONNECTOR
         scope_key = validation.scope_key("creator", platform, creator_id, candidate_id)
-        lead_key = scope_key
+        # 线索键里的平台名统一大小写写法（G2 KEY · D8）：同一博主同一候选不再因平台名大小写拆成两条商机。
+        # 范围键保留原写法：博主线批次复盘按输入文件的原写法建线索、按 scope_key 精确绑任务，那是冻结口径。
+        lead_key = validation.scope_key(
+            "creator", opportunity_identity.platform_identity(platform), creator_id, candidate_id
+        )
         # 与 W3 webassess.py 保持同一商机候选键：f"{connector}|{item['item_key']}"
         opp_key = f"{conn_id}|{candidate_id}"
         payer_candidates = [creator_id]
@@ -331,20 +362,32 @@ def canonical_opportunity(
 
 
 def pre_merge_lead_key(run_row: dict | None, item: dict | None) -> str | None:
-    """这项发现在加归并组之前的线索键（D1）：按不加归并组的同一规则规范化，公告位置是裸键。
+    """这项发现在身份被改写之前的线索键（D1、D8）：按不加归并组、不统一平台名写法的同一规则规范化。
 
+    D1：公告位置是裸键。D8：博主线的平台名保留原写法，也就是它的范围键。
     只对这一项发现求值，不看它所在的整个归并组：组里别的成员未必在同一轮次、标段上有过商机，
     按整组枚举会凭空造出从未存在的旧引用。运行条目读不到时无从还原，返回 None。
     """
 
     if run_row is None or item is None:
         return None
-    return canonical_opportunity(run_row, item, merge_groups=[])["lead_key"]
+    canon = canonical_opportunity(run_row, item, merge_groups=[])
+    return canon["scope_key"] if canon["is_creator"] else canon["lead_key"]
 
 
 def _lead_keys_for_task(task: dict, merge_groups: list[list[str]]) -> list[str]:
+    """任务可能落到的线索键，按优先次序；任务自己关联的线索键由调用方放在最前。
+
+    博主任务在范围键之后再给一个统一了平台名写法的线索键（G2 KEY · D8）：范围键保留原写法（批次复盘按它绑定），
+    现行商机的线索键是统一写法。两个键只差平台名一段的大小写，原写法的键能命中现行商机时两者本来就是同一个键。
+    """
+
     keys = metrics._task_lead_keys(task, merge_groups)
-    return list(keys) if keys else []
+    out = list(keys) if keys else []
+    unified = opportunity_identity.unified_platform_lead_key(task.get("scope_key") or "")
+    if unified is not None and unified not in out:
+        out.append(unified)
+    return out
 
 
 def _derive_task_at(task: dict, all_events: list[dict], reference_at: str) -> tuple[dict, list[dict], dict]:
@@ -391,6 +434,12 @@ class FollowStore:
     每次访问独立开闭短连接，兼容多线程 HTTP 服务；
     验证表直接沿用 validation.TABLES_SQL，保证与既有 CLI/metrics 完全一致。
     """
+
+    # 组合根注入的视图：这条商机在验证表之外有没有运营留下的操作痕迹（G2 LOT · D3）。
+    # 签名 operator_traces_view(row) -> bool | None，row 是首页枚举的一条商机（含 data_class、lead_key、
+    # opportunity_key、discoveries）。True 有，False 确认没有，None 无法确认。未注入即无法确认：
+    # 确认被标段覆盖的整份公告条目只有确认无痕迹才不计入统计，所以未注入的实例一条也不排除。
+    operator_traces_view = None
 
     def __init__(
         self,
@@ -934,6 +983,8 @@ class FollowStore:
 
         dc = normalize_data_class(data_class)
         with self._conn(autocommit=True) as conn:
+            # 判重与建任务同在一个写事务内：并发的同类建任务在写锁上排队，拿到锁时前一个已经提交
+            conn.execute("BEGIN IMMEDIATE")
             try:
                 task, created = validation.open_task(
                     conn,
@@ -959,8 +1010,11 @@ class FollowStore:
                     demand_quantity=demand_quantity,
                     origin=origin or {},
                 )
+                conn.commit()
             except validation.ValidationError as exc:
                 raise FollowError(str(exc)) from None
+            finally:
+                conn.rollback()  # 已提交或原样返回既有任务时无事可回滚；出错时整个事务作废
 
         if created and link_meta:
             self._save_task_link(task["task_id"], link_meta)
@@ -1017,7 +1071,8 @@ class FollowStore:
         try:
             task, created = validation.open_task(
                 conn, entry=entry, kind=kind, source=source, data_class=normalize_data_class(data_class),
-                scope_key=scope_key, payer_keys=payer_keys, quote_deadline_hours=quote_deadline_hours,
+                scope_key=scope_key,
+                payer_keys=payer_keys, quote_deadline_hours=quote_deadline_hours,
                 model_id=model_id, rule_id=rule_id, rule_version=rule_version, config_path=config_path,
                 config_version=config_version, inputs_path=inputs_path, inputs_sha256=inputs_sha256,
                 evaluated_at=_fmt_utc(evaluated_at), opened_at=_fmt_utc(opened_at), due_at=_fmt_utc(due_at),
@@ -1428,6 +1483,92 @@ class FollowStore:
             out.append(demand)
         return out
 
+    def _whole_discovery_scope(self, discovery: dict) -> tuple[str, list[str], list[list[str]]] | None:
+        """一项整份公告发现由它冻结的证据原文确认的 (轮次, 标段, 证据)；确认不了返回 None。
+
+        证据只取这次运行给该条目冻结的公告记录。原文缺失或哈希校验不过时产品不返回原文，这里就确认不了。
+        """
+
+        run = self.workbench.get_run(discovery["run_id"])
+        item = next((it for it in run.get("items") or [] if it["item_key"] == discovery["item_key"]), None)
+        if item is None:
+            return None
+        rows = self.workbench.get_run_evidence(discovery["run_id"], item_key=discovery["item_key"])
+        if not rows:
+            return None
+        rounds, lots, evidence = set(), set(), []
+        for ev in rows:
+            parsed = _round_lots_from_raw(ev.get("raw_json"))
+            if parsed is None:
+                return None
+            rounds.add(parsed[0])
+            lots.update(parsed[1])
+            evidence.append([ev.get("ocid") or "", ev.get("release_id") or "", ev.get("raw_sha256") or ""])
+        if len(rounds) != 1:  # 证据跨了轮次：不猜它属于哪一轮
+            return None
+        round_id = next(iter(rounds))
+        known = str(item.get("round_id") or "*").strip() or "*"
+        if known not in ("*", round_id):
+            return None
+        if not lots:  # 没有标段的公告是一条完整需求，没法由标段条目覆盖
+            return None
+        return round_id, sorted(lots), evidence
+
+    def whole_notice_coverage(self, discoveries_by_lead: dict[str, dict]) -> dict[str, dict]:
+        """哪些整份公告条目已被同来源、同公告、同轮次的标段条目确认覆盖（G2 LOT · D3）。
+
+        只认这条整包线索自己的发现和它们冻结的证据原文，不按公告或归并组推断：
+        - 轮次取证据原文的 tender.id，全部证据须是同一轮次（整包条目是 ocid|*|*，自身不带轮次）；
+        - 标段取证据原文的 tender.lots[].id，每一个都须有同连接器、同轮次的标段线索。
+        任何一条不成立就不返回它——无法确认覆盖则不排除。调用方另行确认它没有操作痕迹才不计入统计。
+        返回：线索键 → {"round_id", "lot_ids", "cover_by"（覆盖它的标段线索键）,
+        "evidence"（[公告编号, 公告记录编号, 原文哈希]）}。
+        """
+
+        if self.workbench is None:
+            return {}
+        covering: dict[tuple[str, str, str, str], str] = {}  # (公告位置, 轮次, 标段, 连接器) → 标段线索键
+        for lk, lead in discoveries_by_lead.items():
+            try:
+                parts = json.loads(lk)
+            except (TypeError, ValueError):
+                continue
+            if not (isinstance(parts, list) and len(parts) == 3 and all(isinstance(part, str) for part in parts)):
+                continue
+            for discovery in lead["discoveries"]:
+                covering.setdefault((parts[0], parts[1], parts[2], discovery["connector"]), lk)
+
+        out: dict[str, dict] = {}
+        for lk, lead in discoveries_by_lead.items():
+            whole = _whole_notice_parts(lk)
+            if whole is None:
+                continue
+            confirmed = bool(lead["discoveries"])
+            rounds, lots, cover_by, evidence = set(), set(), set(), []
+            for discovery in lead["discoveries"]:
+                try:
+                    scope = self._whole_discovery_scope(discovery)
+                except Exception:  # noqa: BLE001 - 读不到运行或证据就无法确认
+                    scope = None
+                if scope is None:
+                    confirmed = False
+                    break
+                rounds.add(scope[0])
+                lots.update(scope[1])
+                evidence.extend(scope[2])
+                for lot in scope[1]:
+                    hit = covering.get((whole[0], scope[0], lot, discovery["connector"]))
+                    if hit is None:
+                        confirmed = False
+                        break
+                    cover_by.add(hit)
+                if not confirmed:
+                    break
+            if confirmed and len(rounds) == 1:
+                out[lk] = {"round_id": next(iter(rounds)), "lot_ids": sorted(lots),
+                           "cover_by": sorted(cover_by), "evidence": evidence}
+        return out
+
     def _compute_overview_from_records(
         self,
         *,
@@ -1440,8 +1581,15 @@ class FollowStore:
         tasks: list[dict],
         events_by_task: dict[int, list[dict]],
         merge_groups: list[list[str]],
+        whole_cover: dict[str, dict] | None = None,
+        operator_traces_view=None,
     ) -> dict:
-        """纯函数内核：给定去重后的发现商机与可见验证记录，计算首页 5 项 KPI 及精确下钻明细。"""
+        """纯函数内核：给定去重后的发现商机与可见验证记录，计算首页 5 项 KPI 及精确下钻明细。
+
+        整份公告条目与标段条目并存（G2 LOT · D3）：whole_cover 给出已被标段确认覆盖的整包线索。其中没有绑定任务、
+        且 operator_traces_view 确认没有操作痕迹的，不计入任何一项统计，另行在 whole_notice_not_counted 里带出；
+        有任务或痕迹无法确认的照常计入。任务仍按线索键绑定，不会转到标段条目上。
+        """
 
         as_of_dt = _parse_utc(as_of)
         from_dt = _parse_utc(window_from)
@@ -1465,6 +1613,7 @@ class FollowStore:
         discovered_rows = []
         effective_rows = []
         validated_rows = []
+        whole_not_counted = []
 
         for lead_key in sorted(discoveries_by_lead):
             lead = discoveries_by_lead[lead_key]
@@ -1557,6 +1706,17 @@ class FollowStore:
                 "validation": best_val,
                 "late_advance": bool(best_val and best_val["late_advance"]),
             }
+            cover = whole_cover.get(lead_key) if whole_cover else None
+            if cover is not None:
+                row["whole_cover"] = cover
+            try:
+                untraced = (operator_traces_view({**row, "data_class": data_class}) if cover is not None
+                            and not lead_tasks and operator_traces_view is not None else None)
+            except Exception:  # noqa: BLE001 - 痕迹读不出来就是无法确认，照常计入
+                untraced = None
+            if untraced is False:
+                whole_not_counted.append(row)
+                continue
             discovered_rows.append(row)
             if first_conf is not None:
                 effective_rows.append(row)
@@ -1593,6 +1753,7 @@ class FollowStore:
             "drilldown": drilldown,
             "late_advance_count": sum(1 for r in validated_rows if r["late_advance"]),
             "cross_scout_dedup_count": sum(1 for r in discovered_rows if len(r["scout_ids"]) > 1),
+            "whole_notice_not_counted": whole_not_counted,
         }
 
     def overview_metrics(
@@ -1885,6 +2046,8 @@ class FollowStore:
             tasks=tasks,
             events_by_task=events_by_task,
             merge_groups=merge_groups,
+            whole_cover=self.whole_notice_coverage(discoveries_by_lead),
+            operator_traces_view=self.operator_traces_view,
         )
         result["window_days"] = window_days
         result["drilldowns"] = {

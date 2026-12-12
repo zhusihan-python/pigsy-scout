@@ -4,7 +4,7 @@
   "events": [
     {
       "event_id": "qs-quote-only-advance-wrong-quote",
-      "data_class": "operational",
+      "data_class": "simulated",
       "type": "advance",
       "at": "2026-11-26T09:00:00Z",
       "by": "合成买家 A 有限公司（虚构）的合成联系人",
