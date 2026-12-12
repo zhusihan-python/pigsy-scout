@@ -38,7 +38,7 @@ from urllib import error as urlerror
 from urllib import request as urlrequest
 from urllib.parse import urlencode, urlsplit
 
-from . import demand_evidence, demand_reposts
+from . import demand_evidence, demand_outbound, demand_reposts, rules
 
 BATCH_ROUTE = "/demand-pilot"
 IMPORT_ROUTE = re.compile(r"^/demand-pilot/import$")
@@ -572,6 +572,27 @@ def change_repost(db_path, batch_id, lead_id, original_post_url, reason, *, unli
                     "all_batches": totals(conn, as_of=at)}
 
 
+def _validate_outbound(data):
+    if set(data) != {"batch_id", "lead_id", "data_class", "outbound_receipts"}:
+        raise demand_evidence.DemandEvidenceError("外发文件字段不符，不能与买家事件混录")
+    if data["data_class"] not in (OPERATIONAL, SIMULATED):
+        raise demand_evidence.DemandEvidenceError("外发文件需显式声明数据类别")
+    for name in ("batch_id", "lead_id"):
+        if not isinstance(data[name], str) or not re.fullmatch(demand_evidence.ID_RE, data[name]):
+            raise demand_evidence.DemandEvidenceError(f"{name} 无效")
+    rows = data["outbound_receipts"]
+    if not isinstance(rows, list) or not rows:
+        raise demand_evidence.DemandEvidenceError("outbound_receipts 必须是非空数组")
+    allowed = {"receipt_id", "direction", "kind", "recipient", "sent_at", "sender", "url", "body", "result"}
+    for i, r in enumerate(rows):
+        if not isinstance(r, dict) or set(r) - allowed:
+            raise demand_evidence.DemandEvidenceError(f"outbound_receipts[{i}] 字段无效")
+        try:
+            _validate_receipt(r, f"outbound_receipts[{i}]")
+        except (DemandPilotError, ValueError, TypeError, OverflowError) as exc:
+            raise demand_evidence.DemandEvidenceError(str(exc)) from exc
+
+
 def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None, simulation: bool = False) -> dict:
     """把一份证据文件追加到已有批次的线索上（规则见 demand_evidence）。幂等：同一文件重复执行不增加事件
     或回执。录入时刻取 now（缺省为当前时刻），文件里给不了。整份文件一个事务，失败整份回滚。
@@ -579,8 +600,15 @@ def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None,
     且不得带合成样例的保留标记。入口与库的持久类别不一致即拒绝，库不动。"""
 
     db_path = Path(db_path).resolve()
-    evidence = demand_evidence.load_evidence(evidence_file)
-    foreign = sorted({event["data_class"] for event in evidence["events"]} - {SIMULATED if simulation else OPERATIONAL})
+    evidence = demand_evidence.read_document(evidence_file)
+    outbound = "outbound_receipts" in evidence
+    if outbound:
+        _validate_outbound(evidence)
+        classes = {evidence["data_class"]}
+    else:
+        evidence = demand_evidence.validate_events(evidence)
+        classes = {e["data_class"] for e in evidence["events"]}
+    foreign = sorted(classes - {SIMULATED if simulation else OPERATIONAL})
     # 两处都是证据文件自身的问题，沿用 demand_evidence 的异常类型（既有测试与路由都按它捕获）
     if foreign:
         # 文件级校验先于开库（不合格的文件不碰库），所以这里只陈述入口的规则，不断言对方是什么库
@@ -602,7 +630,10 @@ def import_lead_evidence(db_path, evidence_file, *, now: datetime | None = None,
         conn.execute("BEGIN IMMEDIATE")
         try:
             _admit(conn, simulation=simulation)
-            actions = demand_evidence.append_events(conn, evidence, recorded_at=recorded_at)
+            if outbound:
+                actions = demand_outbound.append(conn, evidence, moment.astimezone(timezone.utc).isoformat())
+            else:
+                actions = demand_evidence.append_events(conn, evidence, recorded_at=recorded_at)
             try:
                 demand_reposts.check_group(conn, (evidence["batch_id"], evidence["lead_id"]),
                                            demand_reposts.active_links(conn))
@@ -633,6 +664,21 @@ def _as_utc(now: datetime | None) -> datetime:
     return current.astimezone(timezone.utc)
 
 
+def confirmation_rate_block(numerator, denominator):
+    return {"numerator": numerator, "denominator": denominator,
+            "rate": numerator / denominator if denominator else None}
+
+
+def _confirmation_rates(receipts, events, matured, boundary, at):
+    """发生时间看观察窗，补录时间看读取截止。外发给发帖人或转述人和买家主动联系均算触达线索。"""
+    in_window = [r for r in receipts if rules.parse_utc_timestamp(r["sent_at"]) <= boundary] if matured else []
+    flags = demand_evidence.lead_flags(in_window, events, as_of=at)
+    confirmed = sum(f["confirmed"] for f in flags.values())
+    contacted = sum(bool(f["outbound"] or f["confirmed"] or f["advanced"]) for f in flags.values())
+    return {"confirmation_rate": confirmation_rate_block(confirmed, matured),
+            "contacted_confirmation_rate": confirmation_rate_block(confirmed, contacted)}
+
+
 def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
     """按批次从库里复算。买家确认只认 buyer_confirmation 记录，通过验证只认 buyer_advance 记录；
     回执表的外发记录两者都不算。两项都按线索去重：同一条线索的多张回执只计一次；跨批的同名线索各批独立。
@@ -645,7 +691,7 @@ def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
     at = _as_utc(as_of)
     meta = conn.execute("SELECT * FROM demand_batches WHERE batch_id = ?", (batch_id,)).fetchone()
     links = demand_reposts.active_links(conn, as_of=at)
-    leads, receipts, events, proofs = demand_reposts.grouped_batch(conn, batch_id, links)
+    leads, receipts, events, proofs = demand_reposts.grouped_batch(conn, batch_id, links, as_of=at)
     evidence = sum(proofs.values())
     flags = demand_evidence.lead_flags(receipts, events, as_of=at)
     outbound = [r["lead_id"] for r in receipts if r["direction"] == "outbound"]
@@ -674,6 +720,7 @@ def summarise(conn, batch_id: str, *, as_of: datetime | None = None) -> dict:
         "contacted_leads": len(set(outbound)),
         "buyer_confirmed": len(confirmed),
         "validated": len(advanced),
+        **_confirmation_rates(receipts, events, matured, boundary, at),
         "quote_rate": quote,
     }
 
@@ -688,7 +735,9 @@ def totals(conn, *, as_of: datetime | None = None) -> dict:
     keys = ("leads", "evidence", "receipts", "buyer_confirmed", "validated", "contacted_leads",
             "matured", "immatured")
     quote = rate_block(*(sum(s["quote_rate"][key] for s in states) for key in QUOTE_KEYS))
-    return {"batches": len(states), **{key: sum(s[key] for s in states) for key in keys}, "quote_rate": quote}
+    rates = {name: confirmation_rate_block(*(sum(s[name][key] for s in states) for key in ("numerator", "denominator")))
+             for name in ("confirmation_rate", "contacted_confirmation_rate")}
+    return {"batches": len(states), **{key: sum(s[key] for s in states) for key in keys}, **rates, "quote_rate": quote}
 
 
 def list_states(db_path, *, as_of: datetime | None = None, simulation: bool = False) -> list[dict]:
@@ -714,10 +763,17 @@ def list_states(db_path, *, as_of: datetime | None = None, simulation: bool = Fa
 
 def _confirm_cell(state: dict) -> str:
     if state["matured"]:
-        return (f'{state["buyer_confirmed"]}/{state["matured"]}'
+        return (f'{state["confirmation_rate"]["numerator"]}/{state["matured"]}'
                 f'<br><span class="sub">观察期已满 {state["matured"]} 条</span>')
     return (f'{state["buyer_confirmed"]} 条'
             f'<br><span class="sub">观察期未满 {state["immatured"]} 条，不给确认率</span>')
+
+
+def _contact_cell(state: dict) -> str:
+    q = state["contacted_confirmation_rate"]
+    ratio = "暂无数据" if q["rate"] is None else f'{q["rate"]:.1%}'
+    return (f'{q["numerator"]}/{q["denominator"]} · {ratio}'
+            '<br><span class="sub">观察期内外发或买家主动联系，按成熟线索去重</span>')
 
 
 def _quote_window(state: dict) -> str:
@@ -739,7 +795,7 @@ def _lead_rows(conn, batch_id: str) -> str:
     rows = []
     at = datetime.now(timezone.utc)
     links = demand_reposts.active_links(conn, as_of=at)
-    _, receipts, events, proofs = demand_reposts.grouped_batch(conn, batch_id, links)
+    _, receipts, events, proofs = demand_reposts.grouped_batch(conn, batch_id, links, as_of=at)
     flags = demand_evidence.lead_flags(receipts, events, as_of=at)
     for row in conn.execute(
             "SELECT lead_id, data_json FROM demand_leads WHERE batch_id = ? ORDER BY rowid", (batch_id,)):
@@ -847,6 +903,7 @@ def render_batch(db_path, batch_id: str, sourcebar_html: str = "", *, simulation
                    f'已满 {state["matured"]} 条，未满 {state["immatured"]} 条'
                    '<br><span class="sub">发现时间只有日期，按北京时间当天结束再满 14 × 24 小时计，不提前判成熟</span>'),
         ("买家确认", _confirm_cell(state)),
+        ("已联系确认率", _contact_cell(state)),
         ("报价窗", _quote_window(state)),
         ("清单指纹 sha256", f'<span class="mono">{e(state["file_sha256"])}</span>'),
         ("数据属性", badge("simulated · 模拟数据（合成样例）", "amber") if simulated
@@ -923,16 +980,14 @@ def render_detail(db_path, batch_id: str, lead_id: str, sourcebar_html: str = ""
                     " JOIN demand_leads l ON l.batch_id = b.batch_id WHERE l.batch_id = ? AND l.lead_id = ?",
                     (batch_id, lead_id)).fetchone()
                 if row is not None:
-                    receipts = conn.execute(
-                        "SELECT * FROM demand_receipts WHERE batch_id = ? AND lead_id = ? ORDER BY sent_at",
-                        (batch_id, lead_id)).fetchall()
+                    receipts = demand_outbound.read_receipts(conn, batch_id, at, lead_id)
                     events = demand_evidence.lead_events(conn, batch_id, lead_id)
                     links = demand_reposts.active_links(conn, as_of=at)
                     key = batch_id, lead_id
                     copies = demand_reposts.members(links, *key)[1:]
                     if copies:
                         _, grouped, merged, _ = demand_reposts.grouped_batch(
-                            conn, batch_id, links, evidence_rows=proofs)
+                            conn, batch_id, links, evidence_rows=proofs, as_of=at)
                         receipts = [r for r in grouped if r["lead_id"] == lead_id]
                         events = [ev for ev in merged if ev["lead_id"] == lead_id]
                     for pair in ([key] if key in links else copies):
@@ -1242,7 +1297,7 @@ def main(argv=None) -> int:
         parser.add_argument("--" + key.replace("_", "-"), help="link/unlink 必填")
     parser.add_argument("--url", help="运行中的工作台，如 http://127.0.0.1:8893（simulate 以外的命令必填）")
     parser.add_argument("--data-file", default=str(DATA_FILE), help="批次清单 JSON（项目目录内）")
-    parser.add_argument("--evidence-file", help="买家证据 JSON（项目目录内；import-evidence 必填）")
+    parser.add_argument("--evidence-file", help="买家证据或外发回执 JSON（项目目录内；import-evidence 必填）")
     parser.add_argument("--workbench-db", dest="workbench_db",
                         help="simulate：新建或重开的模拟库路径，须在项目目录之外；不给则自动新建一次性临时库")
     parser.add_argument("--port", type=int, default=0, help="simulate：监听端口，缺省自动挑空闲端口")

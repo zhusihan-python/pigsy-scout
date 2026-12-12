@@ -25,7 +25,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from pigsy_scout import demand_evidence, demand_pilot, demand_reposts, opportunity_identity
+from pigsy_scout import demand_evidence, demand_outbound, demand_pilot, demand_reposts, opportunity_identity
 
 from . import admin
 from .admin import AdminError
@@ -222,9 +222,7 @@ class DemandCenter:
                         "SELECT lead_id, data_json FROM demand_leads WHERE batch_id = ? ORDER BY rowid",
                         (batch["batch_id"],)):
                     data = json.loads(lead["data_json"])
-                    receipts = [dict(r) for r in conn.execute(
-                        "SELECT * FROM demand_receipts WHERE batch_id = ? AND lead_id = ? ORDER BY sent_at",
-                        (batch["batch_id"], lead["lead_id"]))]
+                    receipts = demand_outbound.read_receipts(conn, batch["batch_id"], as_of, lead["lead_id"])
                     receipts = _visible_receipts(receipts, events, as_of)
                     evidence = conn.execute(
                         "SELECT count(*) FROM demand_evidence WHERE batch_id = ? AND lead_id = ?",
@@ -237,7 +235,7 @@ class DemandCenter:
             grouped = {}
             for batch_id in {link["original_batch_id"] for link in links.values()}:
                 evidence_rows = []
-                _, receipts, events, _ = demand_reposts.grouped_batch(conn, batch_id, links, evidence_rows=evidence_rows)
+                _, receipts, events, _ = demand_reposts.grouped_batch(conn, batch_id, links, as_of=as_of, evidence_rows=evidence_rows)
                 grouped[batch_id] = _visible_receipts(receipts, events, as_of), evidence_rows
         by_key = {}
         for row in rows:

@@ -29,7 +29,7 @@ from .opportunities import ManageGroup
 NOTICE = (
     "本实例已配置管理工作台、未配置冻结报告：工作概览读取管理工作台的实时统计。"
     "商机统计只覆盖工作台条目（跨 Scout 去重后的商机），不含需求线索；需求线索来源另列，互不计入。"
-    "买家需求确认率只按冻结批次复算，这里显示暂无数据，不用工作台条目折算；"
+    "需求线索按成熟批次统计买家需求确认率，分母为零时显示暂无数据。"
     "需求线索的限时有效报价率按需求批次复算，列在需求线索来源内。"
 )
 DataOrigin = Literal["operational", "simulated", "mixed"]
@@ -111,7 +111,22 @@ class QuoteRate(BaseModel):
     rate: float | None = Field(ge=0, le=1, description="numerator ÷ denominator；分母为 0 时为 null")
 
 
-class DemandLeadBatch(BaseModel):
+class DemandConfirmationRate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    numerator: int = Field(ge=0, description="分母中在观察期内取得买家确认的线索数")
+    denominator: int = Field(ge=0, description="观察期已满的全部或已联系线索数")
+    rate: float | None = Field(ge=0, le=1, description="分母为零时为 null")
+
+
+class DemandRates(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation_rate: DemandConfirmationRate | None = Field(default=None, description="成熟需求线索的买家需求确认率")
+    contacted_confirmation_rate: DemandConfirmationRate | None = Field(default=None, description="成熟已联系线索中的确认率")
+
+
+class DemandLeadBatch(DemandRates):
     model_config = ConfigDict(extra="forbid")
 
     batch_id: str
@@ -127,7 +142,7 @@ class DemandLeadBatch(BaseModel):
         default=None, description="该需求批次的限时有效报价率；需求批次未给出时为 null，不补算")
 
 
-class DemandLeads(BaseModel):
+class DemandLeads(DemandRates):
     """需求线索来源（demand_* 表，旧需求工作台读模型）：与工作台商机分表存放，不计入商机统计。"""
 
     model_config = ConfigDict(extra="forbid")
@@ -176,6 +191,19 @@ def _quote_total(rates: list[dict | None]) -> dict | None:
     return demand_evidence.rate_block(**{key: sum(rate[key] for rate in rates) for key in QUOTE_COUNT_KEYS})
 
 
+CONFIRMATION_KEYS = ("confirmation_rate", "contacted_confirmation_rate")
+
+
+def _confirmation_total(states: list[dict], key: str) -> dict | None:
+    """只有所有批次均已提供对应读数时才汇总，不能用当前 buyer_confirmed 反算。"""
+    if not states or any(state.get(key) is None for state in states):
+        return None
+    return demand_pilot.confirmation_rate_block(
+        sum(state[key]["numerator"] for state in states),
+        sum(state[key]["denominator"] for state in states),
+    )
+
+
 def demand_leads(workbench_db: Path, as_of: str | None = None) -> dict:
     """需求线索按批次实查；给了读取时点就与本次概览的商机计数共用同一个 as_of。
     读不了只报原因码，不退回 0 冒充「没有」。"""
@@ -186,16 +214,19 @@ def demand_leads(workbench_db: Path, as_of: str | None = None) -> dict:
         states = (demand_pilot.list_states(workbench_db) if as_of is None else demand_pilot.list_states(
             workbench_db, as_of=datetime.fromisoformat(as_of.replace("Z", "+00:00"))))
         rates = [_quote_rate(state) for state in states]
+        confirmations = {key: _confirmation_total(states, key) for key in CONFIRMATION_KEYS}
     except (demand_pilot.DemandPilotError, sqlite3.Error, OSError, ValueError, KeyError):
         # 异常原文可能带本机路径，一律不进响应
         return {"state": "unavailable", "reason_code": "demand_leads_unavailable", "batches": [],
-                **dict.fromkeys(DEMAND_TOTAL_KEYS, 0), "quote_rate": None}
+                **dict.fromkeys(DEMAND_TOTAL_KEYS, 0), "quote_rate": None,
+                **dict.fromkeys(CONFIRMATION_KEYS)}
     return {"state": "ok" if states else "none", "reason_code": None,
             "batches": [{**{key: state[key] for key in DEMAND_BATCH_KEYS if key != "title"},
+                         **{key: state.get(key) for key in CONFIRMATION_KEYS},
                          "title": admin.sanitize(state["title"]), "quote_rate": rate}
                         for state, rate in zip(states, rates)],
             **{key: sum(state[key] for state in states) for key in DEMAND_TOTAL_KEYS},
-            "quote_rate": _quote_total(rates)}
+            "quote_rate": _quote_total(rates), **confirmations}
 
 
 def build(state: Admin) -> dict:

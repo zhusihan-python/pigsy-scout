@@ -2301,6 +2301,24 @@ export interface components {
             /** Rule Version */
             rule_version: string;
         };
+        /** DemandConfirmationRate */
+        DemandConfirmationRate: {
+            /**
+             * Denominator
+             * @description 观察期已满的全部或已联系线索数
+             */
+            denominator: number;
+            /**
+             * Numerator
+             * @description 分母中在观察期内取得买家确认的线索数
+             */
+            numerator: number;
+            /**
+             * Rate
+             * @description 分母为零时为 null
+             */
+            rate: number | null;
+        };
         /**
          * DemandEvidenceRow
          * @description 供应渠道证据行：公开页面观察或索引快照，不构成买家确认。
@@ -2325,6 +2343,10 @@ export interface components {
             batch_id: string;
             /** Buyer Confirmed */
             buyer_confirmed: number;
+            /** @description 成熟需求线索的买家需求确认率 */
+            confirmation_rate?: components["schemas"]["DemandConfirmationRate"] | null;
+            /** @description 成熟已联系线索中的确认率 */
+            contacted_confirmation_rate?: components["schemas"]["DemandConfirmationRate"] | null;
             /** Evidence */
             evidence: number;
             /** Immatured */
@@ -2551,6 +2573,10 @@ export interface components {
             batches: components["schemas"]["DemandLeadBatch"][];
             /** Buyer Confirmed */
             buyer_confirmed: number;
+            /** @description 成熟需求线索的买家需求确认率 */
+            confirmation_rate?: components["schemas"]["DemandConfirmationRate"] | null;
+            /** @description 成熟已联系线索中的确认率 */
+            contacted_confirmation_rate?: components["schemas"]["DemandConfirmationRate"] | null;
             /** Evidence */
             evidence: number;
             /** Immatured */

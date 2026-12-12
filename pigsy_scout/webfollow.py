@@ -428,6 +428,42 @@ def _derive_task_at(task: dict, all_events: list[dict], reference_at: str) -> tu
     return task_as_of, vis_events, derived
 
 
+def _lead_evidence(entries):
+    """商机共用首次可见确认与首个任务冻结的时限，报价和推进仍须来自同一任务。"""
+    confirmed = [(task, state["confirmation"]) for task, state in entries if state["confirmation"]]
+    if not confirmed:
+        return None, None
+    task, first = min(confirmed, key=lambda pair: _parse_utc(pair[1]["at"]))
+    confirmation = {k: first[k] for k in ("event_id", "at", "organization", "spec", "quantity", "evidence_ref")}
+    confirmation["task_id"] = task["task_id"]
+    # 与商机中心 _progress 一致，输入按 task_id 排列。
+    deadline = _parse_utc(first["at"]) + timedelta(hours=int(entries[0][0]["quote_deadline_hours"]))
+    validations = []
+    for task, state in entries:
+        adv = state["advancement"]
+        if not state["confirmation"] or not adv:
+            continue
+        quote = next((q for q in state["quotes"] if q["event_id"] == adv["quote_event_id"] and q["valid"]), None)
+        if not quote:
+            continue
+        on_time = _parse_utc(quote["at"]) <= deadline and _parse_utc(adv["at"]) <= deadline
+        validations.append({
+            "task_id": task["task_id"],
+            "quote_event_id": quote["event_id"],
+            "quote_at": quote["at"],
+            "quote_evidence_ref": quote["evidence_ref"],
+            "advance_event_id": adv["event_id"],
+            "advance_at": adv["at"],
+            "advance_action": adv["action"],
+            "advance_action_label": validation.ACTION_LABELS.get(adv["action"], adv["action"]),
+            "advance_evidence_ref": adv["evidence_ref"],
+            "quote_deadline_at": ocds.format_utc(deadline),
+            "on_time": on_time,
+            "late_advance": not on_time,
+        })
+    return confirmation, min(validations, key=lambda v: (not v["on_time"], _parse_utc(v["advance_at"])), default=None)
+
+
 class FollowStore:
     """W4 商机验证、首页五项指标下钻与批次复盘存储引擎。
 
@@ -1340,44 +1376,9 @@ class FollowStore:
                     )
                     matched.append({"task": enriched_as_of, "events": vis_events, "derived": derived})
 
-        confirmed_evidence = None
-        validated_evidence = None
-        for entry in matched:
-            d = entry["derived"]
-            if d["confirmation"] is not None and confirmed_evidence is None:
-                confirmed_evidence = {
-                    "task_id": entry["task"]["task_id"],
-                    "event_id": d["confirmation"]["event_id"],
-                    "at": d["confirmation"]["at"],
-                    "organization": d["confirmation"]["organization"],
-                    "spec": d["confirmation"]["spec"],
-                    "quantity": d["confirmation"]["quantity"],
-                    "evidence_ref": d["confirmation"]["evidence_ref"],
-                }
-            if d["advancement"] is not None:
-                adv = d["advancement"]
-                quote = next(
-                    (q for q in d["quotes"] if q["event_id"] == adv["quote_event_id"] and q["valid"]),
-                    None,
-                )
-                if quote is not None:
-                    on_time = bool(quote["on_time"]) and bool(d["advancement_on_time"])
-                    candidate_val = {
-                        "task_id": entry["task"]["task_id"],
-                        "quote_event_id": quote["event_id"],
-                        "quote_at": quote["at"],
-                        "quote_evidence_ref": quote["evidence_ref"],
-                        "advance_event_id": adv["event_id"],
-                        "advance_at": adv["at"],
-                        "advance_action": adv["action"],
-                        "advance_action_label": validation.ACTION_LABELS.get(adv["action"], adv["action"]),
-                        "advance_evidence_ref": adv["evidence_ref"],
-                        "quote_deadline_at": d["quote_deadline_at"],
-                        "on_time": on_time,
-                        "late_advance": not on_time,
-                    }
-                    if validated_evidence is None or (candidate_val["on_time"] and not validated_evidence["on_time"]):
-                        validated_evidence = candidate_val
+        confirmed_evidence, validated_evidence = _lead_evidence(
+            [(entry["task"], entry["derived"]) for entry in matched]
+        )
 
         return {
             "opportunity_key": opportunity_key,
@@ -1629,67 +1630,11 @@ class FollowStore:
                 continue
 
             lead_tasks = tasks_by_lead.get(lead_key, [])
-            confirmations = []
-            validations = []
-            latest_state = "no_task"
-            latest_state_label = "未建验证任务"
-
-            for t in lead_tasks:
-                tid = t["task_id"]
-                _, vis_events, derived = _derive_task_at(t, events_by_task.get(tid, []), as_of)
-                latest_state = derived["state"]
-                latest_state_label = derived["state_label"]
-                conf = derived["confirmation"]
-                if conf is not None:
-                    confirmations.append(
-                        {
-                            "task_id": tid,
-                            "event_id": conf["event_id"],
-                            "at": conf["at"],
-                            "organization": conf["organization"],
-                            "spec": conf["spec"],
-                            "quantity": conf["quantity"],
-                            "evidence_ref": conf["evidence_ref"],
-                        }
-                    )
-                adv = derived["advancement"]
-                if conf is not None and adv is not None:
-                    bound_quote = next(
-                        (q for q in derived["quotes"] if q["event_id"] == adv["quote_event_id"] and q["valid"]),
-                        None,
-                    )
-                    if bound_quote is not None:
-                        deadline = derived["quote_deadline_at"]
-                        on_time = (
-                            bool(deadline)
-                            and _parse_utc(bound_quote["at"]) <= _parse_utc(deadline)
-                            and _parse_utc(adv["at"]) <= _parse_utc(deadline)
-                        )
-                        validations.append(
-                            {
-                                "task_id": tid,
-                                "quote_event_id": bound_quote["event_id"],
-                                "quote_at": bound_quote["at"],
-                                "quote_evidence_ref": bound_quote["evidence_ref"],
-                                "advance_event_id": adv["event_id"],
-                                "advance_at": adv["at"],
-                                "advance_action": adv["action"],
-                                "advance_action_label": validation.ACTION_LABELS.get(adv["action"], adv["action"]),
-                                "advance_evidence_ref": adv["evidence_ref"],
-                                "quote_deadline_at": deadline,
-                                "on_time": on_time,
-                                "late_advance": not on_time,
-                            }
-                        )
-
-            first_conf = min(confirmations, key=lambda c: _parse_utc(c["at"])) if confirmations else None
-            best_val = None
-            if validations:
-                # 若同需求存在多条推进，优先展示按时推进；同一需求永远只计一次
-                best_val = sorted(
-                    validations,
-                    key=lambda v: (0 if v["on_time"] else 1, _parse_utc(v["advance_at"])),
-                )[0]
+            entries = [(t, _derive_task_at(t, events_by_task.get(t["task_id"], []), as_of)[2])
+                       for t in lead_tasks]
+            latest_state = entries[-1][1]["state"] if entries else "no_task"
+            latest_state_label = entries[-1][1]["state_label"] if entries else "未建验证任务"
+            first_conf, best_val = _lead_evidence(entries)
 
             row = {
                 "lead_key": lead_key,

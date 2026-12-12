@@ -408,3 +408,36 @@ python3 -m pigsy_scout.demand_pilot unlink --url "$WORKBENCH_URL" \
 - 仅允许直接归入原帖。原帖批次发现日不得更晚、报价时限必须一致、双方至少有一个相同料号。付款方冲突、确认主体或规格数量冲突、无法安全合并的旧回执、错误目标、自引和循环都拒绝。补录冲突的确认时整份证据回滚。仍按原有规则在同一来源记录有引用关系的确认、报价与推进。
 - `POST /demand-pilot/repost` 接收表单字段 `action`、`data_class`、`batch_id`、`lead_id`、`original_post_url`、`reason`。同一操作重复执行返回 `changed=false`。每次变更在 `demand_repost_log` 追加服务器时间、双方标识、动作和理由，无需改写冻结清单。复导相同清单不会重建已撤销的关系。
 - 原始行、事件、回执、来源链接始终保留。按 `as_of` 时已生效的归属，将独立线索、成熟分母、联系线索、买家确认、通过验证、限时报价归给原帖批次。采用组内最早可见确认起算报价时限，归并不会自行产生确认或推进。不同站点重复收录同一外发（链接、时间、发件人、收件人、正文相同）或同一供应凭据（链接、料号、渠道、依据、观察内容相同）取单个来源的最大记录数。仅采集日期不同不增加凭据数。未归并线索维持原计数。
+
+## 冻结后补录外发
+
+沿用 `import-evidence`。一个文件只针对一个批次和一条线索，只放外发回执，不与买家确认、报价或推进混录。以下是模拟示例，仅在模拟服务上使用，文件放在项目目录或登记的额外根目录内。运营服务仅收本库真实批次的 `operational` 凭证。
+
+```json
+{
+  "batch_id": "batch",
+  "lead_id": "a",
+  "data_class": "simulated",
+  "outbound_receipts": [
+    {
+      "receipt_id": "r1",
+      "direction": "outbound",
+      "kind": "poster",
+      "sender": "模拟运营",
+      "recipient": "模拟发帖人",
+      "sent_at": "2026-11-02T09:00:00Z",
+      "url": "https://forum.example.test/t/910001/2",
+      "body": "请提供完整规格、数量和交付时间。"
+    }
+  ]
+}
+```
+
+```sh
+python3 -m pigsy_scout.demand_pilot import-evidence --url "$SIMULATION_URL" --evidence-file "$OUTBOUND_JSON"
+python3 -m pigsy_scout.demand_pilot status --url "$SIMULATION_URL"
+```
+
+回执须带真实发出时刻和原始凭证链接。补录时刻由服务写入。重复提交相同编号和内容不会增加计数，同号内容冲突或另换编号重复同一外发时整份回滚。原清单不可改，复导不会删除补录。只记录已经完成的联系，不会代发消息。新补录须发出和录入都不晚于读取时点才可见。原清单无单笔补录时刻，仅依发出时间。
+
+实时买家确认数 `buyer_confirmed` 与成熟确认率分开。观察期截止当刻及之前发生、读取时已录入的确认，才计入成熟批次的 `confirmation_rate`。已联系确认率 `contacted_confirmation_rate` 的分母是观察期内已有外发或买家主动确认、推进的成熟线索，含对发帖人或转述人的外发，不能推断已直接联系付款人。`contacted_leads` 仅表示截至读取时已有外发的独立线索。分母为零时比例为空。观察期外确认仍启动独立报价时限。

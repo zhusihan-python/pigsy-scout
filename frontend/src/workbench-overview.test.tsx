@@ -174,6 +174,24 @@ describe('工作概览 · 按能力选择数据来源', () => {
   })
 })
 
+describe('工作概览 · 需求批次确认率', () => {
+  it('合计和批次各用服务端结果，不拿实时确认数当分子', async () => {
+    const demand = demandLeads(undefined, {
+      matured: 0, buyer_confirmed: 1,
+      confirmation_rate: { numerator: 0, denominator: 0, rate: null },
+      contacted_confirmation_rate: { numerator: 0, denominator: 0, rate: null },
+    })
+    demand.confirmation_rate = { numerator: 5, denominator: 100, rate: 0.05 }
+    demand.contacted_confirmation_rate = { numerator: 5, denominator: 10, rate: 0.5 }
+    open(capability(), workbench({ demand_leads: demand }))
+    expect(await screen.findByText('买家需求确认率 5/100 = 5.0%')).toBeInTheDocument()
+    expect(text()).toContain('已联系线索确认率 5/10 = 50.0%')
+    expect(text()).toContain('买家需求确认率 0/0 · 暂无数据')
+    expect(text()).toContain('已联系线索确认率 0/0 · 暂无数据')
+    expect(text()).toContain('买家确认 1')
+  })
+})
+
 // 以下报价率全部为合成夹具：只验证工作概览按服务端读数展示需求批次的限时有效报价率
 describe('工作概览 · 需求批次限时有效报价率', () => {
   it('2/5：分子/分母、百分比、报价期未满与超期推进都按服务端读数展示，独立于冻结报告', async () => {
@@ -200,6 +218,7 @@ describe('工作概览 · 需求批次限时有效报价率', () => {
     open(capability(), workbench({ demand_leads: demandLeads(quote_rate) }))
     expect(await screen.findByText(/只覆盖工作台条目/)).toBeInTheDocument()
     expect(text()).toContain('限时有效报价率 未提供 · 需求批次未给出，不补算')
+    expect(text()).toContain('买家需求确认率 未提供')
     expect(text()).not.toContain('0/0')
     expect(text()).not.toMatch(/\d+(\.\d+)?%/)
     expect(text()).toContain('线索 1 · 证据 2 · 观察期已满 0 / 未满 1 · 买家确认 0 · 通过验证 0')
@@ -219,6 +238,11 @@ describe('工作概览 · 需求批次限时有效报价率', () => {
     // 页面夹具绕过了真实客户端，这里直接校验响应形状
     const check = (data: WorkbenchOverviewData) => () => decode(data, WORKBENCH_OVERVIEW_CHECK, 'overview')
     const broken = workbench({ demand_leads: { ...demandLeads(QUOTE_2_5, SAMPLE_BATCH), quote_rate: { ...QUOTE_2_5, numerator: '2' } } as unknown as DemandLeads })
+    for (const key of ['confirmation_rate', 'contacted_confirmation_rate']) {
+      const invalidRate = { [key]: { numerator: '5', denominator: 100, rate: 0.05 } }
+      expect(check(workbench({ demand_leads: { ...demandLeads(), ...invalidRate } }))).toThrow(/响应不符合契约/)
+      expect(check(workbench({ demand_leads: demandLeads(undefined, invalidRate) }))).toThrow(/响应不符合契约/)
+    }
     expect(check(broken)).toThrow(/contract_mismatch|响应不符合契约/)
     expect(check(workbench({ demand_leads: demandLeads(QUOTE_2_5, SAMPLE_BATCH) }))).not.toThrow()
     expect(check(workbench({ demand_leads: demandLeads() }))).not.toThrow()

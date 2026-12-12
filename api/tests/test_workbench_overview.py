@@ -237,6 +237,20 @@ class WorkbenchOverviewQuoteRateTest(unittest.TestCase):
             finally:
                 srv.stop()
 
+    def test_mature_confirmation_totals_use_weighted_counts(self):
+        rate = wbo.demand_pilot.confirmation_rate_block
+        one = lead_state("m1", matured=4, confirmation_rate=rate(2, 4), contacted_confirmation_rate=rate(2, 3))
+        two = lead_state("m2", matured=96, confirmation_rate=rate(3, 96), contacted_confirmation_rate=rate(3, 7))
+        zero = lead_state("m3", matured=0, confirmation_rate=rate(0, 0), contacted_confirmation_rate=rate(0, 0))
+        demand = self.demand(return_value=[one, two, zero])
+        self.assertEqual(demand["confirmation_rate"], {"numerator": 5, "denominator": 100, "rate": 0.05})
+        self.assertEqual(demand["contacted_confirmation_rate"], {"numerator": 5, "denominator": 10, "rate": 0.5})
+        self.assertIsNone(demand["batches"][2]["confirmation_rate"]["rate"])
+        mixed = self.demand(return_value=[one, lead_state("old")])
+        self.assertIsNone(mixed["confirmation_rate"])
+        self.assertIsNone(mixed["contacted_confirmation_rate"])
+        self.assertEqual(mixed["batches"][0]["confirmation_rate"], rate(2, 4))
+
     def test_passed_through_per_batch_and_summed_by_numerator_and_denominator(self):
         demand = self.demand(return_value=[lead_state("q-1", quote_rate=QUOTE_2_5), lead_state("q-2", quote_rate=QUOTE_1_4)])
         self.assertEqual([batch["quote_rate"] for batch in demand["batches"]], [QUOTE_2_5, QUOTE_1_4])

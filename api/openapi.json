@@ -4318,6 +4318,44 @@
         "title": "DecisionRecord",
         "type": "object"
       },
+      "DemandConfirmationRate": {
+        "additionalProperties": false,
+        "properties": {
+          "denominator": {
+            "description": "观察期已满的全部或已联系线索数",
+            "minimum": 0.0,
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "numerator": {
+            "description": "分母中在观察期内取得买家确认的线索数",
+            "minimum": 0.0,
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "分母为零时为 null",
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator",
+          "rate"
+        ],
+        "title": "DemandConfirmationRate",
+        "type": "object"
+      },
       "DemandEvidenceRow": {
         "additionalProperties": false,
         "description": "供应渠道证据行：公开页面观察或索引快照，不构成买家确认。",
@@ -4368,6 +4406,28 @@
           "buyer_confirmed": {
             "title": "Buyer Confirmed",
             "type": "integer"
+          },
+          "confirmation_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandConfirmationRate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "成熟需求线索的买家需求确认率"
+          },
+          "contacted_confirmation_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandConfirmationRate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "成熟已联系线索中的确认率"
           },
           "evidence": {
             "title": "Evidence",
@@ -4818,6 +4878,28 @@
           "buyer_confirmed": {
             "title": "Buyer Confirmed",
             "type": "integer"
+          },
+          "confirmation_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandConfirmationRate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "成熟需求线索的买家需求确认率"
+          },
+          "contacted_confirmation_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandConfirmationRate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "成熟已联系线索中的确认率"
           },
           "evidence": {
             "title": "Evidence",

@@ -69,9 +69,15 @@ const PATH_TYPE = oneOf(PATH_TYPES)
 const GROUP = shape({ key: str, label: str, total: int })
 const DEMAND_TOTALS = { leads: int, evidence: int, matured: int, immatured: int, buyer_confirmed: int, validated: int }
 const QUOTE_RATE = shape({ numerator: int, denominator: int, immature: int, late: int, rate: nullable(num) })
+const CONFIRMATION_RATE = nullable(shape({ numerator: int, denominator: int, rate: nullable(num) }))
+const DEMAND_RATES = {
+  quote_rate: nullable(QUOTE_RATE),
+  confirmation_rate: CONFIRMATION_RATE,
+  contacted_confirmation_rate: CONFIRMATION_RATE,
+}
 const DEMAND_BATCH = withAddedFields(
   { batch_id: str, title: str, observation_end_utc: str, ...DEMAND_TOTALS },
-  { quote_rate: nullable(QUOTE_RATE) },
+  DEMAND_RATES,
 )
 
 /** 批次报价率的一行文字：百分比只取服务端 rate；分母为 0 只写分子/分母与「暂无数据」，绝不输出 % */
@@ -117,6 +123,6 @@ export const WORKBENCH_OVERVIEW_CHECK = shape({
       batches: list(DEMAND_BATCH),
       ...DEMAND_TOTALS,
     },
-    { quote_rate: nullable(QUOTE_RATE) },
+    DEMAND_RATES,
   ),
 })

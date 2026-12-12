@@ -123,8 +123,12 @@ class CountByLeadTests(unittest.TestCase):
         legacy_only = {"numerator": 0, "denominator": 2, "immature": 0, "late": 0, "rate": 0.0}
         expected = {"batches": 3, "leads": 6, "evidence": 6, "receipts": 3, "buyer_confirmed": 2, "validated": 2,
                     "contacted_leads": 2, "matured": 4, "immatured": 2, "quote_rate": legacy_only}
-        self.assertEqual(self._totals(BOUNDARY), expected)
-        self.assertEqual(self._totals(AFTER), {**expected, "matured": 6, "immatured": 0})
+        self.assertEqual(self._totals(BOUNDARY), {**expected,
+            "confirmation_rate": {"numerator": 1, "denominator": 4, "rate": 1 / 4},
+            "contacted_confirmation_rate": {"numerator": 1, "denominator": 3, "rate": 1 / 3}})
+        self.assertEqual(self._totals(AFTER), {**expected,
+            "confirmation_rate": {"numerator": 2, "denominator": 6, "rate": 2 / 6},
+            "contacted_confirmation_rate": {"numerator": 2, "denominator": 4, "rate": 2 / 4}, "matured": 6, "immatured": 0})
         self.assertEqual(self.imported["all_batches"]["buyer_confirmed"], 0)  # 导入时不写买家来向回执
 
     def test_totals_equal_sum_of_listed_states(self):
@@ -132,6 +136,8 @@ class CountByLeadTests(unittest.TestCase):
         keys = ("leads", "evidence", "receipts", "buyer_confirmed", "validated", "contacted_leads", "matured",
                 "immatured")
         self.assertEqual(self._totals(AFTER), {"batches": len(states),
+                                               "confirmation_rate": demand_pilot.confirmation_rate_block(2, 6),
+                                               "contacted_confirmation_rate": demand_pilot.confirmation_rate_block(2, 4),
                                                "quote_rate": demand_pilot.rate_block(
                                                    *(sum(state["quote_rate"][key] for state in states)
                                                      for key in demand_pilot.QUOTE_KEYS)),
@@ -152,8 +158,8 @@ class CountByLeadTests(unittest.TestCase):
         self.assertEqual(demand_pilot._confirm_cell(at_boundary), '1/3<br><span class="sub">观察期已满 3 条</span>')
         # 时点后移再前移：只有成熟与否随时点变，各计数不变
         after = demand_pilot.summarise(self.conn, "g5-a", as_of=AFTER)
-        self.assertEqual({k: v for k, v in after.items() if k not in ("matured", "immatured")},
-                         {k: v for k, v in before.items() if k not in ("matured", "immatured")})
+        self.assertEqual({k: v for k, v in after.items() if k not in ("matured", "immatured", "confirmation_rate", "contacted_confirmation_rate")},
+                         {k: v for k, v in before.items() if k not in ("matured", "immatured", "confirmation_rate", "contacted_confirmation_rate")})
         self.assertEqual((after["matured"], after["immatured"]), (3, 0))
         self.assertEqual(demand_pilot.summarise(self.conn, "g5-a", as_of=BEFORE), before)
 

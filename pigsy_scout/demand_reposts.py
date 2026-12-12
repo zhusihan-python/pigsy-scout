@@ -5,7 +5,7 @@ from collections import Counter
 from datetime import date, datetime, timezone
 import json
 
-from . import demand_evidence, validation
+from . import demand_evidence, demand_outbound, validation
 
 
 class RepostError(ValueError):
@@ -151,14 +151,14 @@ def record(conn, key, original_url, reason, *, unlink, at):
     return True
 
 
-def grouped_batch(conn, batch_id, links, *, evidence_rows=None):
+def grouped_batch(conn, batch_id, links, *, as_of, evidence_rows=None):
     """按原帖批次归属，保留每行内的重复次数，仅消除来源之间重叠的外发及供应凭据。"""
     owners = [r[0] for r in conn.execute("SELECT lead_id FROM demand_leads WHERE batch_id=?", (batch_id,))
               if (batch_id, r[0]) not in links]
     if evidence_rows is None and not any(batch_id in (pair[0], target(row)[0]) for pair, row in links.items()):
         counts = dict(conn.execute("SELECT lead_id,count(*) FROM demand_evidence WHERE batch_id=? GROUP BY lead_id",
                                    (batch_id,)))
-        return (owners, conn.execute("SELECT * FROM demand_receipts WHERE batch_id=?", (batch_id,)).fetchall(),
+        return (owners, demand_outbound.read_receipts(conn, batch_id, as_of),
                 demand_evidence.lead_events(conn, batch_id), {lead: counts.get(lead, 0) for lead in owners})
     sources = {batch_id}
     sources.update(pair[0] for pair, row in links.items() if target(row)[0] == batch_id)
@@ -181,7 +181,7 @@ def grouped_batch(conn, batch_id, links, *, evidence_rows=None):
         return True
 
     for src in [batch_id, *sorted(sources - {batch_id})]:
-        for row in conn.execute("SELECT * FROM demand_receipts WHERE batch_id=?", (src,)):
+        for row in demand_outbound.read_receipts(conn, src, as_of):
             dest = owner(src, row["lead_id"])
             if dest is None:
                 continue

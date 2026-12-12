@@ -355,6 +355,20 @@ function FrozenOverviewPage({ mode }: { mode: DataMode }) {
   )
 }
 
+function ConfirmationRates({ rates }: { rates: Pick<DemandLeads, 'confirmation_rate' | 'contacted_confirmation_rate'> }) {
+  function value(rate: DemandLeads['confirmation_rate']) {
+    if (!rate) return '未提供'
+    const ratio = `${rate.numerator}/${rate.denominator}`
+    return rate.denominator === 0 || rate.rate === null ? `${ratio} · 暂无数据` : `${ratio} = ${(rate.rate * 100).toFixed(1)}%`
+  }
+  return (
+    <span className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+      <span>买家需求确认率 {value(rates.confirmation_rate)}</span>
+      <span>已联系线索确认率 {value(rates.contacted_confirmation_rate)}</span>
+    </span>
+  )
+}
+
 const DEMAND_STATE_NOTE: Record<Exclude<DemandLeads['state'], 'ok'>, string> = {
   none: '工作台库没有需求线索批次',
   unavailable: '需求线索当前不可读',
@@ -460,6 +474,7 @@ function WorkbenchOverviewView({ data, asOf }: { data: WorkbenchOverviewData; as
                       {' · '}期满 {formatBeijing(batch.observation_end_utc)} 北京时间
                     </span>
                     <span className="block text-xs text-ink-3">
+                      <ConfirmationRates rates={batch} />
                       {batch.quote_rate ? quoteRateText(batch.quote_rate) : QUOTE_RATE_MISSING}
                     </span>
                   </li>
@@ -470,8 +485,15 @@ function WorkbenchOverviewView({ data, asOf }: { data: WorkbenchOverviewData; as
 
           <section className="rounded-lg border border-border bg-white px-4 py-3.5" aria-labelledby="wov-metrics">
             <h2 id="wov-metrics" className="text-base font-semibold">核心指标</h2>
-            <p className="mt-2 text-sm">暂无数据</p>
-            <p className="mt-1 text-xs text-ink-2">本实例未配置冻结报告：买家需求确认率只按冻结批次复算，不用工作台条目折算；需求线索的限时有效报价率按需求批次列在「需求线索来源」内。</p>
+            {demand.state === 'ok' ? (
+              <div className="mt-2 text-sm">
+                <h3 className="mb-1 text-xs text-ink-2">需求线索合计 · 按各批次分子和分母汇总</h3>
+                <ConfirmationRates rates={demand} />
+                {demand.quote_rate && <p>{quoteRateText(demand.quote_rate)}</p>}
+                <p className="mt-1 text-xs text-ink-2">确认率只统计观察期已满的线索。超期确认计入实时买家确认数，不计入确认率。已联系含买家主动回复。</p>
+              </div>
+            ) : <p className="mt-2 text-sm">{DEMAND_STATE_NOTE[demand.state]}</p>}
+            <p className="mt-1 text-xs text-ink-2">本实例未配置冻结报告。需求线索的限时有效报价率按需求批次列在「需求线索来源」内。</p>
             <p className="mt-1 text-xs text-ink-2">
               观察期：工作台条目已满 {opp.matured} 条、未满 {opp.immatured} 条
               {demand.state === 'ok' ? `；需求线索已满 ${demand.matured} 条、未满 ${demand.immatured} 条` : ''}。

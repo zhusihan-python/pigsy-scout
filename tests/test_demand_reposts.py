@@ -72,6 +72,23 @@ class RepostTests(unittest.TestCase):
         self.assertEqual(dp.totals(self.conn, as_of=at), merged)
         self.assertEqual(self.conn.execute("SELECT count(*) FROM demand_repost_log").fetchone()[0], 2)
 
+    def test_link_does_not_let_advance_borrow_quote_or_reset_deadline(self):
+        self.pair()
+        self.events("one", "post", _confirmation("early", at="2026-11-03T00:00:00Z"), _quote())
+        self.events("two", "copy", _confirmation())
+        self.change()
+        for event in (_quote(), _advance()):
+            with self.assertRaises(demand_evidence.DemandEvidenceError):
+                self.events("two", "copy", event)
+        self.assertEqual(dp.totals(self.conn)["quote_rate"]["numerator"], 0)
+        # 转载处相隔两天才确认。其本地报价与推进按原帖确认计已超期。
+        self.events("two", "copy", _quote("q2"), _advance(quote_event_id="q2"))
+        merged = dp.totals(self.conn)
+        self.assertEqual(merged["quote_rate"], {
+            "numerator": 0, "denominator": 1, "late": 1, "immature": 0, "rate": 0.0})
+        self.assertEqual(merged["confirmation_rate"], {"numerator": 1, "denominator": 1, "rate": 1.0})
+        self.assertEqual(self.change(True)["all_batches"]["quote_rate"]["numerator"], 1)
+
     def test_same_batch_forward_reference_undo_survives_reimport(self):
         self.copy.update(original_post_url=self.url, repost_reason=self.reason)
         leads = [self.copy, self.post]

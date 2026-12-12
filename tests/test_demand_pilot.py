@@ -197,6 +197,8 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(again["all_batches"], {
             "batches": 2, "leads": 4, "evidence": 32, "receipts": 2, "buyer_confirmed": 0, "validated": 0,
             "contacted_leads": 2, "matured": 0, "immatured": 4,
+            "confirmation_rate": {"numerator": 0, "denominator": 0, "rate": None},
+            "contacted_confirmation_rate": {"numerator": 0, "denominator": 0, "rate": None},
             "quote_rate": {"numerator": 0, "denominator": 0, "immature": 0, "late": 0, "rate": None}})
 
     def test_import_creates_no_tasks_events_or_confirmations(self):

@@ -132,6 +132,10 @@ def load_evidence(path) -> dict:
     """读取并整体校验证据文件，返回 {"batch_id", "lead_id", "events"}（事件已按 M3.1 规则规范化）。
     不合格即抛错，不碰库。"""
 
+    return validate_events(read_document(path))
+
+
+def read_document(path):
     try:
         data = json.loads(Path(path).read_bytes().decode("utf-8"))
     except UnicodeDecodeError:
@@ -140,6 +144,10 @@ def load_evidence(path) -> dict:
         raise DemandEvidenceError(f"证据文件不是合法 JSON：{exc}") from None
     if not isinstance(data, dict):
         raise DemandEvidenceError("证据文件必须是 JSON 对象")
+    return data
+
+
+def validate_events(data):
     missing = sorted({"batch_id", "lead_id", "events"} - data.keys())
     unknown = sorted(data.keys() - {"batch_id", "lead_id", "events"})
     if missing or unknown:

@@ -56,7 +56,7 @@ LEAKED = ("/private/secret", "sim-wb.sqlite", "quote-legacy", "【合成示例·
 # 工作概览里需求线索一栏被拒时的全部字段：只报原因码，不给任何数字
 UNAVAILABLE = {"state": "unavailable", "reason_code": "demand_leads_unavailable", "batches": [],
                "leads": 0, "evidence": 0, "matured": 0, "immatured": 0, "buyer_confirmed": 0, "validated": 0,
-               "quote_rate": None}
+               "quote_rate": None, "confirmation_rate": None, "contacted_confirmation_rate": None}
 
 
 def guard(effect: BaseException | None = None):
